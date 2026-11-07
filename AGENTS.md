@@ -145,3 +145,11 @@ Credential reads omit password secrets. Preserve stored password hash/revision/s
 on metadata save/merge when hash is absent. A non-null changed hash still advances
 revocation state. Use password change/reset and active-status operations for those
 behaviors; do not interpret an omitted hash as a password removal.
+
+## Migration applicability
+
+`getApplicableDatabases()` null and empty sets both mean unrestricted, as documented.
+Verify the real runner executes either form, respects non-empty restrictions, and
+rolls back failed work without advancing the target version. When correcting an
+older runner, audit previously skipped changes before enabling migration; an advanced
+database version alone is not evidence that every change set executed.
