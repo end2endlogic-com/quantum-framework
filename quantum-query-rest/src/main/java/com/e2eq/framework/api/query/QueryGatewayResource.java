@@ -178,6 +178,13 @@ public class QueryGatewayResource {
     public PlanResponse plan(PlanRequest req) {
         Class<? extends UnversionedBaseModel> root = resolveRoot(req.rootType);
         PlannerResult pr = gateway.plan(req.query, root);
+        if (!pr.getRelationExpands().isEmpty()) {
+            try {
+                RelationExpansion.hydrateIfRequested(resolveRealm(null), root, List.of(), pr.getRelationExpands());
+            } catch (RelationExpansionException refused) {
+                throw new WebApplicationException(relationExpandRefused(refused));
+            }
+        }
         PlanResponse out = new PlanResponse();
         out.mode = pr.getMode().name();
         out.expandPaths = pr.getExpandPaths();
