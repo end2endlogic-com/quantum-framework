@@ -62,7 +62,8 @@ class ApplicationCatalogTest {
 
       Set<String> fields = new TreeSet<>();
       entry.fieldNames().forEachRemaining(fields::add);
-      assertEquals(new TreeSet<>(Set.of("refName", "displayName", "appVersion", "lifecycleState", "signIn")), fields);
+      assertEquals(new TreeSet<>(Set.of("refName", "displayName", "appVersion", "description", "documentationUrl",
+         "lifecycleState", "signIn")), fields);
       Set<String> signIn = new TreeSet<>();
       entry.get("signIn").fieldNames().forEachRemaining(signIn::add);
       assertEquals(new TreeSet<>(Set.of("clientId", "applicationEntryUrl", "authorizationPath")), signIn);
@@ -74,6 +75,33 @@ class ApplicationCatalogTest {
    }
 
    @Test
+   void theDescriptionAndDocumentationAreOnTheRecordAndPublic() throws Exception {
+      Application application = catalogued();
+      application.setDescription("Plans the week.");
+      application.setDocumentationUrl("https://docs.example.test/planner");
+      Application back = mapper.readValue(mapper.writeValueAsString(withoutDomain(application)), Application.class);
+      assertEquals("Plans the week.", back.getDescription());
+      assertEquals("https://docs.example.test/planner", back.getDocumentationUrl());
+
+      ApplicationCatalogEntry entry = ApplicationCatalogEntry.of(application);
+      assertEquals("Plans the week.", entry.getDescription());
+      assertEquals("https://docs.example.test/planner", entry.getDocumentationUrl());
+   }
+
+   @Test
+   void onlyAWebLinkReachesThePublicEntry() {
+      Application application = catalogued();
+      for (String refused : java.util.Arrays.asList("javascript:alert(1)", "JavaScript:alert(1)",
+            "data:text/html,<b>x</b>", "/docs/planner", "//docs.example.test", "ftp://docs.example.test",
+            "https://", "https:docs", "not a url", " ", "", null)) {
+         application.setDocumentationUrl(refused);
+         assertNull(ApplicationCatalogEntry.of(application).getDocumentationUrl(), String.valueOf(refused));
+      }
+      application.setDocumentationUrl(" http://docs.example.test/a?b=c#d ");
+      assertEquals("http://docs.example.test/a?b=c#d", ApplicationCatalogEntry.of(application).getDocumentationUrl());
+   }
+
+   @Test
    void onlyCataloguedLifecycleStatesArePublic() {
       Application application = catalogued();
       for (ApplicationLifecycleState state : ApplicationLifecycleState.values()) {
@@ -81,6 +109,11 @@ class ApplicationCatalogTest {
          boolean expected = state == ApplicationLifecycleState.ACTIVE || state == ApplicationLifecycleState.DEPRECATED;
          assertEquals(expected, ApplicationCatalogEntry.catalogued(application), state.name());
       }
+   }
+
+   private static Application withoutDomain(Application application) {
+      application.setDataDomain(null);
+      return application;
    }
 
    private static Application catalogued() {
