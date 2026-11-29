@@ -12,6 +12,7 @@ import com.e2eq.framework.model.security.ApplicationBindingValidator;
 import com.e2eq.framework.model.security.ApplicationBindingValidator.Authority;
 import com.e2eq.framework.model.security.ApplicationInstall;
 import com.e2eq.framework.model.security.ApplicationTenancy;
+import com.e2eq.framework.model.security.ServiceKind;
 import com.e2eq.framework.model.security.UserAppRole;
 import com.e2eq.framework.model.security.UserGroup;
 import com.e2eq.framework.model.securityrules.PrincipalContext;
@@ -257,7 +258,14 @@ public class ApplicationAccessService {
       Objects.requireNonNull(request, "install");
       accessDirectory.requireLocalDirectory();
       Authority probe = authorityFor(callerRealm, List.of());
-      String ownApplication = probe == Authority.PLATFORM ? null : ownServiceApplication(request.getApplicationId());
+      String ownApplication = probe == Authority.PLATFORM ? null
+         : ownServiceApplication(request.getApplicationId(), request.getRealmRefName());
+      PrincipalContext asked = SecurityContext.getPrincipalContext().orElseThrow();
+      if (ownApplication != null && callerApplicationId(asked) == null) {
+         // An identity-only service token named no application; Auth's records named it. The install
+         // then runs as that application, as Auth resolves any identity for an application.
+         return asApplication(asked, ownApplication, () -> install(callerRealm, request));
+      }
       String realm;
       if (ownApplication != null) {
          realm = declaredRealm(application(ownApplication), request.getRealmRefName());
@@ -491,22 +499,76 @@ public class ApplicationAccessService {
     * The application an install request may be written for by the caller's own service identity,
     * or {@code null} when the caller is not a service identity (it is then authorized as anyone
     * else). A service identity ({@link PrincipalContext#serviceIdentity()}) acting for nobody else
-    * may name only the application of its own token ({@code azp}, the principal's application);
-    * any other application, a wildcard, or a token without an application is refused.
+    * may name only its own application: the application of its token ({@code azp}, the principal's
+    * application) or, for an identity-only token that names none, the application Auth's own
+    * records give it ({@link #grantedOwnApplication}). Any other application, a wildcard, or an
+    * identity with neither is refused.
     */
-   private String ownServiceApplication(String requestedApplicationId) {
+   private String ownServiceApplication(String requestedApplicationId, String requestedRealm) {
       if (!callerIsServiceIdentity()) {
          return null;
       }
       PrincipalContext caller = SecurityContext.getPrincipalContext().orElseThrow();
-      String own = callerApplicationId(caller);
       String requested = trimmed(requestedApplicationId);
+      String own = callerApplicationId(caller);
+      if (own == null && !delegated(caller)) {
+         own = grantedOwnApplication(caller, requested, trimmed(requestedRealm));
+      }
       if (own == null || own.contains("*") || !own.equals(requested) || delegated(caller)) {
          throw new ApplicationAccessException(Code.INSTALL_NOT_AUTHORIZED, String.format(
             "a service identity installs only its own application; this one is for application '%s' and the install names '%s'",
             own, requested));
       }
       return own;
+   }
+
+   /**
+    * {@code requested} when Auth's records make the caller that application's own service identity
+    * in {@code realm}; otherwise {@code null}. An identity-only service token carries no application
+    * (Auth resolves it for none), so the tie is read from the records the token was issued and
+    * granted with: the caller's credential is an {@link ServiceKind#APPLICATION} service credential
+    * homed in {@code realm} (issued there, on the Service accounts page), and it holds an active
+    * binding ({@link UserAppRole}) for {@code requested} in that realm (granted on the Access page).
+    * The realm must still be one the application declares ({@link #declaredRealm}), checked by the
+    * caller. No new record or claim: issuing and granting are unchanged.
+    */
+   private String grantedOwnApplication(PrincipalContext caller, String requested, String realm) {
+      String user = trimmed(caller.getUserId());
+      if (requested == null || requested.contains("*") || realm == null || user == null) {
+         return null;
+      }
+      // Read under the application being asked about: an identity-only caller has none of its own yet.
+      var credential = system(requested, () -> credentialRepo.findByUserIdIgnoreCaseIgnoreRules(user,
+         envConfigUtils.getSystemRealm()));
+      if (credential.isEmpty() || credential.get().getServiceKind() != ServiceKind.APPLICATION
+            || credential.get().getDomainContext() == null
+            || !realm.equals(trimmed(credential.get().getDomainContext().getDefaultRealm()))) {
+         return null;
+      }
+      boolean granted = system(requested, () -> userAppRoleRepo.findForSubjectsWithIgnoreRules(user, List.of(), requested, realm)
+         .stream()
+         .anyMatch(binding -> user.equals(trimmed(binding.getUserId())) && binding.active()));
+      return granted ? requested : null;
+   }
+
+   /** {@code action} with the caller's principal and resource naming {@code applicationId}; nothing else changes. */
+   private static <T> T asApplication(PrincipalContext caller, String applicationId, Supplier<T> action) {
+      PrincipalContext principal = new PrincipalContext.Builder()
+         .withDefaultRealm(caller.getDefaultRealm())
+         .withApplicationId(applicationId)
+         .withDomainContext(caller.getDomainContext())
+         .withDataDomain(caller.getDataDomain())
+         .withUserId(caller.getUserId())
+         .withRoles(caller.getRoles())
+         .withScope(caller.getScope())
+         .build();
+      ResourceContext current = SecurityContext.getResourceContext().orElse(null);
+      ResourceContext.Builder resource = new ResourceContext.Builder().withApplicationId(applicationId);
+      if (current != null) {
+         resource.withRealm(current.getRealm()).withArea(current.getArea())
+            .withFunctionalDomain(current.getFunctionalDomain()).withAction(current.getAction());
+      }
+      return SecurityCallScope.runWithContexts(principal, resource.build(), action);
    }
 
    private static boolean callerIsServiceIdentity() {
@@ -760,7 +822,12 @@ public class ApplicationAccessService {
     */
    private <T> T system(Supplier<T> action) {
       PrincipalContext caller = SecurityContext.getPrincipalContext().orElse(null);
-      String applicationId = callerApplicationId(caller);
+      return system(callerApplicationId(caller), action);
+   }
+
+   /** {@link #system(Supplier)} scoped to {@code applicationId} instead of the caller's application. */
+   private <T> T system(String applicationId, Supplier<T> action) {
+      PrincipalContext caller = SecurityContext.getPrincipalContext().orElse(null);
       PrincipalContext system = securityUtils.getSystemPrincipalContext();
       ResourceContext systemResource = securityUtils.getSystemSecurityResourceContext();
       if (applicationId == null) {

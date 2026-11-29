@@ -10,6 +10,10 @@ import com.e2eq.framework.model.security.ApplicationAccessException;
 import com.e2eq.framework.model.security.ApplicationAccessException.Code;
 import com.e2eq.framework.model.security.ApplicationInstall;
 import com.e2eq.framework.model.security.ApplicationTenancy;
+import com.e2eq.framework.model.security.CredentialUserIdPassword;
+import com.e2eq.framework.model.security.DomainContext;
+import com.e2eq.framework.model.security.ServiceKind;
+import com.e2eq.framework.model.security.UserAppRole;
 import com.e2eq.framework.model.securityrules.PrincipalContext;
 import com.e2eq.framework.model.securityrules.ResourceContext;
 import com.e2eq.framework.model.securityrules.RuleEffect;
@@ -80,6 +84,7 @@ class ApplicationServiceSelfInstallTest {
     private String otherApp;
     private String pooledApp;
     private final List<String> applications = new ArrayList<>();
+    private final List<String> services = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -95,7 +100,12 @@ class ApplicationServiceSelfInstallTest {
         var system = morphiaDataStoreWrapper.getDataStore(envConfigUtils.getSystemRealm());
         system.find(ApplicationInstall.class).filter(Filters.in("applicationId", applications)).delete(new DeleteOptions().multi(true));
         system.find(Application.class).filter(Filters.in("refName", applications)).delete(new DeleteOptions().multi(true));
+        system.find(UserAppRole.class).filter(Filters.in("applicationId", applications)).delete(new DeleteOptions().multi(true));
+        if (!services.isEmpty()) {
+            system.find(CredentialUserIdPassword.class).filter(Filters.in("userId", services)).delete(new DeleteOptions().multi(true));
+        }
         applications.clear();
+        services.clear();
     }
 
     // ---- allowed ------------------------------------------------------------------------------
@@ -152,6 +162,71 @@ class ApplicationServiceSelfInstallTest {
         PrincipalContext base = service("svc-" + app, app);
         PrincipalContext onBehalf = new PrincipalContext.Builder()
             .withDefaultRealm(base.getDefaultRealm()).withApplicationId(app).withDataDomain(base.getDataDomain())
+            .withUserId(base.getUserId()).withRoles(base.getRoles()).withScope(base.getScope())
+            .withActingOnBehalfOfUserId("someone@tenant.example").build();
+        refused(Code.INSTALL_NOT_AUTHORIZED, () -> as(onBehalf,
+            () -> accessService.install(systemRealm(), install(app, DECLARED_REALM))));
+        assertNoInstall(app);
+    }
+
+    // ---- identity-only service tokens: the application from Auth's records --------------------
+
+    @Test
+    void anIdentityOnlyApplicationServiceInstallsTheApplicationItIsGrantedInItsOwnRealm() {
+        String svc = serviceCredential(ServiceKind.APPLICATION, DECLARED_REALM);
+        bind(svc, app, DECLARED_REALM, UserAppRole.STATUS_ACTIVE);
+        // An identity-only token names no application: the principal has none.
+        PrincipalContext service = service(svc, null);
+
+        ApplicationInstall installed = as(service, () -> accessService.install(systemRealm(), install(app, DECLARED_REALM)));
+        assertEquals(ApplicationInstall.STATUS_ACTIVE, installed.getStatus());
+        assertEquals(app, installed.getApplicationId());
+        assertEquals(DECLARED_REALM, installed.getRealmRefName());
+        assertEquals(svc, installed.getInstalledBy());
+        assertEquals(installed.getId(),
+            as(service, () -> accessService.install(systemRealm(), install(app, DECLARED_REALM))).getId());
+    }
+
+    @Test
+    void anIdentityOnlyServiceWithoutAGrantForTheApplicationIsRefused() {
+        String svc = serviceCredential(ServiceKind.APPLICATION, DECLARED_REALM);
+        bind(svc, otherApp, DECLARED_REALM, UserAppRole.STATUS_ACTIVE);
+        refused(Code.INSTALL_NOT_AUTHORIZED, () -> as(service(svc, null),
+            () -> accessService.install(systemRealm(), install(app, DECLARED_REALM))));
+        assertNoInstall(app);
+    }
+
+    @Test
+    void anIdentityOnlyServiceWithASuspendedGrantIsRefused() {
+        String svc = serviceCredential(ServiceKind.APPLICATION, DECLARED_REALM);
+        bind(svc, app, DECLARED_REALM, UserAppRole.STATUS_SUSPENDED);
+        refused(Code.INSTALL_NOT_AUTHORIZED, () -> as(service(svc, null),
+            () -> accessService.install(systemRealm(), install(app, DECLARED_REALM))));
+        assertNoInstall(app);
+    }
+
+    @Test
+    void aDelegatingServiceOrOneHomedInAnotherRealmIsRefused() {
+        String delegating = serviceCredential(ServiceKind.DELEGATING, DECLARED_REALM);
+        bind(delegating, app, DECLARED_REALM, UserAppRole.STATUS_ACTIVE);
+        refused(Code.INSTALL_NOT_AUTHORIZED, () -> as(service(delegating, null),
+            () -> accessService.install(systemRealm(), install(app, DECLARED_REALM))));
+
+        // Issued in one declared realm and granted in another: it installs only where it lives.
+        String elsewhere = serviceCredential(ServiceKind.APPLICATION, OTHER_DECLARED_REALM);
+        bind(elsewhere, app, DECLARED_REALM, UserAppRole.STATUS_ACTIVE);
+        refused(Code.INSTALL_NOT_AUTHORIZED, () -> as(service(elsewhere, null),
+            () -> accessService.install(systemRealm(), install(app, DECLARED_REALM))));
+        assertNoInstall(app);
+    }
+
+    @Test
+    void anIdentityOnlyServiceActingForSomeoneElseIsRefused() {
+        String svc = serviceCredential(ServiceKind.APPLICATION, DECLARED_REALM);
+        bind(svc, app, DECLARED_REALM, UserAppRole.STATUS_ACTIVE);
+        PrincipalContext base = service(svc, null);
+        PrincipalContext onBehalf = new PrincipalContext.Builder()
+            .withDefaultRealm(base.getDefaultRealm()).withDataDomain(base.getDataDomain())
             .withUserId(base.getUserId()).withRoles(base.getRoles()).withScope(base.getScope())
             .withActingOnBehalfOfUserId("someone@tenant.example").build();
         refused(Code.INSTALL_NOT_AUTHORIZED, () -> as(onBehalf,
@@ -313,6 +388,34 @@ class ApplicationServiceSelfInstallTest {
             return applicationRepo.save(application);
         });
         return refName;
+    }
+
+    /** A service credential as the Service accounts page issues it: its kind, homed in {@code realm}. */
+    private String serviceCredential(ServiceKind kind, String realm) {
+        String userId = "svc-" + UUID.randomUUID();
+        services.add(userId);
+        CredentialUserIdPassword credential = new CredentialUserIdPassword();
+        credential.setUserId(userId);
+        credential.setSubject(userId);
+        credential.setRefName(userId);
+        credential.setServiceKind(kind);
+        credential.setDataDomain(securityUtils.getSystemDataDomain());
+        credential.setDomainContext(new DomainContext(securityUtils.getSystemDataDomain(), realm));
+        asSystem(() -> morphiaDataStoreWrapper.getDataStore(systemRealm()).save(credential));
+        return userId;
+    }
+
+    /** A binding as the Access page grants it. */
+    private void bind(String userId, String application, String realm, String status) {
+        UserAppRole binding = new UserAppRole();
+        binding.setRefName(userId + ":" + application + ":" + realm);
+        binding.setUserId(userId);
+        binding.setApplicationId(application);
+        binding.setRealmRefName(realm);
+        binding.setTenantIds(new ArrayList<>(List.of(realm)));
+        binding.setStatus(status);
+        binding.setDataDomain(securityUtils.getSystemDataDomain());
+        asSystem(() -> morphiaDataStoreWrapper.getDataStore(systemRealm()).save(binding));
     }
 
     private String systemRealm() {
