@@ -213,6 +213,18 @@ public class SeedStartupRunner {
         return migrationEnabled;
     }
 
+    /**
+     * Applies the pending seed packs to one realm, as startup does for its configured realms. Used to
+     * set a realm up on the first request into it ({@code quantum-realm-setup}); independent of
+     * {@code quantum.seed-pack.apply.on-startup}. Does nothing when seed packs are disabled.
+     */
+    public void applySeeds(String realm) throws Exception {
+        if (!enabled) {
+            return;
+        }
+        applySeedsIfNeeded(realm);
+    }
+
     private void applySeedsIfNeeded(String realm) throws Exception {
         DistributedLock lock = getSeedLock(realm);
         lock.acquire();

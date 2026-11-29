@@ -6,8 +6,12 @@ import com.e2eq.framework.exceptions.DatabaseMigrationException;
 import com.e2eq.framework.model.security.CredentialUserIdPassword;
 import com.e2eq.framework.util.EnvConfigUtils;
 import com.e2eq.framework.system.config.SystemRealmOwnership;
+import com.e2eq.framework.realmsetup.RealmSetupFailedException;
+import com.e2eq.framework.realmsetup.RequestRealmSetup;
 import io.quarkus.logging.Log;
 import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.container.ContainerRequestContext;
@@ -53,6 +57,15 @@ public class MigrationCheckRequestFilter implements ContainerRequestFilter {
     @Inject
     com.e2eq.framework.security.principal.RequestRealmAdmission realmAdmission;
 
+    @Inject
+    Instance<RequestRealmSetup> realmSetups;
+
+    /**
+     * The deployment's realm setup ({@code quantum-realm-setup}), or null when it carries none and an
+     * unmigrated realm is refused as before.
+     */
+    RequestRealmSetup realmSetup;
+
     @ConfigProperty(name = "quantum.database.migration.enabled", defaultValue = "true")
     boolean migrationCheckEnabled;
 
@@ -61,6 +74,13 @@ public class MigrationCheckRequestFilter implements ContainerRequestFilter {
 
     @ConfigProperty(name = "quantum.security.session.realm")
     Optional<String> sessionRealm = Optional.empty();
+
+    @PostConstruct
+    void resolveRealmSetup() {
+        if (realmSetups != null && realmSetups.isResolvable()) {
+            realmSetup = realmSetups.get();
+        }
+    }
 
     /** Typed refusal code for a request whose realm this service has not migrated. */
     public static final String REALM_NOT_MIGRATED = RealmNotMigratedProblem.REALM_NOT_MIGRATED;
@@ -79,6 +99,7 @@ public class MigrationCheckRequestFilter implements ContainerRequestFilter {
         DatabaseMigrationException ex = null;
         try {
             checkedRealm = resolveMigrationRealm(requestContext);
+            setUpOnFirstRequest(checkedRealm);
             checkOwnedRealm(checkedRealm);
             checkedRealm = envConfigUtils.getSystemRealm();
             checkOwnedRealm(checkedRealm);
@@ -101,6 +122,31 @@ public class MigrationCheckRequestFilter implements ContainerRequestFilter {
 
         if (ex != null) {
             throw realmNotMigrated(checkedRealm, ex);
+        }
+    }
+
+    /**
+     * Decision O1 (auth-system-decoupling): an application sets a realm up itself on the first
+     * signed-in request into it, instead of waiting for another service's callback. Runs only when
+     * the deployment carries a {@link RequestRealmSetup}, only for a signed-in caller, and never for
+     * the system realm. The realm was already admitted by {@link #resolveMigrationRealm}. A failed
+     * setup answers the typed 503 {@code REALM_SETUP_FAILED}; nothing is recorded, so a retry runs it
+     * again.
+     */
+    void setUpOnFirstRequest(String realm) {
+        if (realmSetup == null || realm == null || realm.isBlank()) {
+            return;
+        }
+        if (identity == null || identity.isAnonymous()) {
+            return;
+        }
+        if (realm.equals(envConfigUtils.getSystemRealm())) {
+            return;
+        }
+        try {
+            realmSetup.ensureSetUp(realm);
+        } catch (RealmSetupFailedException e) {
+            throw RealmSetupFailedProblem.of(e);
         }
     }
 
