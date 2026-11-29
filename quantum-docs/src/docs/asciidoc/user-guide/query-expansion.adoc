@@ -285,9 +285,10 @@ in target-id order; a functional relation with several edges returns the first v
 id and logs a warning.
 
 Only *stable* relations may be expanded, including when the query returns an empty page.
-Use `POST /api/query/plan` to validate a query before saving it. The plan checks named relations
-against the current realm and returns the same typed refusal as execution. Consumers bind to the
-published relation contract
+The optional `POST /api/query/plan` endpoint checks named relations against the current realm
+and returns the same typed refusal as execution. This is a preflight check. The Query Gateway
+`/save` endpoint persists entity data, and query execution validates its own bindings.
+Consumers bind to the published relation contract
 (see the ontology guide, Stable relations). An expand that cannot be governed is refused with no
 rows. Every REST surface answers:
 
