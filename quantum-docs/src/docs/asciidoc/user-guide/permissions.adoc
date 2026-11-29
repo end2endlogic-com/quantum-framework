@@ -491,6 +491,8 @@ Two related inputs are refused for the same reason:
 
 === Expansion fails closed
 
+A QueryGateway request is governed by two rule sets: the gateway's own (`integration/query` and the gateway action, such as `find`, `count`, `save` or `delete`) and the query root's own functional area and domain, for the same action. Row filters from both are ANDed and a DENY in either refuses the request with 403, so a team or ownership rule an application writes for an entity's domain also holds when that entity is queried through the gateway (or the MCP and agent tools that delegate to it). Write such rules for the gateway actions you allow, or for `*`. A root whose functional area cannot be determined is refused (`"error": "RootPolicyUnresolved"`); a domain that denies `plan`, a create or an import is refused (`"error": "RootPolicyDenied"`). Export and import run through the root's repository under its own area and are refused (`"error": "GatewayScopeNotCovered"`) when the gateway's rules add a row filter or field exclusion its own area does not.
+
 When a query expands a relationship (`expand(...)` through the QueryGateway), each hop is governed by the target's own row and field policy. A target whose row or field policy cannot be resolved is refused with a typed 403 (`"error": "ExpandPolicyUnresolved"`), and every `$lookup` must carry its target's row filter or the query is refused. Nothing is expanded ungoverned.
 
 === Canonical refName for policies and user groups
