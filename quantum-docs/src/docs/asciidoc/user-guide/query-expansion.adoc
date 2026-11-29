@@ -284,7 +284,7 @@ follow a relation backwards, declare its inverse (`inverseOf`) and expand that. 
 in target-id order; a functional relation with several edges returns the first visible target by
 id and logs a warning.
 
-Only *stable* relations may be expanded: consumers bind to the contract, never to how it is derived
+Only *stable* relations may be expanded, including when the query returns an empty page. Consumers bind to the contract, never to how it is derived
 (see the ontology guide, Stable relations). An expand that cannot be governed is refused with no
 rows. Every REST surface answers:
 
