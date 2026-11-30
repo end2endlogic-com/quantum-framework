@@ -28,7 +28,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  * alone ({@link com.e2eq.framework.security.principal.RequestRealmAdmission}) is not access.</p>
  *
  * <p>Only with {@code quantum-realm-setup} (a {@link RequestRealmSetup} bean), only for a signed-in caller, never
- * for the system realm. A failed setup answers the typed 503 {@code REALM_SETUP_FAILED} and records nothing, so a
+ * for the system realm, never for login or the migration/repair endpoints (they stay reachable to repair a realm
+ * whose setup fails). A failed setup answers the typed 503 {@code REALM_SETUP_FAILED} and records nothing, so a
  * retry runs it again. The realm is then checked as {@link MigrationCheckRequestFilter} checks it without setup
  * ({@code quantum.database.migration.enabled} turns off that check only, not setup).</p>
  */
@@ -77,6 +78,12 @@ public class RealmSetupRequestFilter implements ContainerRequestFilter {
         if (realm.equals(envConfigUtils.getSystemRealm())) {
             return;
         }
+        boolean recovery = MigrationCheckRequestFilter.exemptFromRealmCheck(requestContext);
+        if (recovery) {
+            // Login and the migration/repair endpoints stay reachable for a realm whose setup fails, as they do
+            // for one whose migration check fails, so an administrator can repair it.
+            return;
+        }
         if (identity != null && !identity.isAnonymous()) {
             try {
                 realmSetup.ensureSetUp(realm);
@@ -84,7 +91,7 @@ public class RealmSetupRequestFilter implements ContainerRequestFilter {
                 throw RealmSetupFailedProblem.of(e);
             }
         }
-        if (!migrationCheckEnabled || MigrationCheckRequestFilter.exemptFromRealmCheck(requestContext)) {
+        if (!migrationCheckEnabled) {
             return;
         }
         try {

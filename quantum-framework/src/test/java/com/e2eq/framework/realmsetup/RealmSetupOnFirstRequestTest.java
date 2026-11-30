@@ -87,6 +87,9 @@ class RealmSetupOnFirstRequestTest extends BaseRepoTest {
         Document receipt = receipt(realm);
         assertNotNull(receipt);
         assertEquals(List.of("migrations", "seeds", "it-records"), receipt.getList("steps", String.class));
+        assertEquals(1, stores.getDataStore(realm).find(com.e2eq.framework.test.ParentModel.class)
+                .filter(Filters.eq("refName", "realm-setup-" + realm)).count(),
+                "the step's governed write landed in the realm being set up");
     }
 
     @Test

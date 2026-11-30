@@ -51,6 +51,9 @@ public class RealmSetupService implements RequestRealmSetup {
     RealmSetupReceipts receipts;
 
     @Inject
+    com.e2eq.framework.util.SecurityUtils securityUtils;
+
+    @Inject
     Instance<RealmSetupStep> stepBeans;
 
     @ConfigProperty(name = "quantum.application-registration.application-id")
@@ -120,7 +123,16 @@ public class RealmSetupService implements RequestRealmSetup {
             run(realm, STEP_SEEDS, () -> seedStartupRunner.applySeeds(realm));
             done.add(STEP_SEEDS);
             for (RealmSetupStep step : orderedSteps()) {
-                run(realm, step.name(), () -> step.setUp(realm));
+                // Seeds clear the security context they set; every step runs in its own, scoped to the realm.
+                run(realm, step.name(), () -> {
+                    try (com.e2eq.framework.model.securityrules.SecurityCallScope.Scope context =
+                                 com.e2eq.framework.model.securityrules.SecurityCallScope.open(
+                                         stepPrincipal(realm), securityUtils.getSystemSecurityResourceContext());
+                         com.e2eq.framework.model.securityrules.SecurityCallScope.Scope privileged =
+                                 com.e2eq.framework.model.securityrules.SecurityCallScope.openIgnoringRules()) {
+                        step.setUp(realm);
+                    }
+                });
                 done.add(step.name());
             }
             run(realm, STEP_RECEIPT, () -> receipts.record(realm, applicationId, version, List.copyOf(done)));
@@ -130,6 +142,28 @@ public class RealmSetupService implements RequestRealmSetup {
             principal.ifPresent(SecurityContext::setPrincipalContext);
             resource.ifPresent(SecurityContext::setResourceContext);
         }
+    }
+
+    /**
+     * Who an application's {@link RealmSetupStep} runs as: this service's system identity (its user, roles and
+     * data domain), in {@code realm}, the same at startup and on a request, whoever's request triggered setup.
+     * Governed repositories therefore read and write {@code realm}, stamped with that identity. A step that
+     * writes records for one tenant opens its own narrower context.
+     *
+     * <p>Steps run with rules off, as {@link MigrationService} runs a realm's migrations: a realm being set up
+     * holds no policies yet, and setup is the application's own privileged work, not a caller's request. It is
+     * started only by this service's startup configuration or, on a request, after SecurityFilter authorized the
+     * caller for the realm ({@code RealmSetupRequestFilter}); no caller input reaches a step but the realm name.</p>
+     */
+    PrincipalContext stepPrincipal(String realm) {
+        PrincipalContext system = securityUtils.getSystemPrincipalContext();
+        return new PrincipalContext.Builder()
+                .withDefaultRealm(realm)
+                .withDataDomain(system.getDataDomain())
+                .withUserId(system.getUserId())
+                .withRoles(system.getRoles())
+                .withScope("systemGenerated")
+                .build();
     }
 
     List<RealmSetupStep> orderedSteps() {

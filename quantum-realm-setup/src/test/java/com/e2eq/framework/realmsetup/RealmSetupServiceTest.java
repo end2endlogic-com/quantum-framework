@@ -51,6 +51,31 @@ class RealmSetupServiceTest {
     }
 
     @Test
+    void everyStepRunsAsTheSystemIdentityInTheRealmEvenAfterSeedsClearedTheContext() {
+        List<String> seen = new ArrayList<>();
+        RealmSetupStep step = new RealmSetupStep() {
+            @Override public String name() { return "records"; }
+            @Override public void setUp(String realm) {
+                PrincipalContext principal = SecurityContext.getPrincipalContext().orElseThrow();
+                seen.add(principal.getDefaultRealm() + "|" + principal.getUserId() + "|"
+                        + String.join(",", principal.getRoles()) + "|" + principal.getDataDomain().getTenantId());
+                assertTrue(SecurityContext.getResourceContext().isPresent());
+            }
+        };
+        RealmSetupService service = service(List.of(step));
+        service.seedStartupRunner = new SeedStartupRunner() {
+            @Override public void applySeeds(String realm) { SecurityContext.clear(); }
+        };
+        PrincipalContext caller = principal("caller-realm", "caller@example.com");
+        SecurityContext.setPrincipalContext(caller);
+
+        service.ensureSetUp("acme");
+
+        assertEquals(List.of("acme|system@system.com|system|system-tenant"), seen);
+        assertSame(caller, SecurityContext.getPrincipalContext().orElseThrow(), "the caller's own context is back");
+    }
+
+    @Test
     void aReceiptForThisVersionSkipsSetupAndOneForAnotherVersionRunsItAgain() {
         receipts.record("current", "demo-app", "1.2.0", List.of());
         receipts.record("upgraded", "demo-app", "1.1.0", List.of());
@@ -221,10 +246,28 @@ class RealmSetupServiceTest {
             @Override public void applySeeds(String realm) { calls.add("seed:" + realm); }
         };
         service.receipts = receipts;
+        service.securityUtils = new com.e2eq.framework.util.SecurityUtils() {
+            @Override public PrincipalContext getSystemPrincipalContext() { return principal("system-com", "system@system.com"); }
+            @Override public com.e2eq.framework.model.securityrules.ResourceContext getSystemSecurityResourceContext() {
+                return new com.e2eq.framework.model.securityrules.ResourceContext.Builder()
+                        .withArea("security").withFunctionalDomain("*").withAction("*").build();
+            }
+        };
         service.registrationApplicationId = Optional.of("demo-app");
         service.applicationVersion = "1.2.0";
         service.waitSeconds = 5;
         return service;
+    }
+
+    private static PrincipalContext principal(String realm, String userId) {
+        boolean system = userId.startsWith("system@");
+        com.e2eq.framework.model.persistent.base.DataDomain domain = new com.e2eq.framework.model.persistent.base.DataDomain();
+        domain.setOrgRefName("org");
+        domain.setAccountNum("acct");
+        domain.setTenantId(system ? "system-tenant" : realm);
+        domain.setOwnerId(userId);
+        return new PrincipalContext.Builder().withDefaultRealm(realm).withDataDomain(domain).withUserId(userId)
+                .withRoles(new String[]{system ? "system" : "user"}).withScope("AUTHENTICATED").build();
     }
 
     private RealmSetupStep step(String name, int order) {

@@ -131,6 +131,22 @@ class RealmSetupRequestFilterTest {
     }
 
     @Test
+    void migrationAndLoginRequestsStayReachableAndTriggerNoSetup() throws Exception {
+        List<String> calls = new ArrayList<>();
+        TestMigrationService migrations = new TestMigrationService();
+        RealmSetupRequestFilter filter = filter(new TestSecurityIdentity("tenant-admin@example.com"), migrations, calls);
+        filter.realmSetup = realm -> {
+            throw new com.e2eq.framework.realmsetup.RealmSetupFailedException(realm, "seeds", "broken", null);
+        };
+        authorized("broken-realm");
+
+        filter.filter(new StubRequestContext("/system/migration/initialize/broken-realm", "POST"));
+        filter.filter(new StubRequestContext("/security/login", "POST"));
+
+        assertEquals(List.of(), migrations.checkedRealms);
+    }
+
+    @Test
     void anUnmigratedRealmAfterSetupIsTheTyped409() {
         TestMigrationService migrations = new TestMigrationService();
         migrations.failedRealm = "tenant-home-realm";

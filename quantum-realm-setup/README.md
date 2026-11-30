@@ -26,7 +26,11 @@ Concurrent first requests run setup once; the others wait (`quantum.realm-setup.
 
 1. `MigrationService.ensureRealmMigrated(realm)`: creates and migrates the realm's database, or checks it.
 2. `SeedStartupRunner.applySeeds(realm)`: applies the pending seed packs.
-3. Every `RealmSetupStep` bean, in ascending `order()`: the application's own work.
+3. Every `RealmSetupStep` bean, in ascending `order()`: the application's own work. Each runs as this
+   service's system identity in the realm (its user, roles and data domain; the same at startup and on a
+   request) with rules off, as migrations run: the realm holds no policies yet, and setup is privileged work
+   that starts only from startup configuration or after the caller was authorized for the realm. Governed
+   repositories therefore write into the realm. A step writing one tenant's records opens its own context.
 4. A receipt in the realm's `realmSetupReceipt` collection: application id
    (`quantum.application-registration.application-id`, else `quarkus.application.name`), version
    (`quantum.realm-setup.version`, else `quarkus.application.version`) and the steps that ran.
