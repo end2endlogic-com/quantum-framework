@@ -120,7 +120,16 @@ public class RealmSetupService implements RequestRealmSetup {
         try {
             run(realm, STEP_MIGRATIONS, () -> migrationService.ensureRealmMigrated(realm));
             done.add(STEP_MIGRATIONS);
-            run(realm, STEP_SEEDS, () -> seedStartupRunner.applySeeds(realm));
+            // Seeds are the application's own packaged records, written with rules off like migrations and the
+            // steps below. With rules on, every seeded write asks the policy provider about field policy; a
+            // remote provider (Quantum Auth) needs a caller's bearer for that, which startup does not have and
+            // a request carries only for its caller, who need not be allowed to write the realm's seeds.
+            run(realm, STEP_SEEDS, () -> {
+                try (com.e2eq.framework.model.securityrules.SecurityCallScope.Scope privileged =
+                             com.e2eq.framework.model.securityrules.SecurityCallScope.openIgnoringRules()) {
+                    seedStartupRunner.applySeeds(realm);
+                }
+            });
             done.add(STEP_SEEDS);
             for (RealmSetupStep step : orderedSteps()) {
                 // Seeds clear the security context they set; every step runs in its own, scoped to the realm.

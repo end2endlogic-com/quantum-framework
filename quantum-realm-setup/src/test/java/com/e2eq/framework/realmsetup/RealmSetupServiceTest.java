@@ -76,6 +76,23 @@ class RealmSetupServiceTest {
     }
 
     @Test
+    void seedsAreWrittenWithRulesOffAndTheCallerKeepsItsRules() {
+        List<Boolean> ignoring = new ArrayList<>();
+        RealmSetupService service = service(List.of());
+        service.seedStartupRunner = new SeedStartupRunner() {
+            @Override public void applySeeds(String realm) {
+                ignoring.add(SecurityContext.isIgnoringRules());
+                SecurityContext.clear();
+            }
+        };
+
+        service.ensureSetUp("acme");
+
+        assertEquals(List.of(true), ignoring, "a remote policy provider has no bearer for setup's own writes");
+        assertFalse(SecurityContext.isIgnoringRules(), "rules are back on for the caller");
+    }
+
+    @Test
     void aReceiptForThisVersionSkipsSetupAndOneForAnotherVersionRunsItAgain() {
         receipts.record("current", "demo-app", "1.2.0", List.of());
         receipts.record("upgraded", "demo-app", "1.1.0", List.of());
