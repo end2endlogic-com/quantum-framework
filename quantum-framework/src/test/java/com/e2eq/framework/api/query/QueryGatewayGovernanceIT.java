@@ -517,4 +517,207 @@ public class QueryGatewayGovernanceIT {
         CodeList stillB = ds.find(CodeList.class).filter(Filters.eq("_id", b1.getId())).first();
         assertNotNull(stillB, "tenant-B row must survive a tenant-A deleteMany");
     }
+
+    // ------------------------------------------------------------------
+    // (d) the root's own functional area governs it through the gateway too
+    //     (CodeList is INTEGRATION/CODE_LISTS; the gateway is integration/query)
+    // ------------------------------------------------------------------
+
+    /** A rule for the admin role on CodeList's own area and {@code action}, not on integration/query. */
+    private void installCodeListDomainRule(String action, RuleEffect effect, String andFilter) {
+        SecurityURIHeader header = new SecurityURIHeader.Builder()
+                .withIdentity("admin").withArea("INTEGRATION").withFunctionalDomain("CODE_LISTS")
+                .withAction(action).build();
+        SecurityURIBody body = new SecurityURIBody.Builder()
+                .withOrgRefName("*").withAccountNumber("*").withRealm("*")
+                .withTenantId("*").withOwnerId("*").withDataSegment("*").build();
+        Rule.Builder rule = new Rule.Builder()
+                .withName("gateway-test-codelist-" + action + "-" + effect + "-" + marker)
+                .withSecurityURI(new SecurityURI(header, body))
+                .withEffect(effect)
+                .withPriority(-100)
+                .withFinalRule(effect == RuleEffect.DENY);
+        if (andFilter != null) {
+            rule.withAndFilterString(andFilter);
+        }
+        ruleContext.addRule(header, rule.build());
+        ruleContext.clearCacheForRealm(realm);
+        RuleContext.clearRequestCache();
+    }
+
+    private void resetRules() {
+        ruleContext.clear();
+        ruleContext.ensureDefaultRules();
+        ruleContext.clearCacheForRealm(realm);
+        RuleContext.clearRequestCache();
+    }
+
+    private QueryGatewayResource.FindRequest findMarker() {
+        QueryGatewayResource.FindRequest req = new QueryGatewayResource.FindRequest();
+        req.rootType = CodeList.class.getName();
+        req.query = "category:" + marker;
+        req.realm = realm;
+        return req;
+    }
+
+    @Test
+    public void find_and_count_apply_the_roots_own_domain_row_rule() {
+        installCodeListDomainRule("find", RuleEffect.ALLOW, "key:a1");
+        installCodeListDomainRule("count", RuleEffect.ALLOW, "key:a1");
+        try (SecuritySession ignored = new SecuritySession(pcA, rc)) {
+            List<CodeList> rows = rowsOf(resource.find(findMarker()));
+            assertEquals(1, rows.size(), "CodeList's own find rule (key:a1) must narrow a gateway find");
+            assertEquals("a1", rows.get(0).getKey());
+        }
+        try (SecuritySession ignored = new SecuritySession(pcA, gatewayAction("count"))) {
+            QueryGatewayResource.CountRequest count = new QueryGatewayResource.CountRequest();
+            count.rootType = CodeList.class.getName();
+            count.query = "category:" + marker;
+            count.realm = realm;
+            QueryGatewayResource.CountResponse body =
+                    (QueryGatewayResource.CountResponse) resource.count(count).getEntity();
+            assertEquals(1L, body.count, "count must apply the same rule");
+        } finally {
+            resetRules();
+        }
+    }
+
+    @Test
+    public void find_count_and_plan_are_refused_when_the_roots_domain_denies_them() {
+        installCodeListDomainRule("find", RuleEffect.DENY, null);
+        installCodeListDomainRule("count", RuleEffect.DENY, null);
+        installCodeListDomainRule("plan", RuleEffect.DENY, null);
+        try (SecuritySession ignored = new SecuritySession(pcA, rc)) {
+            jakarta.ws.rs.WebApplicationException find = assertThrows(jakarta.ws.rs.WebApplicationException.class,
+                    () -> resource.find(findMarker()));
+            assertEquals(403, find.getResponse().getStatus());
+        }
+        try (SecuritySession ignored = new SecuritySession(pcA, gatewayAction("count"))) {
+            QueryGatewayResource.CountRequest count = new QueryGatewayResource.CountRequest();
+            count.rootType = CodeList.class.getName();
+            count.realm = realm;
+            jakarta.ws.rs.WebApplicationException counted = assertThrows(jakarta.ws.rs.WebApplicationException.class,
+                    () -> resource.count(count));
+            assertEquals(403, counted.getResponse().getStatus(), "a refusal stays 403, not a CountFailed 500");
+        }
+        try (SecuritySession ignored = new SecuritySession(pcA, gatewayAction("plan"))) {
+            QueryGatewayResource.PlanRequest plan = new QueryGatewayResource.PlanRequest();
+            plan.rootType = CodeList.class.getName();
+            plan.query = "category:" + marker;
+            jakarta.ws.rs.WebApplicationException planned = assertThrows(jakarta.ws.rs.WebApplicationException.class,
+                    () -> resource.plan(plan));
+            assertEquals(403, planned.getResponse().getStatus());
+        } finally {
+            resetRules();
+        }
+    }
+
+    @Test
+    public void an_unresolved_variable_in_the_roots_domain_rule_matches_nothing() {
+        installCodeListDomainRule("find", RuleEffect.ALLOW, "key:${gatewayTestNoSuchVariable}");
+        try (SecuritySession ignored = new SecuritySession(pcA, rc)) {
+            assertEquals(0, rowsOf(resource.find(findMarker())).size(),
+                    "a domain rule whose variable cannot be resolved must fail closed, not be dropped");
+        } finally {
+            resetRules();
+        }
+    }
+
+    @Test
+    public void delete_applies_the_roots_own_domain_delete_rule() {
+        CodeList a2 = ruleScopedRow("a2");
+        installCodeListDomainRule("delete", RuleEffect.ALLOW, "key:a1");
+        try (SecuritySession ignored = new SecuritySession(pcA, gatewayAction("delete"))) {
+            QueryGatewayResource.DeleteRequest req = new QueryGatewayResource.DeleteRequest();
+            req.rootType = CodeList.class.getName();
+            req.realm = realm;
+            req.id = a2.getId().toHexString();
+            assertEquals(404, resource.delete(req).getStatus(),
+                    "a row outside CodeList's own delete rule must not be deletable through the gateway");
+        } finally {
+            resetRules();
+        }
+        MorphiaDatastore ds = morphiaDataStoreWrapper.getDataStore(realm);
+        assertNotNull(ds.find(CodeList.class).filter(Filters.eq("_id", a2.getId())).first());
+    }
+
+    @Test
+    public void deleteMany_is_refused_when_the_roots_domain_denies_delete() {
+        installCodeListDomainRule("deleteMany", RuleEffect.DENY, null);
+        try (SecuritySession ignored = new SecuritySession(pcA, gatewayAction("deleteMany"))) {
+            QueryGatewayResource.DeleteManyRequest req = new QueryGatewayResource.DeleteManyRequest();
+            req.rootType = CodeList.class.getName();
+            req.realm = realm;
+            req.query = "category:" + marker;
+            jakarta.ws.rs.WebApplicationException refused = assertThrows(jakarta.ws.rs.WebApplicationException.class,
+                    () -> resource.deleteMany(req));
+            assertEquals(403, refused.getResponse().getStatus(), "a refusal stays 403, not DeleteBlocked 409");
+        } finally {
+            resetRules();
+        }
+        assertEquals(2L, morphiaDataStoreWrapper.getDataStore(realm).find(CodeList.class)
+                .filter(Filters.eq("category", marker), Filters.eq("dataDomain.tenantId", ddA.getTenantId())).count());
+    }
+
+    @Test
+    public void save_create_is_refused_when_the_roots_domain_denies_create() {
+        installCodeListDomainRule("save", RuleEffect.DENY, null);
+        try (SecuritySession ignored = new SecuritySession(pcA, gatewayAction("save"))) {
+            QueryGatewayResource.SaveRequest req = new QueryGatewayResource.SaveRequest();
+            req.rootType = CodeList.class.getName();
+            req.realm = realm;
+            HashMap<String, Object> entity = new HashMap<>();
+            entity.put("category", marker + "-create");
+            entity.put("key", "c1");
+            entity.put("refName", marker + "-create:c1");
+            entity.put("valueType", "STRING");
+            req.entity = entity;
+            jakarta.ws.rs.WebApplicationException refused = assertThrows(jakarta.ws.rs.WebApplicationException.class,
+                    () -> resource.save(req));
+            assertEquals(403, refused.getResponse().getStatus());
+        } finally {
+            resetRules();
+        }
+        assertEquals(0L, morphiaDataStoreWrapper.getDataStore(realm).find(CodeList.class)
+                .filter(Filters.eq("category", marker + "-create")).count());
+    }
+
+    @Test
+    public void save_update_applies_the_roots_own_domain_update_rule() {
+        CodeList a2 = ruleScopedRow("a2");
+        installCodeListDomainRule("save", RuleEffect.ALLOW, "key:a1");
+        try (SecuritySession ignored = new SecuritySession(pcA, gatewayAction("save"))) {
+            QueryGatewayResource.SaveRequest req = new QueryGatewayResource.SaveRequest();
+            req.rootType = CodeList.class.getName();
+            req.realm = realm;
+            HashMap<String, Object> entity = new HashMap<>();
+            entity.put("id", a2.getId().toHexString());
+            entity.put("category", marker);
+            entity.put("key", "a2");
+            entity.put("refName", a2.getRefName());
+            entity.put("valueType", "STRING");
+            entity.put("description", "changed");
+            req.entity = entity;
+            assertThrows(jakarta.ws.rs.NotFoundException.class, () -> resource.save(req),
+                    "a row outside CodeList's own save rule must not be updatable through the gateway");
+        } finally {
+            resetRules();
+        }
+        CodeList stored = morphiaDataStoreWrapper.getDataStore(realm).find(CodeList.class)
+                .filter(Filters.eq("_id", a2.getId())).first();
+        assertEquals("secret-a2", stored.getDescription());
+    }
+
+    /** The gateway's ResourceContext for {@code action}, as the security filter sets it per endpoint. */
+    private ResourceContext gatewayAction(String action) {
+        return testUtils.getResourceContext("integration", "query", action);
+    }
+
+    /** The tenant-A row with {@code key} seeded in setUp. */
+    private CodeList ruleScopedRow(String key) {
+        return morphiaDataStoreWrapper.getDataStore(realm).find(CodeList.class)
+                .filter(Filters.eq("category", marker), Filters.eq("key", key),
+                        Filters.eq("dataDomain.tenantId", ddA.getTenantId()))
+                .first();
+    }
 }
