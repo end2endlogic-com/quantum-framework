@@ -87,11 +87,16 @@ public class MigrationCheckRequestFilter implements ContainerRequestFilter {
 
     @Override
     public void filter(ContainerRequestContext requestContext) throws IOException {
-        if (!migrationCheckEnabled) {
+        if (requestContext.getUriInfo().getPath().contains("hello")) {
             return;
         }
 
-        if (requestContext.getUriInfo().getPath().contains("hello")) {
+        if (!migrationCheckEnabled) {
+            // The switch turns off the schema check only: an admitted realm is still set up on the first
+            // signed-in request into it, as startup sets up the declared ones.
+            if (realmSetup != null) {
+                setUpOnFirstRequest(resolveMigrationRealm(requestContext));
+            }
             return;
         }
 

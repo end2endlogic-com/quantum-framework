@@ -203,6 +203,35 @@ class MigrationCheckRequestFilterTest {
     }
 
     @Test
+    void withMigrationChecksOffARealmIsStillSetUpButNotChecked() throws Exception {
+        TestMigrationService migrationService = new TestMigrationService();
+        MigrationCheckRequestFilter filter = buildFilter(identity("tenant-admin@example.com"), testEnvConfig(),
+            new TestCredentialRepo("tenant-admin@example.com", "tenant-home-realm"), migrationService, null);
+        filter.migrationCheckEnabled = false;
+        java.util.List<String> setUp = new java.util.ArrayList<>();
+        filter.realmSetup = setUp::add;
+
+        StubRequestContext request = new StubRequestContext("/api/orders", "GET");
+        request.getHeaders().putSingle("X-Realm", "new-customer-realm");
+        filter.filter(request);
+
+        assertEquals(List.of("new-customer-realm"), setUp, "the switch turns off the schema check, not realm setup");
+        assertEquals(List.of(), migrationService.checkedRealms);
+    }
+
+    @Test
+    void withMigrationChecksOffAndNoRealmSetupNothingRuns() throws Exception {
+        TestMigrationService migrationService = new TestMigrationService();
+        MigrationCheckRequestFilter filter = buildFilter(identity("tenant-admin@example.com"), testEnvConfig(),
+            new TestCredentialRepo("tenant-admin@example.com", "tenant-home-realm"), migrationService, null);
+        filter.migrationCheckEnabled = false;
+
+        filter.filter(new StubRequestContext("/api/orders", "GET"));
+
+        assertEquals(List.of(), migrationService.checkedRealms);
+    }
+
+    @Test
     void aFailedRealmSetupAnswersTheTyped503AndIsNotMistakenForAMigrationRefusal() {
         TestMigrationService migrationService = new TestMigrationService();
         MigrationCheckRequestFilter filter = buildFilter(identity("tenant-admin@example.com"), testEnvConfig(),

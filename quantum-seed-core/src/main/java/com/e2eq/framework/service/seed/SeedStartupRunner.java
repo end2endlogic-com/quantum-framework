@@ -217,15 +217,22 @@ public class SeedStartupRunner {
      * Applies the pending seed packs to one realm, as startup does for its configured realms. Used to
      * set a realm up on the first request into it ({@code quantum-realm-setup}); independent of
      * {@code quantum.seed-pack.apply.on-startup}. Does nothing when seed packs are disabled.
+     *
+     * <p>Strict: a seed source that cannot be read fails this call (its {@link IOException}) instead of
+     * being skipped, so the caller never records the realm as set up with seeds missing.</p>
      */
     public void applySeeds(String realm) throws Exception {
         if (!enabled) {
             return;
         }
-        applySeedsIfNeeded(realm);
+        applySeedsIfNeeded(realm, true);
     }
 
     private void applySeedsIfNeeded(String realm) throws Exception {
+        applySeedsIfNeeded(realm, false);
+    }
+
+    private void applySeedsIfNeeded(String realm, boolean strict) throws Exception {
         DistributedLock lock = getSeedLock(realm);
         lock.acquire();
         try {
@@ -319,9 +326,13 @@ public class SeedStartupRunner {
             try {
                 latestByName = seedDiscoveryService.discoverLatestApplicable(
                         context,
-                        seedFilterCsv.orElse(null));
+                        seedFilterCsv.orElse(null),
+                        strict);
             } catch (IOException e) {
                 Log.warnf("SeedStartupRunner: failed to discover seed packs for realm %s: %s", realm, e.getMessage());
+                if (strict) {
+                    throw e;
+                }
                 return;
             }
 
