@@ -6,7 +6,6 @@ import com.e2eq.framework.exceptions.DatabaseMigrationException;
 import com.e2eq.framework.model.security.CredentialUserIdPassword;
 import com.e2eq.framework.util.EnvConfigUtils;
 import com.e2eq.framework.system.config.SystemRealmOwnership;
-import com.e2eq.framework.realmsetup.RealmSetupFailedException;
 import com.e2eq.framework.realmsetup.RequestRealmSetup;
 import io.quarkus.logging.Log;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -91,12 +90,14 @@ public class MigrationCheckRequestFilter implements ContainerRequestFilter {
             return;
         }
 
+        if (realmSetup != null) {
+            // The request realm is set up, then checked, by RealmSetupRequestFilter once SecurityFilter has
+            // authorized the caller for it; registration alone never lets a request change a realm.
+            checkBeforeRealmSetup(requestContext);
+            return;
+        }
+
         if (!migrationCheckEnabled) {
-            // The switch turns off the schema check only: an admitted realm is still set up on the first
-            // signed-in request into it, as startup sets up the declared ones.
-            if (realmSetup != null) {
-                setUpOnFirstRequest(resolveMigrationRealm(requestContext));
-            }
             return;
         }
 
@@ -104,7 +105,6 @@ public class MigrationCheckRequestFilter implements ContainerRequestFilter {
         DatabaseMigrationException ex = null;
         try {
             checkedRealm = resolveMigrationRealm(requestContext);
-            setUpOnFirstRequest(checkedRealm);
             checkOwnedRealm(checkedRealm);
             checkedRealm = envConfigUtils.getSystemRealm();
             checkOwnedRealm(checkedRealm);
@@ -131,28 +131,30 @@ public class MigrationCheckRequestFilter implements ContainerRequestFilter {
     }
 
     /**
-     * Decision O1 (auth-system-decoupling): an application sets a realm up itself on the first
-     * signed-in request into it, instead of waiting for another service's callback. Runs only when
-     * the deployment carries a {@link RequestRealmSetup}, only for a signed-in caller, and never for
-     * the system realm. The realm was already admitted by {@link #resolveMigrationRealm}. A failed
-     * setup answers the typed 503 {@code REALM_SETUP_FAILED}; nothing is recorded, so a retry runs it
-     * again.
+     * With {@code quantum-realm-setup}: the request realm's name is still admitted here (an unregistered or
+     * reserved name is refused before anything opens it) and the system realm checked; the request realm itself
+     * is set up and checked by {@link RealmSetupRequestFilter}, which runs after {@link SecurityFilter}.
      */
-    void setUpOnFirstRequest(String realm) {
-        if (realmSetup == null || realm == null || realm.isBlank()) {
+    void checkBeforeRealmSetup(ContainerRequestContext requestContext) {
+        resolveMigrationRealm(requestContext);
+        if (!migrationCheckEnabled) {
             return;
         }
-        if (identity == null || identity.isAnonymous()) {
-            return;
-        }
-        if (realm.equals(envConfigUtils.getSystemRealm())) {
-            return;
-        }
+        String systemRealm = envConfigUtils.getSystemRealm();
         try {
-            realmSetup.ensureSetUp(realm);
-        } catch (RealmSetupFailedException e) {
-            throw RealmSetupFailedProblem.of(e);
+            checkOwnedRealm(systemRealm);
+        } catch (DatabaseMigrationException e) {
+            Log.warnf("!! Migration check failed for realm %s: %s", systemRealm, e.getMessage());
+            if (!exemptFromRealmCheck(requestContext)) {
+                throw realmNotMigrated(systemRealm, e);
+            }
         }
+    }
+
+    /** Login and migration requests are answered even when a realm is not migrated. */
+    static boolean exemptFromRealmCheck(ContainerRequestContext requestContext) {
+        String path = requestContext.getUriInfo().getPath();
+        return path.contains("login") || path.contains("migration");
     }
 
     /** The typed 409 for an unmigrated request realm ({@link RealmNotMigratedProblem}). */

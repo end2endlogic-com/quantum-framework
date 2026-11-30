@@ -182,32 +182,13 @@ class MigrationCheckRequestFilterTest {
         org.junit.jupiter.api.Assertions.assertInstanceOf(DatabaseMigrationException.class, refused.getCause());
     }
 
-    // ---- Decision O1: the application sets a realm up on the first signed-in request into it
+    // ---- Decision O1: with quantum-realm-setup the request realm is left to RealmSetupRequestFilter
 
     @Test
-    void aDeploymentWithRealmSetupSetsTheRequestRealmUpBeforeItsMigrationCheck() throws Exception {
-        java.util.List<String> calls = new java.util.ArrayList<>();
-        TestMigrationService migrationService = new TestMigrationService() {
-            @Override public void checkInitialized(String realm) { calls.add("check:" + realm); super.checkInitialized(realm); }
-        };
-        MigrationCheckRequestFilter filter = buildFilter(identity("tenant-admin@example.com"), testEnvConfig(),
-            new TestCredentialRepo("tenant-admin@example.com", "tenant-home-realm"), migrationService, null);
-        filter.realmSetup = realm -> calls.add("setup:" + realm);
-
-        StubRequestContext request = new StubRequestContext("/api/orders", "GET");
-        request.getHeaders().putSingle("X-Realm", "new-customer-realm");
-        filter.filter(request);
-
-        assertEquals(List.of("setup:new-customer-realm", "check:new-customer-realm", "check:system-com"), calls,
-            "set up once for the request realm, then checked; the system realm is never set up");
-    }
-
-    @Test
-    void withMigrationChecksOffARealmIsStillSetUpButNotChecked() throws Exception {
+    void withRealmSetupOnlyTheSystemRealmIsCheckedHereAndNothingIsSetUp() throws Exception {
         TestMigrationService migrationService = new TestMigrationService();
         MigrationCheckRequestFilter filter = buildFilter(identity("tenant-admin@example.com"), testEnvConfig(),
             new TestCredentialRepo("tenant-admin@example.com", "tenant-home-realm"), migrationService, null);
-        filter.migrationCheckEnabled = false;
         java.util.List<String> setUp = new java.util.ArrayList<>();
         filter.realmSetup = setUp::add;
 
@@ -215,71 +196,22 @@ class MigrationCheckRequestFilterTest {
         request.getHeaders().putSingle("X-Realm", "new-customer-realm");
         filter.filter(request);
 
-        assertEquals(List.of("new-customer-realm"), setUp, "the switch turns off the schema check, not realm setup");
-        assertEquals(List.of(), migrationService.checkedRealms);
+        assertEquals(List.of(), setUp, "setup waits for SecurityFilter to authorize the caller for the realm");
+        assertEquals(List.of("system-com"), migrationService.checkedRealms);
     }
 
     @Test
-    void withMigrationChecksOffAndNoRealmSetupNothingRuns() throws Exception {
+    void withRealmSetupAnUnmigratedSystemRealmIsStillRefused() {
         TestMigrationService migrationService = new TestMigrationService();
+        migrationService.failedRealm = "system-com";
         MigrationCheckRequestFilter filter = buildFilter(identity("tenant-admin@example.com"), testEnvConfig(),
             new TestCredentialRepo("tenant-admin@example.com", "tenant-home-realm"), migrationService, null);
-        filter.migrationCheckEnabled = false;
-
-        filter.filter(new StubRequestContext("/api/orders", "GET"));
-
-        assertEquals(List.of(), migrationService.checkedRealms);
-    }
-
-    @Test
-    void aFailedRealmSetupAnswersTheTyped503AndIsNotMistakenForAMigrationRefusal() {
-        TestMigrationService migrationService = new TestMigrationService();
-        MigrationCheckRequestFilter filter = buildFilter(identity("tenant-admin@example.com"), testEnvConfig(),
-            new TestCredentialRepo("tenant-admin@example.com", "tenant-home-realm"), migrationService, null);
-        filter.realmSetup = realm -> {
-            throw new com.e2eq.framework.realmsetup.RealmSetupFailedException(realm, "seeds", "seed pack x failed: secret detail", null);
-        };
+        filter.realmSetup = realm -> { };
 
         var refused = assertThrows(jakarta.ws.rs.WebApplicationException.class,
             () -> filter.filter(new StubRequestContext("/api/orders", "GET")));
 
-        assertEquals(503, refused.getResponse().getStatus());
-        @SuppressWarnings("unchecked")
-        Map<String, String> body = (Map<String, String>) refused.getResponse().getEntity();
-        assertEquals("REALM_SETUP_FAILED", body.get("code"));
-        assertEquals("tenant-home-realm", body.get("realm"));
-        assertEquals("seeds", body.get("step"));
-        org.junit.jupiter.api.Assertions.assertFalse(body.toString().contains("secret detail"), "the cause is logged, not returned");
-        assertEquals(List.of(), migrationService.checkedRealms, "no migration check after a failed setup");
-    }
-
-    @Test
-    void anAnonymousRequestNeverSetsARealmUp() throws Exception {
-        TestMigrationService migrationService = new TestMigrationService();
-        MigrationCheckRequestFilter filter = buildFilter(new TestSecurityIdentity("anonymous") {
-                @Override public boolean isAnonymous() { return true; }
-            }, testEnvConfig(), new TestCredentialRepo("x", "tenant-home-realm"), migrationService, null);
-        java.util.List<String> setUp = new java.util.ArrayList<>();
-        filter.realmSetup = setUp::add;
-
-        StubRequestContext request = new StubRequestContext("/api/orders", "GET");
-        request.getHeaders().putSingle("X-Realm", "new-customer-realm");
-        filter.filter(request);
-
-        assertEquals(List.of(), setUp);
-    }
-
-    @Test
-    void theSystemRealmIsNeverSetUpOnARequest() throws Exception {
-        TestMigrationService migrationService = new TestMigrationService();
-        MigrationCheckRequestFilter filter = buildFilter(identity("ops@example.com"), testEnvConfig(),
-            new TestCredentialRepo("ops@example.com", "system-com"), migrationService, null);
-        java.util.List<String> setUp = new java.util.ArrayList<>();
-        filter.realmSetup = setUp::add;
-
-        filter.filter(new StubRequestContext("/api/orders", "GET"));
-
-        assertEquals(List.of(), setUp);
+        assertEquals(409, refused.getResponse().getStatus());
     }
 
     private static MigrationCheckRequestFilter remoteFilter(TestMigrationService service) {

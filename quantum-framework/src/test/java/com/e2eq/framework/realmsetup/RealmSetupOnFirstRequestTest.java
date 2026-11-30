@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * T-3.2 (auth-system-decoupling plan, decision O1) end to end: with {@code quantum-realm-setup} on the
@@ -118,6 +119,18 @@ class RealmSetupOnFirstRequestTest extends BaseRepoTest {
 
         assertEquals(403, r.statusCode(), r.asString());
         assertEquals(0, step.setUpCount(realm));
+    }
+
+    @Test
+    @TestSecurity(user = "stranger@example.test", roles = {"user"})
+    void aSignedInCallerWithoutAccessToTheRealmNeverSetsItUp() {
+        String realm = registeredRealm("zz-foreign");
+
+        Response r = request(realm);
+
+        assertTrue(r.statusCode() == 401 || r.statusCode() == 403, r.statusCode() + " " + r.asString());
+        assertEquals(0, step.setUpCount(realm), "naming a registered realm is not access to it");
+        assertNull(receipt(realm));
     }
 
     @Test

@@ -12,9 +12,12 @@ Opt in by depending on this module. There is no switch.
   `quantum.application-registration.realms`. The system realm and patterns are skipped. A realm that fails
   is logged; the application still starts and the realm's first request retries.
 - **On the first signed-in request** into any other realm, before its migration check
-  (`MigrationCheckRequestFilter` calls `RequestRealmSetup`). The realm has already been admitted
+  (`RealmSetupRequestFilter` calls `RequestRealmSetup`). That filter runs after `SecurityFilter` and sets up
+  only the realm `SecurityFilter` built the caller's context in, so a caller is authorized for the realm
+  first: naming another registered realm in `X-Realm` sets nothing up. The name was admitted before that
   (`RequestRealmAdmission`: a registered realm, not a reserved name). Anonymous requests and the system
-  realm never trigger setup.
+  realm never trigger setup. `quantum.database.migration.enabled=false` turns off the migration check
+  only, not setup.
 
 Concurrent first requests run setup once; the others wait (`quantum.realm-setup.wait-seconds`, default
 120) and share its result.
@@ -62,5 +65,6 @@ handler (the path then answers 404), and add this module.
 Admission proves the realm is registered, not that this application is installed in it. Checking the
 install in Auth before setup is a follow-up (auth-system-decoupling plan, R9).
 
-Tests: `RealmSetupServiceTest` here; `MigrationCheckRequestFilterTest` (quantum-security-runtime);
+Tests: `RealmSetupServiceTest` here; `RealmSetupRequestFilterTest` and `MigrationCheckRequestFilterTest`
+(quantum-security-runtime); `SeedDiscoveryStrictTest` (quantum-seed-core);
 `RealmSetupOnFirstRequestTest` end to end (quantum-framework).
