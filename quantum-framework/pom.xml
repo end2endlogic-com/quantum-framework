@@ -65,6 +65,14 @@
    </dependencyManagement>
 
   <dependencies>
+        <!-- Test only: RealmSetupOnFirstRequestTest proves the opt-in realm setup against this aggregate.
+             Excluded from every other test by quarkus.arc.exclude-types in src/test/resources. -->
+        <dependency>
+            <groupId>com.end2endlogic</groupId>
+            <artifactId>quantum-realm-setup</artifactId>
+            <version>${quantum.version}</version>
+            <scope>test</scope>
+        </dependency>
     <!-- Agent HTTP integration tests run in this configured application harness. -->
     <dependency>
       <groupId>com.end2endlogic</groupId>

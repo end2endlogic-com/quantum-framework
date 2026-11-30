@@ -6,8 +6,11 @@ import com.e2eq.framework.exceptions.DatabaseMigrationException;
 import com.e2eq.framework.model.security.CredentialUserIdPassword;
 import com.e2eq.framework.util.EnvConfigUtils;
 import com.e2eq.framework.system.config.SystemRealmOwnership;
+import com.e2eq.framework.realmsetup.RequestRealmSetup;
 import io.quarkus.logging.Log;
 import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.container.ContainerRequestContext;
@@ -53,6 +56,15 @@ public class MigrationCheckRequestFilter implements ContainerRequestFilter {
     @Inject
     com.e2eq.framework.security.principal.RequestRealmAdmission realmAdmission;
 
+    @Inject
+    Instance<RequestRealmSetup> realmSetups;
+
+    /**
+     * The deployment's realm setup ({@code quantum-realm-setup}), or null when it carries none and an
+     * unmigrated realm is refused as before.
+     */
+    RequestRealmSetup realmSetup;
+
     @ConfigProperty(name = "quantum.database.migration.enabled", defaultValue = "true")
     boolean migrationCheckEnabled;
 
@@ -62,16 +74,30 @@ public class MigrationCheckRequestFilter implements ContainerRequestFilter {
     @ConfigProperty(name = "quantum.security.session.realm")
     Optional<String> sessionRealm = Optional.empty();
 
+    @PostConstruct
+    void resolveRealmSetup() {
+        if (realmSetups != null && realmSetups.isResolvable()) {
+            realmSetup = realmSetups.get();
+        }
+    }
+
     /** Typed refusal code for a request whose realm this service has not migrated. */
     public static final String REALM_NOT_MIGRATED = RealmNotMigratedProblem.REALM_NOT_MIGRATED;
 
     @Override
     public void filter(ContainerRequestContext requestContext) throws IOException {
-        if (!migrationCheckEnabled) {
+        if (requestContext.getUriInfo().getPath().contains("hello")) {
             return;
         }
 
-        if (requestContext.getUriInfo().getPath().contains("hello")) {
+        if (realmSetup != null) {
+            // The request realm is set up, then checked, by RealmSetupRequestFilter once SecurityFilter has
+            // authorized the caller for it; registration alone never lets a request change a realm.
+            checkBeforeRealmSetup(requestContext);
+            return;
+        }
+
+        if (!migrationCheckEnabled) {
             return;
         }
 
@@ -102,6 +128,33 @@ public class MigrationCheckRequestFilter implements ContainerRequestFilter {
         if (ex != null) {
             throw realmNotMigrated(checkedRealm, ex);
         }
+    }
+
+    /**
+     * With {@code quantum-realm-setup}: the request realm's name is still admitted here (an unregistered or
+     * reserved name is refused before anything opens it) and the system realm checked; the request realm itself
+     * is set up and checked by {@link RealmSetupRequestFilter}, which runs after {@link SecurityFilter}.
+     */
+    void checkBeforeRealmSetup(ContainerRequestContext requestContext) {
+        resolveMigrationRealm(requestContext);
+        if (!migrationCheckEnabled) {
+            return;
+        }
+        String systemRealm = envConfigUtils.getSystemRealm();
+        try {
+            checkOwnedRealm(systemRealm);
+        } catch (DatabaseMigrationException e) {
+            Log.warnf("!! Migration check failed for realm %s: %s", systemRealm, e.getMessage());
+            if (!exemptFromRealmCheck(requestContext)) {
+                throw realmNotMigrated(systemRealm, e);
+            }
+        }
+    }
+
+    /** Login and migration requests are answered even when a realm is not migrated. */
+    static boolean exemptFromRealmCheck(ContainerRequestContext requestContext) {
+        String path = requestContext.getUriInfo().getPath();
+        return path.contains("login") || path.contains("migration");
     }
 
     /** The typed 409 for an unmigrated request realm ({@link RealmNotMigratedProblem}). */

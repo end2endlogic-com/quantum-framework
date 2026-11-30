@@ -171,6 +171,20 @@ public class MigrationService {
       return new ArrayList<>(realms);
    }
 
+   /**
+    * Migrates one realm this service owns, creating its database when it does not exist yet; a realm
+    * that is already current is only checked. Used to set a realm up on the first request into it
+    * ({@code quantum-realm-setup}). Does nothing when migrations are disabled.
+    */
+   public void ensureRealmMigrated(String realm) {
+      if (!enabled) {
+         return;
+      }
+      requireRealmOwnedByThisMigrationService(realm, "set up realm");
+      boolean exists = mongoClient.listDatabaseNames().into(new ArrayList<>()).contains(realm);
+      ensureRealmInitializedOnStartup(realm, exists);
+   }
+
    private void ensureRealmInitializedOnStartup(String realm, boolean realmExists) {
       if (!realmExists) {
          Log.warnf("    ### Realm %s does not exist, creating it", realm);
