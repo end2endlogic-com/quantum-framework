@@ -3,6 +3,7 @@ package com.e2eq.framework.system.membership;
 import com.e2eq.framework.model.persistent.morphia.RealmTenantMembershipRepo;
 import com.e2eq.framework.system.config.QuantumModeConfig;
 import com.e2eq.framework.system.remote.ControlPlaneException;
+import com.e2eq.framework.system.remote.DirectoryBearer;
 import com.e2eq.framework.util.EnvConfigUtils;
 import com.e2eq.framework.system.remote.RemoteMembershipClient;
 import com.e2eq.framework.model.persistent.morphia.UserRealmRoleRepo;
@@ -10,7 +11,6 @@ import com.e2eq.framework.model.security.RealmTenantMembership;
 import com.e2eq.framework.model.security.UserRealmRole;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.bson.types.ObjectId;
 
 import java.nio.charset.StandardCharsets;
@@ -46,7 +46,7 @@ public class RealmMembershipService {
     EnvConfigUtils envConfigUtils;
 
     @Inject
-    JsonWebToken jwt;
+    DirectoryBearer directoryBearer;
 
 
 
@@ -64,17 +64,12 @@ public class RealmMembershipService {
             requestBearerToken());
     }
 
+    /**
+     * The caller's bearer, else the configured service token; never read through JsonWebToken,
+     * which waits on the identity a delegated session is still building (see DirectoryBearer).
+     */
     Optional<String> requestBearerToken() {
-        try {
-            String inboundToken = jwt.getRawToken();
-            if (inboundToken != null && !inboundToken.isBlank()) {
-                return Optional.of(inboundToken);
-            }
-        } catch (RuntimeException ignored) {
-            // No active request context (for example, startup). Use a configured
-            // service token when present; otherwise the remote call fails closed.
-        }
-        return quantumModeConfig.directoryToken();
+        return directoryBearer != null ? directoryBearer.current() : DirectoryBearer.withoutRequest(quantumModeConfig);
     }
 
     /** All realm memberships for an org (owner and participant alike). */
