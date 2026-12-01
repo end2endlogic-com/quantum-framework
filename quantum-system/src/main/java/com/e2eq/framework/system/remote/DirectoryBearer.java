@@ -1,94 +1,103 @@
 package com.e2eq.framework.system.remote;
 
 import com.e2eq.framework.system.config.QuantumModeConfig;
+import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import io.quarkus.vertx.http.runtime.security.QuarkusHttpUser;
+import io.smallrye.mutiny.Uni;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 
+import java.time.Duration;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
  * The bearer every call to the directory owner carries (realm catalog and memberships alike):
- * the caller's own token, else the configured directory token (startup, scheduled work).
+ * the signed-in caller's own validated token, else the configured directory token (anonymous
+ * requests, startup, scheduled work).
  *
- * <p>The caller's token is the validated one the identity augmentor names ({@link
- * DirectoryCallerToken}): while it builds the caller's identity, and afterwards from the request
- * attribute it records, whether the token arrived in a header or a cookie. A raw
- * {@code Authorization} header is never forwarded: it is not necessarily what authenticated the
- * caller. The token is never read through an injected {@code JsonWebToken} or {@code SecurityIdentity}:
- * the directory is consulted while the caller's identity is still being built (an X-Realm check,
- * a delegated session's membership), and those wait, without a timeout, for that same identity,
- * so the request would wait on itself forever.</p>
+ * <p>Where the caller's token comes from:</p>
+ * <ul>
+ *   <li>While the caller's identity is being built ({@link DirectoryCallerToken#augmenting()}, an
+ *       X-Realm check or a delegated session's membership): the token the augmentor names. Nothing
+ *       here may wait for the identity then: it is the identity being built, and an injected
+ *       {@code JsonWebToken} or {@code SecurityIdentity} would wait on itself forever.</li>
+ *   <li>Otherwise, in a request: the token the augmentor recorded on it, else the identity the
+ *       request established, else (authentication on first use, nothing has read the identity yet)
+ *       the request's pending identity, established now with a bounded wait. If it cannot be
+ *       established the call is refused: the service's own token never stands in for a caller
+ *       who presented credentials.</li>
+ * </ul>
+ * <p>A raw {@code Authorization} header is never forwarded: it is not necessarily what
+ * authenticated the caller (a cookie may have).</p>
  */
 @ApplicationScoped
 public class DirectoryBearer {
+
+    static final Duration IDENTITY_WAIT = Duration.ofSeconds(10);
 
     @Inject QuantumModeConfig quantumModeConfig;
     @Inject Instance<CurrentVertxRequest> currentRequest;
 
     /** The bearer for a directory call made now. */
     public Optional<String> current() {
-        return resolve(DirectoryCallerToken::current, this::requestCallerToken,
-            () -> quantumModeConfig == null ? Optional.empty() : quantumModeConfig.directoryToken()).get();
+        Supplier<Optional<String>> configured = () -> configured(quantumModeConfig);
+        if (DirectoryCallerToken.augmenting()) {
+            return DirectoryCallerToken.current().or(configured);
+        }
+        RoutingContext request = currentRoutingContext();
+        return request == null ? configured.get() : callerOn(request, IDENTITY_WAIT, configured);
     }
 
     /** The bearer outside CDI: the augmenting caller's token, else the configured token. */
     public static Optional<String> withoutRequest(QuantumModeConfig config) {
-        return resolve(DirectoryCallerToken::current, Optional::empty,
-            () -> config == null ? Optional.empty() : config.directoryToken()).get();
-    }
-
-    static Supplier<Optional<String>> resolve(Supplier<Optional<String>> augmentingCaller,
-                                              Supplier<Optional<String>> requestCaller,
-                                              Supplier<Optional<String>> configuredToken) {
-        return () -> {
-            Optional<String> caller = augmentingCaller.get();
-            if (caller.isPresent()) {
-                return caller;
-            }
-            Optional<String> recorded = requestCaller.get();
-            return recorded.isPresent() ? recorded : configuredToken.get();
-        };
+        return DirectoryCallerToken.current().or(() -> configured(config));
     }
 
     /**
-     * The caller's validated token on {@code request}: the one the augmentor recorded, else the
-     * token of the identity the request has already established (with or without that augmentor).
-     * Reading an established identity never triggers or waits on authentication: it is set on the
-     * request only once the identity is built. Never the request's raw {@code Authorization}
-     * header, which need not be what authenticated the caller.
+     * The caller's bearer for a directory call made in {@code request} outside identity building.
+     *
+     * @throws IllegalStateException when the caller's pending identity cannot be established
      */
-    static Optional<String> recordedOn(RoutingContext request) {
-        if (request == null) {
-            return Optional.empty();
-        }
+    static Optional<String> callerOn(RoutingContext request, Duration wait, Supplier<Optional<String>> configured) {
         Object recorded = request.get(DirectoryCallerToken.REQUEST_ATTRIBUTE);
         if (recorded instanceof String value && !value.isBlank()) {
             return Optional.of(value);
         }
-        if (request.user() instanceof QuarkusHttpUser established
-                && established.getSecurityIdentity() != null
-                && established.getSecurityIdentity().getPrincipal() instanceof JsonWebToken jwt) {
-            String raw = jwt.getRawToken();
-            return raw == null || raw.isBlank() ? Optional.empty() : Optional.of(raw.trim());
+        SecurityIdentity identity = request.user() instanceof QuarkusHttpUser established
+                ? established.getSecurityIdentity() : null;
+        if (identity == null && request.get(QuarkusHttpUser.DEFERRED_IDENTITY_KEY) instanceof Uni<?> pending) {
+            try {
+                identity = (SecurityIdentity) pending.await().atMost(wait);
+            } catch (RuntimeException notEstablished) {
+                throw new IllegalStateException("A directory call needs the caller's identity and it could not be "
+                    + "established; the call is refused rather than made as this service", notEstablished);
+            }
         }
-        return Optional.empty();
+        if (identity != null && !identity.isAnonymous() && identity.getPrincipal() instanceof JsonWebToken jwt
+                && jwt.getRawToken() != null && !jwt.getRawToken().isBlank()) {
+            return Optional.of(jwt.getRawToken().trim());
+        }
+        return configured.get();
     }
 
-    private Optional<String> requestCallerToken() {
+    private static Optional<String> configured(QuantumModeConfig config) {
+        return config == null ? Optional.empty() : config.directoryToken();
+    }
+
+    private RoutingContext currentRoutingContext() {
         try {
             if (currentRequest == null || !currentRequest.isResolvable()) {
-                return Optional.empty();
+                return null;
             }
-            return recordedOn(currentRequest.get().getCurrent());
+            return currentRequest.get().getCurrent();
         } catch (RuntimeException noRequest) {
             // No active request context (for example, startup).
-            return Optional.empty();
+            return null;
         }
     }
 }

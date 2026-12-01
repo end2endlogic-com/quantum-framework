@@ -2,115 +2,107 @@ package com.e2eq.framework.system.remote;
 
 import com.e2eq.framework.system.local.SystemDirectoryProducer;
 import com.e2eq.framework.system.membership.RealmMembershipService;
-import org.junit.jupiter.api.Test;
-
+import io.quarkus.security.identity.SecurityIdentity;
+import io.quarkus.security.runtime.QuarkusSecurityIdentity;
+import io.quarkus.vertx.http.runtime.security.QuarkusHttpUser;
+import io.smallrye.mutiny.Uni;
 import io.vertx.ext.web.RoutingContext;
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
-import java.util.Map;
+import java.time.Duration;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The bearer every directory call carries, and where it is read from. */
 class DirectoryBearerTest {
 
-    @Test
-    void theAugmentingCallersTokenWinsOverTheRecordedAndTheConfiguredToken() {
-        var bearer = DirectoryBearer.resolve(DirectoryCallerToken::current,
-            () -> Optional.of("recorded.jwt"), () -> Optional.of("configured"));
+    private static final Supplier<Optional<String>> CONFIGURED = () -> Optional.of("configured");
+    private static final Duration WAIT = Duration.ofMillis(200);
 
-        assertEquals(Optional.of("augmenting.jwt"), DirectoryCallerToken.callingAs("augmenting.jwt", bearer::get));
-        assertTrue(DirectoryCallerToken.current().isEmpty(), "the caller's token is named only for the work");
+    // ------------------------------------------------------------------ while the identity is built
+
+    @Test
+    void whileAugmentingTheCallersTokenIsUsedAndNothingWaits() {
+        assertEquals(Optional.of("augmenting.jwt"),
+            DirectoryCallerToken.callingAs("augmenting.jwt", () -> DirectoryBearer.withoutRequest(null)));
+        assertTrue(DirectoryCallerToken.callingAs(null, DirectoryCallerToken::augmenting),
+            "a caller without a bearer still marks the identity as being built, so nothing waits on it");
+        assertFalse(DirectoryCallerToken.augmenting(), "marked only for the work");
+        assertTrue(DirectoryCallerToken.current().isEmpty());
     }
 
     @Test
-    void anEnclosingCallersTokenIsRestoredAfterNestedWork() {
+    void anEnclosingCallerIsRestoredAfterNestedWork() {
         DirectoryCallerToken.callingAs("outer", () -> {
             DirectoryCallerToken.callingAs("inner", () -> null);
             assertEquals(Optional.of("outer"), DirectoryCallerToken.current());
             return null;
         });
-        assertTrue(DirectoryCallerToken.current().isEmpty());
+        assertFalse(DirectoryCallerToken.augmenting());
     }
 
-    @Test
-    void theTokenRecordedOnTheRequestWinsOverTheConfiguredToken() {
-        AtomicInteger configuredReads = new AtomicInteger();
-        var bearer = DirectoryBearer.resolve(Optional::empty, () -> Optional.of("caller.jwt"),
-            () -> { configuredReads.incrementAndGet(); return Optional.of("configured"); });
-
-        assertEquals(Optional.of("caller.jwt"), bearer.get());
-        assertEquals(0, configuredReads.get());
-    }
+    // ------------------------------------------------------------------ later in the request
 
     @Test
-    void withoutACallerTheConfiguredTokenIsUsed() {
+    void theRecordedCallerWinsAndARawAuthorizationHeaderIsNeverForwarded() {
+        assertEquals(Optional.of("cookie-caller.jwt"), DirectoryBearer.callerOn(request(Map.of(
+            DirectoryCallerToken.REQUEST_ATTRIBUTE, "cookie-caller.jwt"), "Bearer not-the-caller", null), WAIT, CONFIGURED));
         assertEquals(Optional.of("configured"),
-            DirectoryBearer.resolve(Optional::empty, Optional::empty, () -> Optional.of("configured")).get());
-        assertTrue(DirectoryBearer.resolve(Optional::empty, Optional::empty, Optional::empty).get().isEmpty());
-    }
-
-    @Test
-    void afterAugmentationTheRecordedCallerTokenIsUsedNeverTheRawAuthorizationHeader() {
-        // A cookie-authenticated caller whose request also carries someone else's Authorization header.
-        assertEquals(Optional.of("cookie-caller.jwt"), DirectoryBearer.recordedOn(request(Map.of(
-            DirectoryCallerToken.REQUEST_ATTRIBUTE, "cookie-caller.jwt"), "Bearer not-the-caller")));
-        assertTrue(DirectoryBearer.recordedOn(request(Map.of(), "Bearer not-the-caller")).isEmpty(),
-            "an Authorization header that did not authenticate the caller is never forwarded");
-        assertTrue(DirectoryBearer.recordedOn(null).isEmpty());
+            DirectoryBearer.callerOn(request(Map.of(), "Bearer not-the-caller", null), WAIT, CONFIGURED),
+            "an Authorization header that authenticated no one is never forwarded");
     }
 
     /** Without the augmentor (an app on quantum-system alone), the established caller still wins. */
     @Test
-    void anEstablishedIdentitysTokenIsUsedWithoutTheAugmentor() {
-        var caller = io.quarkus.security.runtime.QuarkusSecurityIdentity.builder()
-            .setPrincipal(jwt("established.caller.jwt")).build();
-        var established = new io.quarkus.vertx.http.runtime.security.QuarkusHttpUser(caller);
-
-        assertEquals(Optional.of("established.caller.jwt"),
-            DirectoryBearer.recordedOn(request(Map.of(), "Bearer not-the-caller", established)));
-        assertEquals(Optional.of("recorded.jwt"), DirectoryBearer.recordedOn(request(Map.of(
-            DirectoryCallerToken.REQUEST_ATTRIBUTE, "recorded.jwt"), null, established)));
+    void anEstablishedCallersTokenIsUsedWithoutTheAugmentor() {
+        var established = new QuarkusHttpUser(signedIn("established.jwt"));
+        assertEquals(Optional.of("established.jwt"),
+            DirectoryBearer.callerOn(request(Map.of(), "Bearer not-the-caller", established), WAIT, CONFIGURED));
     }
 
-    private static org.eclipse.microprofile.jwt.JsonWebToken jwt(String raw) {
-        return (org.eclipse.microprofile.jwt.JsonWebToken) Proxy.newProxyInstance(
-            org.eclipse.microprofile.jwt.JsonWebToken.class.getClassLoader(),
-            new Class<?>[] {org.eclipse.microprofile.jwt.JsonWebToken.class},
-            (proxy, method, args) -> switch (method.getName()) {
-                case "getRawToken" -> raw;
-                case "getName" -> "caller";
-                case "hashCode" -> System.identityHashCode(proxy);
-                case "equals" -> proxy == args[0];
-                default -> null;
-            });
+    /** Authentication on first use: nothing has read the identity yet, so it is established now. */
+    @Test
+    void aPendingIdentityIsEstablishedRatherThanReplacedByTheServiceToken() {
+        AtomicInteger subscriptions = new AtomicInteger();
+        Uni<SecurityIdentity> pending = Uni.createFrom().item(() -> {
+            subscriptions.incrementAndGet();
+            return signedIn("lazy.jwt");
+        });
+        assertEquals(Optional.of("lazy.jwt"), DirectoryBearer.callerOn(
+            request(Map.of(QuarkusHttpUser.DEFERRED_IDENTITY_KEY, pending), null, null), WAIT, CONFIGURED));
+        assertEquals(1, subscriptions.get());
     }
 
-    private static RoutingContext request(Map<String, Object> data, String authorization) {
-        return request(data, authorization, null);
+    @Test
+    void anAnonymousRequestUsesTheConfiguredToken() {
+        Uni<SecurityIdentity> anonymous = Uni.createFrom().item(QuarkusSecurityIdentity.builder()
+            .setAnonymous(true).build());
+        assertEquals(Optional.of("configured"), DirectoryBearer.callerOn(
+            request(Map.of(QuarkusHttpUser.DEFERRED_IDENTITY_KEY, anonymous), null, null), WAIT, CONFIGURED));
+        assertEquals(Optional.of("configured"), DirectoryBearer.callerOn(request(Map.of(), null, null), WAIT, CONFIGURED));
     }
 
-    private static RoutingContext request(Map<String, Object> data, String authorization, Object user) {
-        var http = (io.vertx.core.http.HttpServerRequest) Proxy.newProxyInstance(
-            io.vertx.core.http.HttpServerRequest.class.getClassLoader(),
-            new Class<?>[] {io.vertx.core.http.HttpServerRequest.class},
-            (p, m, a) -> "getHeader".equals(m.getName()) ? authorization : null);
-        return (RoutingContext) Proxy.newProxyInstance(RoutingContext.class.getClassLoader(),
-            new Class<?>[] {RoutingContext.class},
-            (proxy, method, args) -> switch (method.getName()) {
-                case "get" -> data.get(String.valueOf(args[0]));
-                case "request" -> http;
-                case "user" -> user;
-                case "hashCode" -> System.identityHashCode(proxy);
-                case "equals" -> proxy == args[0];
-                default -> null;
-            });
+    @Test
+    void aCallerWhoseIdentityCannotBeEstablishedIsRefusedNotServedAsTheService() {
+        Uni<SecurityIdentity> never = Uni.createFrom().nothing();
+        assertThrows(IllegalStateException.class, () -> DirectoryBearer.callerOn(
+            request(Map.of(QuarkusHttpUser.DEFERRED_IDENTITY_KEY, never), null, null), WAIT, CONFIGURED));
+
+        Uni<SecurityIdentity> rejected = Uni.createFrom().failure(new SecurityException("bad token"));
+        assertThrows(IllegalStateException.class, () -> DirectoryBearer.callerOn(
+            request(Map.of(QuarkusHttpUser.DEFERRED_IDENTITY_KEY, rejected), null, null), WAIT, CONFIGURED));
     }
 
     /**
@@ -129,5 +121,41 @@ class DirectoryBearerTest {
             assertFalse(identityBacked, caller.getSimpleName() + " must take its bearer from DirectoryBearer, "
                 + "not from JsonWebToken/SecurityIdentity: the directory is called while the identity is being built");
         }
+    }
+
+    // ------------------------------------------------------------------ fixtures
+
+    private static SecurityIdentity signedIn(String raw) {
+        return QuarkusSecurityIdentity.builder().setPrincipal(jwt(raw)).build();
+    }
+
+    private static JsonWebToken jwt(String raw) {
+        return (JsonWebToken) Proxy.newProxyInstance(JsonWebToken.class.getClassLoader(),
+            new Class<?>[] {JsonWebToken.class},
+            (proxy, method, args) -> switch (method.getName()) {
+                case "getRawToken" -> raw;
+                case "getName" -> "caller";
+                case "hashCode" -> System.identityHashCode(proxy);
+                case "equals" -> proxy == args[0];
+                default -> null;
+            });
+    }
+
+    private static RoutingContext request(Map<String, Object> data, String authorization, Object user) {
+        Map<String, Object> values = new HashMap<>(data);
+        var http = (io.vertx.core.http.HttpServerRequest) Proxy.newProxyInstance(
+            io.vertx.core.http.HttpServerRequest.class.getClassLoader(),
+            new Class<?>[] {io.vertx.core.http.HttpServerRequest.class},
+            (p, m, a) -> "getHeader".equals(m.getName()) ? authorization : null);
+        return (RoutingContext) Proxy.newProxyInstance(RoutingContext.class.getClassLoader(),
+            new Class<?>[] {RoutingContext.class},
+            (proxy, method, args) -> switch (method.getName()) {
+                case "get" -> values.get(String.valueOf(args[0]));
+                case "request" -> http;
+                case "user" -> user;
+                case "hashCode" -> System.identityHashCode(proxy);
+                case "equals" -> proxy == args[0];
+                default -> null;
+            });
     }
 }

@@ -4,12 +4,13 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * The caller's bearer for directory calls made while that caller's SecurityIdentity is being
- * built. The identity augmentor holds the already-validated token and names it here for the
- * duration of its work; a remote directory call on the same thread forwards it.
+ * Marks that a caller's SecurityIdentity is being built on this thread, and names that caller's
+ * already-validated bearer (if it has one) for directory calls made meanwhile. The identity
+ * augmentor holds the token and names it here for the duration of its work.
  *
- * <p>Reading the token through an injected {@code JsonWebToken} at that point would wait, without
- * a timeout, for the very identity being built.</p>
+ * <p>While the identity is being built, nothing may wait for it: an injected {@code JsonWebToken}
+ * or the request's deferred identity would wait, without a timeout, for the very identity being
+ * built. {@link DirectoryBearer} therefore never waits while {@link #augmenting()}.</p>
  */
 public final class DirectoryCallerToken {
 
@@ -20,18 +21,21 @@ public final class DirectoryCallerToken {
      */
     public static final String REQUEST_ATTRIBUTE = "quantum.directory.caller-token";
 
-    private static final ThreadLocal<String> CURRENT = new ThreadLocal<>();
+    private record Caller(String token) {
+    }
+
+    private static final ThreadLocal<Caller> CURRENT = new ThreadLocal<>();
 
     private DirectoryCallerToken() {
     }
 
-    /** Runs {@code work} with {@code token} as the caller's bearer; a blank token names none. */
+    /**
+     * Runs {@code work} as the building of a caller's identity, with {@code token} as that
+     * caller's bearer; a blank token names none (the caller has no bearer of its own).
+     */
     public static <T> T callingAs(String token, Supplier<T> work) {
-        if (token == null || token.isBlank()) {
-            return work.get();
-        }
-        String previous = CURRENT.get();
-        CURRENT.set(token.trim());
+        Caller previous = CURRENT.get();
+        CURRENT.set(new Caller(token == null || token.isBlank() ? null : token.trim()));
         try {
             return work.get();
         } finally {
@@ -43,7 +47,14 @@ public final class DirectoryCallerToken {
         }
     }
 
+    /** True while a caller's identity is being built on this thread. */
+    public static boolean augmenting() {
+        return CURRENT.get() != null;
+    }
+
+    /** The bearer of the caller whose identity is being built, if it has one. */
     public static Optional<String> current() {
-        return Optional.ofNullable(CURRENT.get());
+        Caller caller = CURRENT.get();
+        return caller == null ? Optional.empty() : Optional.ofNullable(caller.token());
     }
 }
