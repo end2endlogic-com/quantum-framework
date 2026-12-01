@@ -720,6 +720,88 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
         refused(Code.APPLICATION_UNKNOWN, () -> as(reader, () -> accessService.listInstalls(system, POOLED, "unregistered-" + suffix, null)));
     }
 
+
+    // ---- policy-granted installs (a platform installer such as a launch pad) ------------
+
+    @Test
+    void aPolicyGrantedInstallerInstallsAndUninstallsForAnyTenantOfAnotherRealm() {
+        String system = envConfigUtils.getSystemRealm();
+        PrincipalContext installer = installerUser("platform-installer");
+        grantInstaller(installer.getUserId(), POOLED);
+
+        // Homed in the system realm, not the system user and no realm administrator of the pooled realm:
+        // the policy alone lets it install there, for either tenant.
+        ApplicationInstall ofA = as(installer, () -> accessService.install(system, install(null, POOLED, TENANT_A)));
+        ApplicationInstall ofB = as(installer, () -> accessService.install(system, install(null, POOLED, TENANT_B)));
+        assertEquals(POOLED, ofA.getRealmRefName());
+        assertEquals(ApplicationInstall.STATUS_ACTIVE, ofB.getStatus());
+        assertEquals(installer.getUserId(), ofA.getInstalledBy());
+        // Installing again returns the active install, and a write under its own id changes nothing.
+        assertEquals(ofA.getId(), as(installer, () -> accessService.install(system, install(null, POOLED, TENANT_A))).getId());
+        assertEquals(ofA.getId(), as(installer, () -> accessService.install(system, install(ofA.getId(), POOLED, TENANT_A))).getId());
+
+        assertEquals(ApplicationInstall.STATUS_UNINSTALLED, as(installer, () -> accessService.uninstall(system, ofB.getId())).getStatus());
+        assertEquals(ApplicationInstall.STATUS_UNINSTALLED, installRepo.findByIdWithIgnoreRules(ofB.getId()).orElseThrow().getStatus());
+    }
+
+    @Test
+    void theInstallGrantNamesItsRealmsAndItsActions() {
+        String system = envConfigUtils.getSystemRealm();
+        ApplicationInstall other = asSystem(() -> accessService.install(OTHER_REALM, install(null, OTHER_REALM, TENANT_A)));
+        ApplicationInstall pooled = asSystem(() -> accessService.install(POOLED, install(null, POOLED, TENANT_A)));
+        PrincipalContext installer = installerUser("realm-installer");
+        grantInstaller(installer.getUserId(), POOLED);
+
+        // Another realm stays out of reach: a write is refused, an install there reads like a missing one,
+        // and an id of that realm cannot be written through the granted one.
+        refused(Code.REALM_MISMATCH, () -> as(installer, () -> accessService.install(system, install(null, OTHER_REALM, TENANT_A))));
+        refused(Code.NOT_FOUND, () -> as(installer, () -> accessService.uninstall(system, other.getId())));
+        refused(Code.REALM_MISMATCH, () -> as(installer, () -> accessService.install(system, install(other.getId(), POOLED, TENANT_A))));
+        assertEquals(ApplicationInstall.STATUS_ACTIVE, installRepo.findByIdWithIgnoreRules(other.getId()).orElseThrow().getStatus());
+
+        // A grant to list is no grant to write.
+        PrincipalContext reader = installerUser("list-only-installer");
+        grantInstallList(reader.getUserId(), POOLED);
+        refused(Code.REALM_MISMATCH, () -> as(reader, () -> accessService.install(system, install(null, POOLED, TENANT_B))));
+        refused(Code.NOT_FOUND, () -> as(reader, () -> accessService.uninstall(system, pooled.getId())));
+
+        // A grant to install is no grant to uninstall.
+        PrincipalContext installOnly = installerUser("install-only-installer");
+        grant(installPolicy(installOnly.getUserId(), ApplicationAccessService.ACTION_INSTALL), POOLED);
+        as(installOnly, () -> accessService.install(system, install(null, POOLED, TENANT_B)));
+        refused(Code.NOT_FOUND, () -> as(installOnly, () -> accessService.uninstall(system, pooled.getId())));
+        assertEquals(ApplicationInstall.STATUS_ACTIVE, installRepo.findByIdWithIgnoreRules(pooled.getId()).orElseThrow().getStatus());
+    }
+
+    @Test
+    void theSystemRolesBuiltInRulesAreNoGrantToInstallForOthers() {
+        String system = envConfigUtils.getSystemRealm();
+        ApplicationInstall pooled = asSystem(() -> accessService.install(POOLED, install(null, POOLED, TENANT_A)));
+        // A service identity with the system role: the built-in rules admit it to the install endpoints of
+        // every realm, for its own application only. Its token names another application here.
+        PrincipalContext systemRoleService = new PrincipalContext.Builder()
+            .withDefaultRealm(system)
+            .withDataDomain(securityUtils.getSystemDataDomain())
+            .withUserId("install-system-role-" + suffix)
+            .withApplicationId("another-application-" + suffix)
+            .withRoles(new String[]{"system", "user"})
+            .withScope(PrincipalContext.SCOPE_SERVICE)
+            .build();
+        refused(Code.INSTALL_NOT_AUTHORIZED, () -> as(systemRoleService, () -> accessService.install(system, install(null, POOLED, TENANT_A))));
+        refused(Code.NOT_FOUND, () -> as(systemRoleService, () -> accessService.uninstall(system, pooled.getId())));
+        // A system-role user, not a service identity, is no platform either.
+        PrincipalContext systemRoleUser = new PrincipalContext.Builder()
+            .withDefaultRealm(system)
+            .withDataDomain(securityUtils.getSystemDataDomain())
+            .withUserId("install-system-role-user-" + suffix)
+            .withApplicationId(app)
+            .withRoles(new String[]{"system", "user"})
+            .withScope("AUTHENTICATED")
+            .build();
+        refused(Code.REALM_MISMATCH, () -> as(systemRoleUser, () -> accessService.install(system, install(null, POOLED, TENANT_B))));
+        assertEquals(1, installRepo.findInRealmWithIgnoreRules(POOLED, app, null).size());
+    }
+
     private static List<ObjectId> ids(List<ApplicationInstall> installs) {
         return installs.stream().map(ApplicationInstall::getId).toList();
     }
@@ -924,6 +1006,37 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
             .withRoles(new String[]{"user"})
             .withScope(PrincipalContext.SCOPE_SERVICE)
             .build();
+    }
+
+
+    /** A signed-in user (not a service identity) homed in the system realm with only the {@code user} role. */
+    PrincipalContext installerUser(String label) {
+        return new PrincipalContext.Builder()
+            .withDefaultRealm(envConfigUtils.getSystemRealm())
+            .withDataDomain(securityUtils.getSystemDataDomain())
+            .withUserId(label + "-" + suffix)
+            .withApplicationId(app)
+            .withRoles(new String[]{"user"})
+            .withScope("AUTHENTICATED")
+            .build();
+    }
+
+    /** The platform installer's grant: install, uninstall and list in each named realm. */
+    void grantInstaller(String userId, String... realms) {
+        grant(installPolicy(userId, ApplicationAccessService.ACTION_INSTALL), realms);
+        grant(installPolicy(userId, ApplicationAccessService.ACTION_UNINSTALL), realms);
+        grantInstallList(userId, realms);
+    }
+
+    /** A USER policy for {@code userId}: {@code SECURITY/APPLICATION_INSTALL/<action>} in every realm, as {@link #installListPolicy} for LIST. */
+    Policy installPolicy(String userId, String action) {
+        Policy policy = installListPolicy(userId, Policy.PrincipalType.USER, securityUtils.getSystemDataDomain(), null);
+        policy.setRefName(("INSTALL_" + action + "_GRANT_" + userId).toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]", "_"));
+        policy.setDisplayName("install " + action + " grant for " + userId);
+        Rule only = policy.getRules().get(0);
+        only.getSecurityURI().getHeader().setAction(action);
+        only.setName("install-" + action.toLowerCase(java.util.Locale.ROOT) + "-every-realm");
+        return policy;
     }
 
     /**

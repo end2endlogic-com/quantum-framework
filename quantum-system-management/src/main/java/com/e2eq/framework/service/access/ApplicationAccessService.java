@@ -41,14 +41,25 @@ import java.util.function.Supplier;
  * Who may write is decided by the existing
  * administrator definitions ({@link AccessInviteService#administrativeAuthority}) and each role's
  * {@code grantableBy}; the records' own rules are applied by their repositories on every save.
- * Installs and uninstalls need the platform or a realm administrator of the tenant, with one
- * narrow exception: an application's own service identity may install and uninstall that same
- * application in a realm the application declares ({@link #declaredRealms}). Under a remote
+ * Installs and uninstalls need the platform or a realm administrator of the tenant, with two
+ * exceptions: an application's own service identity may install and uninstall that same
+ * application in a realm the application declares ({@link #declaredRealms}), and a caller that
+ * policy grants {@code SECURITY/APPLICATION_INSTALL/INSTALL} (or {@code UNINSTALL}) in a realm whole
+ * may do so there for any tenant, from any realm ({@link #policyAllowsRealmWide(String, String)}): the
+ * grant a platform installer such as a launch pad carries. Under a remote
  * directory every call refuses with {@code DIRECTORY_REMOTE}: the rows live, and are written, at
  * the directory owner.
  */
 @ApplicationScoped
 public class ApplicationAccessService {
+
+   /** The actions of {@code SECURITY/APPLICATION_INSTALL}, as its endpoints name them. */
+   static final String ACTION_LIST = "LIST";
+   static final String ACTION_INSTALL = "INSTALL";
+   static final String ACTION_UNINSTALL = "UNINSTALL";
+
+   /** The role whose built-in rules never count as an install grant ({@link #policyAllowsRealmWide(String, String)}). */
+   private static final String SYSTEM_ROLE = "system";
 
    @ConfigProperty(name = "quantum.security.policy-scope.require-application", defaultValue = "false")
    boolean requireApplicationScope;
@@ -249,17 +260,30 @@ public class ApplicationAccessService {
     * under it (a repeated install with the same id changes nothing); without one an existing active
     * install for the tenant is returned as is.
     *
+    * <p>A policy grant of {@code INSTALL} in the target realm whole lets the request name that realm
+    * from any other and install for any of its tenants.
+    *
     * <p>An id that names a stored install is a write to that install: it must be in the caller's
-    * realm (any realm for the platform), the caller needs install authority over the stored tenant
+    * realm (any realm for the platform, the granted realm for a policy-granted caller), the caller needs install authority over the stored tenant
     * as well as the requested one, and its realm, tenant and application never change.
     */
    public ApplicationInstall install(String callerRealm, ApplicationInstall request) {
       Objects.requireNonNull(request, "install");
       accessDirectory.requireLocalDirectory();
       Authority probe = authorityFor(callerRealm, List.of());
-      String ownApplication = probe == Authority.PLATFORM ? null : ownServiceApplication(request.getApplicationId());
+      // A policy that lets the caller install in the target realm whole (SECURITY/APPLICATION_INSTALL/INSTALL,
+      // no filter) is install authority there for any tenant, in another realm too: the grant a
+      // platform installer (a launch pad) carries. It is an ordinary rule, so realm policies may withhold it.
+      String named = trimmed(request.getRealmRefName());
+      String target = named != null ? named : callerRealm;
+      boolean granted = probe != Authority.PLATFORM && target != null && policyAllowsRealmWide(target, ACTION_INSTALL);
+      String ownApplication = probe == Authority.PLATFORM || granted ? null : ownServiceApplication(request.getApplicationId());
       String realm;
-      if (ownApplication != null) {
+      if (granted) {
+         realm = target;
+         application(request.getApplicationId());
+         requireTenant(request.getTenantId());
+      } else if (ownApplication != null) {
          realm = declaredRealm(application(ownApplication), request.getRealmRefName());
          requireTenant(request.getTenantId());
          // A caller-supplied id is a write to whatever install holds it, and the stored row is read and
@@ -279,11 +303,15 @@ public class ApplicationAccessService {
          Optional<ApplicationInstall> stored = system(() -> applicationInstallRepo.findByIdWithIgnoreRules(request.getId()));
          if (stored.isPresent()) {
             ApplicationInstall current = stored.get();
-            if (probe != Authority.PLATFORM && !Objects.equals(current.getRealmRefName(), callerRealm)) {
+            // The grant covers the requested realm only; a stored install of any other realm stays out of reach.
+            boolean grantedStored = granted && Objects.equals(current.getRealmRefName(), realm);
+            if (probe != Authority.PLATFORM && !grantedStored && !Objects.equals(current.getRealmRefName(), callerRealm)) {
                throw new ApplicationAccessException(Code.REALM_MISMATCH,
                   "install " + request.getId() + " is not in the caller's realm '" + callerRealm + "'");
             }
-            requireInstallAuthority(current.getRealmRefName(), current.getTenantId());
+            if (!grantedStored) {
+               requireInstallAuthority(current.getRealmRefName(), current.getTenantId());
+            }
             if (!Objects.equals(current.getRealmRefName(), realm)
                || !Objects.equals(current.getTenantId(), request.getTenantId().trim())
                || !Objects.equals(current.getApplicationId(), request.getApplicationId().trim())) {
@@ -333,11 +361,15 @@ public class ApplicationAccessService {
       // An install of another realm reads exactly like a missing one, so ids cannot be probed. For an
       // application's service identity, so does any install but its own application's in a realm
       // that application declares.
-      ApplicationInstall stored = system(() -> applicationInstallRepo.findByIdWithIgnoreRules(id))
-         .filter(found -> probe == Authority.PLATFORM
-            || (service ? ownDeclaredInstall(found) : Objects.equals(found.getRealmRefName(), callerRealm)))
+      // A policy that lets the caller uninstall in the install's realm whole reaches it from any realm.
+      Optional<ApplicationInstall> found = system(() -> applicationInstallRepo.findByIdWithIgnoreRules(id));
+      boolean granted = probe != Authority.PLATFORM && found.isPresent()
+         && policyAllowsRealmWide(found.get().getRealmRefName(), ACTION_UNINSTALL);
+      ApplicationInstall stored = found
+         .filter(install -> probe == Authority.PLATFORM || granted
+            || (service ? ownDeclaredInstall(install) : Objects.equals(install.getRealmRefName(), callerRealm)))
          .orElseThrow(() -> new ApplicationAccessException(Code.NOT_FOUND, "no install " + id));
-      if (!service) {
+      if (!service && !granted) {
          requireInstallAuthority(stored.getRealmRefName(), stored.getTenantId());
       }
       ApplicationInstall uninstalled = stored;
@@ -607,6 +639,33 @@ public class ApplicationAccessService {
     * realm switch keeps them. A USER policy for the caller's own identity always applies.
     */
    private boolean policyAllowsRealmWideList(String realm) {
+      return policyAllowsRealmWide(realm, ACTION_LIST, false);
+   }
+
+   /**
+    * Whether policy grants the caller {@code action} ({@link #ACTION_INSTALL} or {@link #ACTION_UNINSTALL})
+    * on {@code SECURITY/APPLICATION_INSTALL} in {@code realm} whole, by the same test as
+    * {@link #policyAllowsRealmWideList}: install authority there for every tenant. The {@code system}
+    * role is left out of this test. Its built-in rules admit any security action in the system realm and
+    * let an application's service identity reach the install endpoints of every realm, so that it can
+    * install its own application ({@link #ownServiceApplication}). Neither is a grant to install for
+    * others. Only an explicit grant counts: a USER policy for the caller, or one for a role other than
+    * {@code system}.
+    */
+   private boolean policyAllowsRealmWide(String realm, String action) {
+      try {
+         return policyAllowsRealmWide(realm, action, true);
+      } catch (ApplicationAccessException scope) {
+         // A request policy cannot be evaluated for (no application, or two) holds no grant; the
+         // ordinary path that follows refuses it with its own typed code.
+         if (scope.code() == Code.APPLICATION_SCOPE_REQUIRED || scope.code() == Code.APPLICATION_SCOPE_MISMATCH) {
+            return false;
+         }
+         throw scope;
+      }
+   }
+
+   private boolean policyAllowsRealmWide(String realm, String action, boolean withoutSystemRole) {
       PrincipalContext caller = SecurityContext.getPrincipalContext().orElse(null);
       if (caller == null || caller.getUserId() == null || caller.getDataDomain() == null) {
          return false;
@@ -614,6 +673,11 @@ public class ApplicationAccessService {
       String[] roles = realm.equals(caller.getDefaultRealm()) ? caller.getRoles() : rolesThatHoldIn(caller);
       if (roles == null) {
          roles = new String[0];
+      }
+      if (withoutSystemRole) {
+         roles = java.util.Arrays.stream(roles)
+            .filter(role -> role != null && !SYSTEM_ROLE.equalsIgnoreCase(role.trim()))
+            .toArray(String[]::new);
       }
       PrincipalContext inRealm = new PrincipalContext.Builder()
          .withDefaultRealm(realm)
@@ -639,7 +703,7 @@ public class ApplicationAccessService {
          .withApplicationId(caller.getApplicationId())
          .withArea("SECURITY")
          .withFunctionalDomain("APPLICATION_INSTALL")
-         .withAction("LIST")
+         .withAction(action)
          .build();
       var decision = ruleContext.checkRules(inRealm, list);
       return decision != null && decision.getFinalEffect() == com.e2eq.framework.model.securityrules.RuleEffect.ALLOW
