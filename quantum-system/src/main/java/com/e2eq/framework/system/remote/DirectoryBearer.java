@@ -26,10 +26,10 @@ import java.util.function.Supplier;
  *       X-Realm check or a delegated session's membership): the token the augmentor names. Nothing
  *       here may wait for the identity then: it is the identity being built, and an injected
  *       {@code JsonWebToken} or {@code SecurityIdentity} would wait on itself forever.</li>
- *   <li>Otherwise, in a request: what {@link DirectoryCallerAugmentor} recorded on it before any
- *       augmentor ran (the caller's token, or that it has none), else the identity the request
- *       established, else (authentication on first use, nothing has read the identity yet) the
- *       request's pending identity, established now with a bounded wait. If it cannot be
+ *   <li>Otherwise, in a request: the identity the request established, else (still being built)
+ *       what {@link DirectoryCallerAugmentor} recorded before any augmentor ran (the caller's
+ *       token, or that it has none), else (authentication on first use, nothing has read the
+ *       identity yet) the request's pending identity, established now with a bounded wait. If it cannot be
  *       established the call is refused: the service's own token never stands in for a caller
  *       who presented credentials.</li>
  * </ul>
@@ -65,21 +65,31 @@ public class DirectoryBearer {
      * @throws IllegalStateException when the caller's pending identity cannot be established
      */
     static Optional<String> callerOn(RoutingContext request, Duration wait, Supplier<Optional<String>> configured) {
+        // The identity the request settled on wins: with several mechanisms, or a principal
+        // replaced later, a value recorded during augmentation may describe another identity.
+        if (request.user() instanceof QuarkusHttpUser established && established.getSecurityIdentity() != null) {
+            return bearerOf(established.getSecurityIdentity(), configured);
+        }
+        // Still being built: what DirectoryCallerAugmentor recorded before any augmentor ran.
         Object recorded = request.get(DirectoryCallerToken.REQUEST_ATTRIBUTE);
         if (recorded instanceof String value) {
-            // Recorded by DirectoryCallerAugmentor before any augmentor runs: never wait here.
             return value.isBlank() ? configured.get() : Optional.of(value);
         }
-        SecurityIdentity identity = request.user() instanceof QuarkusHttpUser established
-                ? established.getSecurityIdentity() : null;
-        if (identity == null && request.get(QuarkusHttpUser.DEFERRED_IDENTITY_KEY) instanceof Uni<?> pending) {
+        // Nothing has asked for the identity yet (authentication on first use): establish it now.
+        if (request.get(QuarkusHttpUser.DEFERRED_IDENTITY_KEY) instanceof Uni<?> pending) {
+            SecurityIdentity identity;
             try {
                 identity = (SecurityIdentity) pending.await().atMost(wait);
             } catch (RuntimeException notEstablished) {
                 throw new IllegalStateException("A directory call needs the caller's identity and it could not be "
                     + "established; the call is refused rather than made as this service", notEstablished);
             }
+            return bearerOf(identity, configured);
         }
+        return configured.get();
+    }
+
+    private static Optional<String> bearerOf(SecurityIdentity identity, Supplier<Optional<String>> configured) {
         if (identity != null && !identity.isAnonymous() && identity.getPrincipal() instanceof JsonWebToken jwt
                 && jwt.getRawToken() != null && !jwt.getRawToken().isBlank()) {
             return Optional.of(jwt.getRawToken().trim());

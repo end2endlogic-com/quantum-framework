@@ -26,6 +26,25 @@ class DirectoryCallerAugmentorTest {
     }
 
     @Test
+    void anotherAugmentorAtMaximumPriorityIsNamed() {
+        io.quarkus.security.identity.SecurityIdentityAugmentor tied = new io.quarkus.security.identity.SecurityIdentityAugmentor() {
+            @Override public int priority() { return Integer.MAX_VALUE; }
+            @Override public io.smallrye.mutiny.Uni<SecurityIdentity> augment(SecurityIdentity identity,
+                    io.quarkus.security.identity.AuthenticationRequestContext context) {
+                return io.smallrye.mutiny.Uni.createFrom().item(identity);
+            }
+        };
+        io.quarkus.security.identity.SecurityIdentityAugmentor lower = new io.quarkus.security.identity.SecurityIdentityAugmentor() {
+            @Override public io.smallrye.mutiny.Uni<SecurityIdentity> augment(SecurityIdentity identity,
+                    io.quarkus.security.identity.AuthenticationRequestContext context) {
+                return io.smallrye.mutiny.Uni.createFrom().item(identity);
+            }
+        };
+        assertEquals(java.util.List.of(tied.getClass().getName()),
+            DirectoryCallerAugmentor.conflicting(java.util.List.of(new DirectoryCallerAugmentor(), tied, lower)));
+    }
+
+    @Test
     void aSignedInCallersValidatedTokenIsRecorded() {
         DirectoryCallerAugmentor.record(QuarkusSecurityIdentity.builder().setPrincipal(jwt(" caller.jwt ")).build(),
             request());

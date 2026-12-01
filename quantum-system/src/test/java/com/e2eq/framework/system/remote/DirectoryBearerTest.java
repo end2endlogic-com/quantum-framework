@@ -72,6 +72,19 @@ class DirectoryBearerTest {
             DirectoryBearer.callerOn(request(Map.of(), "Bearer not-the-caller", established), WAIT, CONFIGURED));
     }
 
+    /**
+     * The identity the request settled on wins over a value recorded during augmentation, which
+     * may describe another mechanism's identity (inclusive authentication) or a replaced principal.
+     */
+    @Test
+    void theEstablishedCallerWinsOverAStaleRecordedValue() {
+        var established = new QuarkusHttpUser(signedIn("final.jwt"));
+        assertEquals(Optional.of("final.jwt"), DirectoryBearer.callerOn(request(Map.of(
+            DirectoryCallerToken.REQUEST_ATTRIBUTE, DirectoryCallerToken.NO_CALLER_BEARER), null, established), WAIT, CONFIGURED));
+        assertEquals(Optional.of("final.jwt"), DirectoryBearer.callerOn(request(Map.of(
+            DirectoryCallerToken.REQUEST_ATTRIBUTE, "other-mechanism.jwt"), null, established), WAIT, CONFIGURED));
+    }
+
     /** Authentication on first use: nothing has read the identity yet, so it is established now. */
     @Test
     void aPendingIdentityIsEstablishedRatherThanReplacedByTheServiceToken() {

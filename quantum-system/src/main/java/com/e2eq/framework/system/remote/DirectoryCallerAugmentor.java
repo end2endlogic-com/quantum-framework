@@ -6,9 +6,14 @@ import io.quarkus.security.identity.SecurityIdentityAugmentor;
 import io.quarkus.vertx.http.runtime.security.HttpSecurityUtils;
 import io.smallrye.mutiny.Uni;
 import io.vertx.ext.web.RoutingContext;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Instance;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -23,6 +28,28 @@ import java.util.Map;
  */
 @ApplicationScoped
 public class DirectoryCallerAugmentor implements SecurityIdentityAugmentor {
+
+    /**
+     * Another augmentor at the same, maximum priority may run first; if it consults the directory
+     * under authentication on first use, that call waits for the caller's identity and is refused
+     * after a bounded wait. Name such augmentors at startup instead of leaving it to a request.
+     */
+    void diagnoseTies(@Observes StartupEvent started, Instance<SecurityIdentityAugmentor> augmentors) {
+        List<String> tied = conflicting(augmentors.stream().toList());
+        if (!tied.isEmpty()) {
+            Log.warnf("DIRECTORY_CALLER_AUGMENTOR_TIED: %s share priority Integer.MAX_VALUE with %s and may run before "
+                + "the caller is recorded; a directory call they make under lazy authentication is refused. Give them "
+                + "a lower priority.", tied, DirectoryCallerAugmentor.class.getSimpleName());
+        }
+    }
+
+    static List<String> conflicting(List<SecurityIdentityAugmentor> augmentors) {
+        return augmentors.stream()
+            .filter(augmentor -> !(augmentor instanceof DirectoryCallerAugmentor))
+            .filter(augmentor -> augmentor.priority() == Integer.MAX_VALUE)
+            .map(augmentor -> augmentor.getClass().getName())
+            .toList();
+    }
 
     @Override
     public int priority() {
