@@ -4,13 +4,13 @@ import com.e2eq.framework.api.system.SystemDirectory;
 import com.e2eq.framework.model.persistent.morphia.CredentialRepo;
 import com.e2eq.framework.model.persistent.morphia.RealmRepo;
 import com.e2eq.framework.system.config.QuantumModeConfig;
+import com.e2eq.framework.system.remote.DirectoryBearer;
 import com.e2eq.framework.system.remote.RemoteSystemDirectory;
 import com.e2eq.framework.system.remote.SplitSystemDirectory;
 import com.e2eq.framework.util.EnvConfigUtils;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Inject;
-import org.eclipse.microprofile.jwt.JsonWebToken;
 
 import java.util.Optional;
 
@@ -37,7 +37,7 @@ public class SystemDirectoryProducer {
     @Inject CredentialRepo credentialRepo;
     @Inject EnvConfigUtils envConfigUtils;
     @Inject QuantumModeConfig quantumModeConfig;
-    @Inject JsonWebToken jwt;
+    @Inject DirectoryBearer directoryBearer;
 
     @Produces
     @ApplicationScoped
@@ -66,20 +66,10 @@ public class SystemDirectoryProducer {
      * local system realm exists in tier 2).
      */
     private SystemDirectory remote() {
+        // The bearer is never read through JsonWebToken: see DirectoryBearer.
         return new RemoteSystemDirectory(
             quantumModeConfig.directoryBaseUrl().orElseThrow(() ->
                 new IllegalStateException("quantum.directory.base-url is required for a remote directory")),
-            () -> {
-                try {
-                    String inboundToken = jwt.getRawToken();
-                    if (inboundToken != null && !inboundToken.isBlank()) {
-                        return Optional.of(inboundToken);
-                    }
-                } catch (RuntimeException ignored) {
-                    // No active request context (for example, startup). A configured service
-                    // token is still allowed; otherwise the remote call fails closed.
-                }
-                return quantumModeConfig.directoryToken();
-            });
+            () -> directoryBearer != null ? directoryBearer.current() : DirectoryBearer.withoutRequest(quantumModeConfig));
     }
 }
