@@ -26,9 +26,10 @@ import java.util.function.Supplier;
  *       X-Realm check or a delegated session's membership): the token the augmentor names. Nothing
  *       here may wait for the identity then: it is the identity being built, and an injected
  *       {@code JsonWebToken} or {@code SecurityIdentity} would wait on itself forever.</li>
- *   <li>Otherwise, in a request: the token the augmentor recorded on it, else the identity the
- *       request established, else (authentication on first use, nothing has read the identity yet)
- *       the request's pending identity, established now with a bounded wait. If it cannot be
+ *   <li>Otherwise, in a request: what {@link DirectoryCallerAugmentor} recorded on it before any
+ *       augmentor ran (the caller's token, or that it has none), else the identity the request
+ *       established, else (authentication on first use, nothing has read the identity yet) the
+ *       request's pending identity, established now with a bounded wait. If it cannot be
  *       established the call is refused: the service's own token never stands in for a caller
  *       who presented credentials.</li>
  * </ul>
@@ -65,8 +66,9 @@ public class DirectoryBearer {
      */
     static Optional<String> callerOn(RoutingContext request, Duration wait, Supplier<Optional<String>> configured) {
         Object recorded = request.get(DirectoryCallerToken.REQUEST_ATTRIBUTE);
-        if (recorded instanceof String value && !value.isBlank()) {
-            return Optional.of(value);
+        if (recorded instanceof String value) {
+            // Recorded by DirectoryCallerAugmentor before any augmentor runs: never wait here.
+            return value.isBlank() ? configured.get() : Optional.of(value);
         }
         SecurityIdentity identity = request.user() instanceof QuarkusHttpUser established
                 ? established.getSecurityIdentity() : null;

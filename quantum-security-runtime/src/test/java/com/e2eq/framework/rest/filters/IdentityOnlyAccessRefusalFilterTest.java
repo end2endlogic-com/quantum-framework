@@ -46,20 +46,6 @@ class IdentityOnlyAccessRefusalFilterTest {
         assertNull(run(filter(augmented), Map.of()));
     }
 
-    /**
-     * Directory calls later in the request (filters, resources) carry the caller's validated
-     * token, which the augmentor records on the request: wherever it arrived from (a header or a
-     * cookie), and never a different raw Authorization header.
-     */
-    @Test
-    void theAugmentorRecordsTheCallersValidatedTokenOnTheRequest() {
-        Map<String, Object> claims = new HashMap<>(V2);
-        claims.put("raw", "validated.caller.jwt");
-        augment(augmentor(), claims);
-        assertEquals("validated.caller.jwt",
-            routingData.get(com.e2eq.framework.system.remote.DirectoryCallerToken.REQUEST_ATTRIBUTE));
-    }
-
     @Test
     void aDisabledCredentialIsAnsweredTypedWithTheAugmentorsRefusal() {
         world.credential("alice@acme").setActiveStatus(ActiveStatus.INACTIVE);
@@ -188,7 +174,6 @@ class IdentityOnlyAccessRefusalFilterTest {
                 (proxy, method, args) -> switch (method.getName()) {
                     case "getClaim" -> copy.get(String.valueOf(args[0]));
                     case "getName" -> copy.get("sub");
-                    case "getRawToken" -> copy.get("raw");
                     case "getGroups", "getClaimNames", "getAudience" -> Set.of();
                     case "hashCode" -> System.identityHashCode(proxy);
                     case "equals" -> proxy == args[0];

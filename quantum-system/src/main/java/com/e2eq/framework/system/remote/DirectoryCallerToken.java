@@ -21,6 +21,12 @@ public final class DirectoryCallerToken {
      */
     public static final String REQUEST_ATTRIBUTE = "quantum.directory.caller-token";
 
+    /**
+     * Recorded under {@link #REQUEST_ATTRIBUTE} for a caller with no bearer of its own (anonymous,
+     * or not authenticated by a JWT): its directory calls carry the configured directory token.
+     */
+    public static final String NO_CALLER_BEARER = "";
+
     private record Caller(String token) {
     }
 
