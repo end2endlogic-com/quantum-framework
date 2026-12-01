@@ -802,6 +802,44 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
         assertEquals(1, installRepo.findInRealmWithIgnoreRules(POOLED, app, null).size());
     }
 
+
+    @Test
+    void anAuthoredDenialOfTheSystemRoleStillWinsOverAnInstallGrant() {
+        String system = envConfigUtils.getSystemRealm();
+        // A service identity holding system, granted install by a USER policy, for another application.
+        PrincipalContext installer = new PrincipalContext.Builder()
+            .withDefaultRealm(system)
+            .withDataDomain(securityUtils.getSystemDataDomain())
+            .withUserId("install-system-role-granted-" + suffix)
+            .withApplicationId(app)
+            .withRoles(new String[]{"system", "user"})
+            .withScope(PrincipalContext.SCOPE_SERVICE)
+            .build();
+        grantInstaller(installer.getUserId(), POOLED, OTHER_REALM);
+        // The grant alone is enough where nothing denies it.
+        as(installer, () -> accessService.install(system, install(null, OTHER_REALM, TENANT_A)));
+        ApplicationInstall pooled = asSystem(() -> accessService.install(POOLED, install(null, POOLED, TENANT_A)));
+
+        // The pooled realm denies the system role installs and uninstalls, ranked before the grant.
+        for (String action : List.of(ApplicationAccessService.ACTION_INSTALL, ApplicationAccessService.ACTION_UNINSTALL)) {
+            Policy deny = installListPolicy("system", Policy.PrincipalType.ROLE, securityUtils.getSystemDataDomain(), null);
+            deny.setRefName(("INSTALL_" + action + "_DENY_SYSTEM_" + suffix).toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]", "_"));
+            Rule rule = deny.getRules().get(0);
+            rule.getSecurityURI().getHeader().setAction(action);
+            rule.setName("deny-system-" + action.toLowerCase(java.util.Locale.ROOT));
+            rule.setEffect(RuleEffect.DENY);
+            rule.setPriority(-20);
+            grant(deny, POOLED);
+        }
+
+        // Without the grant it is only an application's service identity, and the pooled realm is not one
+        // its application declares.
+        refused(Code.REALM_MISMATCH, () -> as(installer, () -> accessService.install(system, install(null, POOLED, TENANT_B))));
+        refused(Code.NOT_FOUND, () -> as(installer, () -> accessService.uninstall(system, pooled.getId())));
+        assertEquals(1, installRepo.findInRealmWithIgnoreRules(POOLED, app, null).size());
+        assertEquals(ApplicationInstall.STATUS_ACTIVE, installRepo.findByIdWithIgnoreRules(pooled.getId()).orElseThrow().getStatus());
+    }
+
     private static List<ObjectId> ids(List<ApplicationInstall> installs) {
         return installs.stream().map(ApplicationInstall::getId).toList();
     }
@@ -1023,8 +1061,11 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
 
     /** The platform installer's grant: install, uninstall and list in each named realm. */
     void grantInstaller(String userId, String... realms) {
-        grant(installPolicy(userId, ApplicationAccessService.ACTION_INSTALL), realms);
-        grant(installPolicy(userId, ApplicationAccessService.ACTION_UNINSTALL), realms);
+        for (String realm : realms) {
+            // One policy object per realm: a saved policy carries its id and version.
+            grant(installPolicy(userId, ApplicationAccessService.ACTION_INSTALL), realm);
+            grant(installPolicy(userId, ApplicationAccessService.ACTION_UNINSTALL), realm);
+        }
         grantInstallList(userId, realms);
     }
 

@@ -651,10 +651,14 @@ public class ApplicationAccessService {
     * install its own application ({@link #ownServiceApplication}). Neither is a grant to install for
     * others. Only an explicit grant counts: a USER policy for the caller, or one for a role other than
     * {@code system}.
+    *
+    * <p>So the rules are asked twice and both must allow the realm whole: once with every role the
+    * caller holds there, so an authored denial (for {@code system} too) and any constraint still win,
+    * and once without {@code system}, so the allowance does not rest on its built-in rules alone.
     */
    private boolean policyAllowsRealmWide(String realm, String action) {
       try {
-         return policyAllowsRealmWide(realm, action, true);
+         return policyAllowsRealmWide(realm, action, false) && policyAllowsRealmWide(realm, action, true);
       } catch (ApplicationAccessException scope) {
          // A request policy cannot be evaluated for (no application, or two) holds no grant; the
          // ordinary path that follows refuses it with its own typed code.
