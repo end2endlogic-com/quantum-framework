@@ -2,10 +2,12 @@ package com.e2eq.framework.system.remote;
 
 import com.e2eq.framework.system.config.QuantumModeConfig;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
+import io.quarkus.vertx.http.runtime.security.QuarkusHttpUser;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.jwt.JsonWebToken;
 
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -55,12 +57,27 @@ public class DirectoryBearer {
     }
 
     /**
-     * The caller token the augmentor recorded on {@code request}; never the request's raw
-     * {@code Authorization} header, which need not be what authenticated the caller.
+     * The caller's validated token on {@code request}: the one the augmentor recorded, else the
+     * token of the identity the request has already established (with or without that augmentor).
+     * Reading an established identity never triggers or waits on authentication: it is set on the
+     * request only once the identity is built. Never the request's raw {@code Authorization}
+     * header, which need not be what authenticated the caller.
      */
     static Optional<String> recordedOn(RoutingContext request) {
-        Object token = request == null ? null : request.get(DirectoryCallerToken.REQUEST_ATTRIBUTE);
-        return token instanceof String value && !value.isBlank() ? Optional.of(value) : Optional.empty();
+        if (request == null) {
+            return Optional.empty();
+        }
+        Object recorded = request.get(DirectoryCallerToken.REQUEST_ATTRIBUTE);
+        if (recorded instanceof String value && !value.isBlank()) {
+            return Optional.of(value);
+        }
+        if (request.user() instanceof QuarkusHttpUser established
+                && established.getSecurityIdentity() != null
+                && established.getSecurityIdentity().getPrincipal() instanceof JsonWebToken jwt) {
+            String raw = jwt.getRawToken();
+            return raw == null || raw.isBlank() ? Optional.empty() : Optional.of(raw.trim());
+        }
+        return Optional.empty();
     }
 
     private Optional<String> requestCallerToken() {

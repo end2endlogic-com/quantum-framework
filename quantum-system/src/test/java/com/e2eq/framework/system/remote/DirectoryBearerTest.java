@@ -66,7 +66,37 @@ class DirectoryBearerTest {
         assertTrue(DirectoryBearer.recordedOn(null).isEmpty());
     }
 
+    /** Without the augmentor (an app on quantum-system alone), the established caller still wins. */
+    @Test
+    void anEstablishedIdentitysTokenIsUsedWithoutTheAugmentor() {
+        var caller = io.quarkus.security.runtime.QuarkusSecurityIdentity.builder()
+            .setPrincipal(jwt("established.caller.jwt")).build();
+        var established = new io.quarkus.vertx.http.runtime.security.QuarkusHttpUser(caller);
+
+        assertEquals(Optional.of("established.caller.jwt"),
+            DirectoryBearer.recordedOn(request(Map.of(), "Bearer not-the-caller", established)));
+        assertEquals(Optional.of("recorded.jwt"), DirectoryBearer.recordedOn(request(Map.of(
+            DirectoryCallerToken.REQUEST_ATTRIBUTE, "recorded.jwt"), null, established)));
+    }
+
+    private static org.eclipse.microprofile.jwt.JsonWebToken jwt(String raw) {
+        return (org.eclipse.microprofile.jwt.JsonWebToken) Proxy.newProxyInstance(
+            org.eclipse.microprofile.jwt.JsonWebToken.class.getClassLoader(),
+            new Class<?>[] {org.eclipse.microprofile.jwt.JsonWebToken.class},
+            (proxy, method, args) -> switch (method.getName()) {
+                case "getRawToken" -> raw;
+                case "getName" -> "caller";
+                case "hashCode" -> System.identityHashCode(proxy);
+                case "equals" -> proxy == args[0];
+                default -> null;
+            });
+    }
+
     private static RoutingContext request(Map<String, Object> data, String authorization) {
+        return request(data, authorization, null);
+    }
+
+    private static RoutingContext request(Map<String, Object> data, String authorization, Object user) {
         var http = (io.vertx.core.http.HttpServerRequest) Proxy.newProxyInstance(
             io.vertx.core.http.HttpServerRequest.class.getClassLoader(),
             new Class<?>[] {io.vertx.core.http.HttpServerRequest.class},
@@ -76,6 +106,7 @@ class DirectoryBearerTest {
             (proxy, method, args) -> switch (method.getName()) {
                 case "get" -> data.get(String.valueOf(args[0]));
                 case "request" -> http;
+                case "user" -> user;
                 case "hashCode" -> System.identityHashCode(proxy);
                 case "equals" -> proxy == args[0];
                 default -> null;
