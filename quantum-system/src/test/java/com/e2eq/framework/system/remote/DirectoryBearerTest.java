@@ -4,7 +4,11 @@ import com.e2eq.framework.system.local.SystemDirectoryProducer;
 import com.e2eq.framework.system.membership.RealmMembershipService;
 import org.junit.jupiter.api.Test;
 
+import io.vertx.ext.web.RoutingContext;
+
 import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
+import java.util.Map;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -17,9 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DirectoryBearerTest {
 
     @Test
-    void theAugmentingCallersTokenWinsOverTheHeaderAndTheConfiguredToken() {
+    void theAugmentingCallersTokenWinsOverTheRecordedAndTheConfiguredToken() {
         var bearer = DirectoryBearer.resolve(DirectoryCallerToken::current,
-            () -> "Bearer header.jwt", () -> Optional.of("configured"));
+            () -> Optional.of("recorded.jwt"), () -> Optional.of("configured"));
 
         assertEquals(Optional.of("augmenting.jwt"), DirectoryCallerToken.callingAs("augmenting.jwt", bearer::get));
         assertTrue(DirectoryCallerToken.current().isEmpty(), "the caller's token is named only for the work");
@@ -36,9 +40,9 @@ class DirectoryBearerTest {
     }
 
     @Test
-    void theRequestHeaderBearerWinsOverTheConfiguredToken() {
+    void theTokenRecordedOnTheRequestWinsOverTheConfiguredToken() {
         AtomicInteger configuredReads = new AtomicInteger();
-        var bearer = DirectoryBearer.resolve(Optional::empty, () -> "Bearer caller.jwt",
+        var bearer = DirectoryBearer.resolve(Optional::empty, () -> Optional.of("caller.jwt"),
             () -> { configuredReads.incrementAndGet(); return Optional.of("configured"); });
 
         assertEquals(Optional.of("caller.jwt"), bearer.get());
@@ -48,19 +52,34 @@ class DirectoryBearerTest {
     @Test
     void withoutACallerTheConfiguredTokenIsUsed() {
         assertEquals(Optional.of("configured"),
-            DirectoryBearer.resolve(Optional::empty, () -> null, () -> Optional.of("configured")).get());
-        assertTrue(DirectoryBearer.resolve(Optional::empty, () -> null, Optional::empty).get().isEmpty());
+            DirectoryBearer.resolve(Optional::empty, Optional::empty, () -> Optional.of("configured")).get());
+        assertTrue(DirectoryBearer.resolve(Optional::empty, Optional::empty, Optional::empty).get().isEmpty());
     }
 
     @Test
-    void onlyABearerSchemeIsForwarded() {
-        assertEquals(Optional.of("abc"), DirectoryBearer.bearerToken("Bearer abc"));
-        assertEquals(Optional.of("abc"), DirectoryBearer.bearerToken("  bearer   abc  "));
-        assertTrue(DirectoryBearer.bearerToken("Basic dXNlcjpwdw==").isEmpty());
-        assertTrue(DirectoryBearer.bearerToken("Bearer ").isEmpty());
-        assertTrue(DirectoryBearer.bearerToken("Bearer").isEmpty());
-        assertTrue(DirectoryBearer.bearerToken("").isEmpty());
-        assertTrue(DirectoryBearer.bearerToken(null).isEmpty());
+    void afterAugmentationTheRecordedCallerTokenIsUsedNeverTheRawAuthorizationHeader() {
+        // A cookie-authenticated caller whose request also carries someone else's Authorization header.
+        assertEquals(Optional.of("cookie-caller.jwt"), DirectoryBearer.recordedOn(request(Map.of(
+            DirectoryCallerToken.REQUEST_ATTRIBUTE, "cookie-caller.jwt"), "Bearer not-the-caller")));
+        assertTrue(DirectoryBearer.recordedOn(request(Map.of(), "Bearer not-the-caller")).isEmpty(),
+            "an Authorization header that did not authenticate the caller is never forwarded");
+        assertTrue(DirectoryBearer.recordedOn(null).isEmpty());
+    }
+
+    private static RoutingContext request(Map<String, Object> data, String authorization) {
+        var http = (io.vertx.core.http.HttpServerRequest) Proxy.newProxyInstance(
+            io.vertx.core.http.HttpServerRequest.class.getClassLoader(),
+            new Class<?>[] {io.vertx.core.http.HttpServerRequest.class},
+            (p, m, a) -> "getHeader".equals(m.getName()) ? authorization : null);
+        return (RoutingContext) Proxy.newProxyInstance(RoutingContext.class.getClassLoader(),
+            new Class<?>[] {RoutingContext.class},
+            (proxy, method, args) -> switch (method.getName()) {
+                case "get" -> data.get(String.valueOf(args[0]));
+                case "request" -> http;
+                case "hashCode" -> System.identityHashCode(proxy);
+                case "equals" -> proxy == args[0];
+                default -> null;
+            });
     }
 
     /**

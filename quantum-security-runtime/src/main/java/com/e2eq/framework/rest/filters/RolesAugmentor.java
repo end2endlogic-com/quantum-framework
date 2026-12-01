@@ -80,6 +80,11 @@ public class RolesAugmentor implements SecurityIdentityAugmentor {
         // taken from the identity itself: an injected JsonWebToken would wait on this identity.
         String callerToken = identity.getPrincipal() instanceof org.eclipse.microprofile.jwt.JsonWebToken token
                 ? token.getRawToken() : null;
+        // ...and so do directory calls later in this request (filters, resources), whether the
+        // token arrived in a header or a cookie.
+        if (routing != null && callerToken != null && !callerToken.isBlank()) {
+            routing.put(com.e2eq.framework.system.remote.DirectoryCallerToken.REQUEST_ATTRIBUTE, callerToken.trim());
+        }
         Supplier<SecurityIdentity> work = () -> com.e2eq.framework.system.remote.DirectoryCallerToken
                 .callingAs(callerToken, () -> build(identity, realm, routing));
         // Direct non-container callers historically pass null; Quarkus supplies the dispatch context.

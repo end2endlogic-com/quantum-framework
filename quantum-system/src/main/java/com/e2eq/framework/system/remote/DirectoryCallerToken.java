@@ -13,6 +13,13 @@ import java.util.function.Supplier;
  */
 public final class DirectoryCallerToken {
 
+    /**
+     * The request attribute under which the augmentor records the caller's validated token, so
+     * directory calls later in the same request carry the same caller, wherever its token came
+     * from (an Authorization header or a cookie).
+     */
+    public static final String REQUEST_ATTRIBUTE = "quantum.directory.caller-token";
+
     private static final ThreadLocal<String> CURRENT = new ThreadLocal<>();
 
     private DirectoryCallerToken() {
