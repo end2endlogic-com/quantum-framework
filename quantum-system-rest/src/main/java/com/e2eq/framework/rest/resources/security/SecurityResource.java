@@ -727,9 +727,10 @@ public class SecurityResource {
         return Response.ok(credentialRepo.saveApplicationRegExBySubject(subject, null)).build();
     }
 
+    /** Lets the credential {@code request.subject} impersonate, as its impersonation script allows. */
     @PUT
     @RolesAllowed({"admin", "system"})
-    @Path("/disableImpersonation")
+    @Path("/enableImpersonation")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     public Response enableImpersonation(EnableImpersonationRequest request) {

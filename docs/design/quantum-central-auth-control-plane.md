@@ -284,9 +284,10 @@ Known inconsistencies to address in Phase 1:
   operations to `envConfigUtils.getSystemRealm()`, while auth resources and
   filters also make direct system-realm calls. This is the right model, but the
   call sites should be centralized.
-- `SecurityResource` exposes a `PUT /security/disableImpersonation` method that
-  calls `enableImpersonationWithSubject(...)`; the path/name mismatch should be
-  fixed or compatibility-shimmed.
+- `SecurityResource.enableImpersonation` was mapped to `PUT /security/disableImpersonation`
+  while calling `enableImpersonationWithSubject(...)`. It is now `PUT /security/enableImpersonation`;
+  the old path is gone (no alias: Auth's guard matches the method name, so an alias method
+  would be unguarded).
 - `BaseAuthProvider.enableImpersonationWithUserId/Subject(...)` looks up the
   credential in the supplied `realmToEnableIn`, while most central identity
   lookup uses the system realm. That should be reviewed before relying on
@@ -373,7 +374,7 @@ Phase 0 inventory:
 | Current user | `GET /security/me` | identity/profile/realm summary | Yes | May need SDK-safe projection for portal |
 | Logout/health/auth test | `POST /security/logout`, `GET /security/healthCheck`, `GET /security/authenticated/test` | existing responses | Yes | None |
 | Realm override admin | `PUT /security/enableRealmOverride`, `PUT /security/disableRealmOverride` | existing user-management calls | Yes | Audit auth-provider implementation consistency |
-| Impersonation admin | `PUT /security/disableImpersonation`, `PUT /security/disableImpersonation/withSubject/{subject}` | existing user-management calls | Partly | Path name appears wrong: one `disableImpersonation` method enables impersonation |
+| Impersonation admin | `PUT /security/enableImpersonation`, `PUT /security/disableImpersonation/withSubject/{subject}` | existing user-management calls | Yes | None (enable path fixed; it was `PUT /security/disableImpersonation`) |
 | Policy CRUD/import | `/security/permission/policies` via `PolicyResource` and `BaseResource`; `POST /refreshRuleContext`, `POST /import` | `Policy`, `PolicyRepo` | Yes | None |
 | Policy check | `POST /system/permissions/check` | `PermissionResource.CheckResponse` with `SecurityCheckResponse` | Yes | Canonical check endpoint for Helixor |
 | Indexed policy check | `POST /system/permissions/check-with-index` | `RuleIndexSnapshot` | Yes | Useful for diagnostics and bulk UX |
