@@ -119,6 +119,20 @@ class OntologyRelationExpansionTest {
     }
 
     @Test
+    void anEmptyPageStillValidatesRelationBindings() {
+        privileged(() -> expansion.hydrate(REALM, ItExpandCustomer.class, List.of(),
+                List.of("expandShipments")));
+
+        RelationExpansionException internal = assertThrows(RelationExpansionException.class, () -> privileged(() ->
+                expansion.hydrate(REALM, ItExpandCustomer.class, List.of(), List.of("expandInternalShipments"))));
+        assertEquals(RelationExpansionException.Code.INTERNAL_RELATION, internal.code());
+
+        RelationExpansionException unknown = assertThrows(RelationExpansionException.class, () -> privileged(() ->
+                expansion.hydrate(REALM, ItExpandCustomer.class, List.of(), List.of("nope"))));
+        assertEquals(RelationExpansionException.Code.UNKNOWN_RELATION, unknown.code());
+    }
+
+    @Test
     void aTargetWithoutAFunctionalMappingIsRefused() {
         ItExpandNote note = save(new ItExpandNote(), "N-1", "open");
         edge(withShipments, "expandNotes", note);
