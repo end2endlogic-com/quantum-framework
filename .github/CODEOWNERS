@@ -1,0 +1,35 @@
+# Code owners: a pull request that touches one of these paths needs an approving
+# review from an owner other than its last pusher (org ruleset: code-owner review).
+# The rule is by topic, not by repository: security, auth, permissions, identity,
+# policy, licensing, design and CI. Everything else merges without a review.
+# Later lines win; a line with no owner leaves that path unowned.
+
+# Security, authentication and permissions
+**/security/                @mingardia @burckart
+**/securityrules/           @mingardia @burckart
+**/auth/                    @mingardia @burckart
+**/authz/                   @mingardia @burckart
+**/permissions/             @mingardia @burckart
+**/*Permission*.*           @mingardia @burckart
+**/*SecurityFilter*.*       @mingardia @burckart
+
+# Identity packs, policy and licensing
+**/identity/                @mingardia @burckart
+**/policy/                  @mingardia @burckart
+**/policies/                @mingardia @burckart
+**/licensing/               @mingardia @burckart
+**/license/                 @mingardia @burckart
+
+# Designs
+**/docs/design/             @mingardia @burckart
+**/docs/designs/            @mingardia @burckart
+
+# CI and code ownership
+/.github/                   @mingardia @burckart
+
+# Rule evaluation and request security filters
+**/rest/filters/            @mingardia @burckart
+**/*RuleContext*.*          @mingardia @burckart
+
+# Generated code follows its source: unowned
+**/generated/
