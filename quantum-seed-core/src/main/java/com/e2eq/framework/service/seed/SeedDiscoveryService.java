@@ -67,6 +67,15 @@ public class SeedDiscoveryService {
      * @throws IOException if discovery fails
      */
     public List<SeedPackDescriptor> discoverSeedPacks(SeedContext context) throws IOException {
+        return discoverSeedPacks(context, false);
+    }
+
+    /**
+     * As {@link #discoverSeedPacks(SeedContext)}; when {@code strict}, a seed source that fails to load fails the
+     * whole discovery with its {@link IOException} instead of being skipped. A discovery in which any source
+     * failed is never cached, so a strict caller never reads a partial result cached by a lenient one.
+     */
+    public List<SeedPackDescriptor> discoverSeedPacks(SeedContext context, boolean strict) throws IOException {
         String cacheKey = context.getRealm();
         CacheEntry cached = discoveryCache.get(cacheKey);
         long ttlMs = cacheTtlSeconds * 1000;
@@ -85,9 +94,10 @@ public class SeedDiscoveryService {
 
         try {
             // Discover from all CDI-managed seed sources
+            List<IOException> failures = java.util.Collections.synchronizedList(new ArrayList<>());
             if (parallelDiscovery && seedSources.stream().count() > 1) {
                 // Parallel discovery for multiple sources
-                descriptors = discoverParallel(context);
+                descriptors = discoverParallel(context, failures);
             } else {
                 // Sequential discovery
                 for (SeedSource source : seedSources) {
@@ -99,13 +109,24 @@ public class SeedDiscoveryService {
                     } catch (IOException e) {
                         Log.warnf("SeedDiscoveryService: failed to load seed packs from source %s: %s",
                                 source.getId(), e.getMessage());
+                        failures.add(e);
                         // Continue with other sources
                     }
                 }
             }
 
-            // Cache the results
-            discoveryCache.put(cacheKey, new CacheEntry(descriptors));
+            if (!failures.isEmpty()) {
+                if (strict) {
+                    IOException failure = new IOException("seed discovery for realm " + context.getRealm()
+                            + " failed in " + failures.size() + " source(s): " + failures.get(0).getMessage(),
+                            failures.get(0));
+                    failures.stream().skip(1).forEach(failure::addSuppressed);
+                    throw failure;
+                }
+            } else {
+                // Cache only a complete result
+                discoveryCache.put(cacheKey, new CacheEntry(descriptors));
+            }
 
             long duration = System.currentTimeMillis() - startTime;
             seedMetrics.recordDiscovery(context.getRealm(), descriptors.size(), duration);
@@ -125,7 +146,7 @@ public class SeedDiscoveryService {
      * @param context the seed context
      * @return list of all discovered seed pack descriptors
      */
-    private List<SeedPackDescriptor> discoverParallel(SeedContext context) {
+    private List<SeedPackDescriptor> discoverParallel(SeedContext context, List<IOException> failures) {
         List<SeedSource> sourcesList = new ArrayList<>();
         seedSources.forEach(sourcesList::add);
 
@@ -139,6 +160,7 @@ public class SeedDiscoveryService {
                     } catch (IOException e) {
                         Log.warnf("SeedDiscoveryService: failed to load seed packs from source %s: %s",
                                 source.getId(), e.getMessage());
+                        failures.add(e);
                         return java.util.stream.Stream.empty();
                     }
                 })
@@ -281,7 +303,13 @@ public class SeedDiscoveryService {
      * @throws IOException if discovery fails
      */
     public Map<String, SeedPackDescriptor> discoverLatestApplicable(SeedContext context, String filterCsv) throws IOException {
-        List<SeedPackDescriptor> descriptors = discoverSeedPacks(context);
+        return discoverLatestApplicable(context, filterCsv, false);
+    }
+
+    /** As {@link #discoverLatestApplicable(SeedContext, String)}; {@code strict} as in {@link #discoverSeedPacks(SeedContext, boolean)}. */
+    public Map<String, SeedPackDescriptor> discoverLatestApplicable(SeedContext context, String filterCsv, boolean strict)
+            throws IOException {
+        List<SeedPackDescriptor> descriptors = discoverSeedPacks(context, strict);
         descriptors = filterByScope(descriptors, context);
         descriptors = filterByNames(descriptors, filterCsv);
         return findLatestVersions(descriptors);

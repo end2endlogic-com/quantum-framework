@@ -182,6 +182,38 @@ class MigrationCheckRequestFilterTest {
         org.junit.jupiter.api.Assertions.assertInstanceOf(DatabaseMigrationException.class, refused.getCause());
     }
 
+    // ---- Decision O1: with quantum-realm-setup the request realm is left to RealmSetupRequestFilter
+
+    @Test
+    void withRealmSetupOnlyTheSystemRealmIsCheckedHereAndNothingIsSetUp() throws Exception {
+        TestMigrationService migrationService = new TestMigrationService();
+        MigrationCheckRequestFilter filter = buildFilter(identity("tenant-admin@example.com"), testEnvConfig(),
+            new TestCredentialRepo("tenant-admin@example.com", "tenant-home-realm"), migrationService, null);
+        java.util.List<String> setUp = new java.util.ArrayList<>();
+        filter.realmSetup = setUp::add;
+
+        StubRequestContext request = new StubRequestContext("/api/orders", "GET");
+        request.getHeaders().putSingle("X-Realm", "new-customer-realm");
+        filter.filter(request);
+
+        assertEquals(List.of(), setUp, "setup waits for SecurityFilter to authorize the caller for the realm");
+        assertEquals(List.of("system-com"), migrationService.checkedRealms);
+    }
+
+    @Test
+    void withRealmSetupAnUnmigratedSystemRealmIsStillRefused() {
+        TestMigrationService migrationService = new TestMigrationService();
+        migrationService.failedRealm = "system-com";
+        MigrationCheckRequestFilter filter = buildFilter(identity("tenant-admin@example.com"), testEnvConfig(),
+            new TestCredentialRepo("tenant-admin@example.com", "tenant-home-realm"), migrationService, null);
+        filter.realmSetup = realm -> { };
+
+        var refused = assertThrows(jakarta.ws.rs.WebApplicationException.class,
+            () -> filter.filter(new StubRequestContext("/api/orders", "GET")));
+
+        assertEquals(409, refused.getResponse().getStatus());
+    }
+
     private static MigrationCheckRequestFilter remoteFilter(TestMigrationService service) {
         var filter = buildFilter(identity("user"), testEnvConfig(),
             new TestCredentialRepo("user", "tenant-home-realm"), service, null);
