@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /** Exercises the production runner and real replica-set transactions; catalog/version seams are fixtures. */
-class MigrationApplicabilityIT {
+class MigrationApplicabilityTest {
     @Entity("migrationProbe") public static class Probe {
         @Id public String id;
         public Probe() {}
