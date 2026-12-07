@@ -76,7 +76,13 @@ public class RolesAugmentor implements SecurityIdentityAugmentor {
             catch (ContextNotActiveException unavailable) { requestedRealm = null; }
         }
         final String realm = requestedRealm;
-        Supplier<SecurityIdentity> work = () -> build(identity, realm, routing);
+        // Directory calls made while building this identity carry the caller's validated token,
+        // taken from the identity itself: an injected JsonWebToken would wait on this identity.
+        String callerToken = identity.getPrincipal() instanceof org.eclipse.microprofile.jwt.JsonWebToken token
+                ? token.getRawToken() : null;
+        // Later directory calls in this request read what DirectoryCallerAugmentor recorded.
+        Supplier<SecurityIdentity> work = () -> com.e2eq.framework.system.remote.DirectoryCallerToken
+                .callingAs(callerToken, () -> build(identity, realm, routing));
         // Direct non-container callers historically pass null; Quarkus supplies the dispatch context.
         return context == null ? Uni.createFrom().item(work) : context.runBlocking(work);
     }
