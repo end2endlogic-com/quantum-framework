@@ -1,12 +1,10 @@
 package com.e2eq.framework.rest.resources.security;
 
 import com.e2eq.framework.annotations.FunctionalMapping;
+import com.e2eq.framework.exceptions.ReferentialIntegrityViolationException;
 import com.e2eq.framework.model.persistent.morphia.ApplicationRepo;
 import com.e2eq.framework.model.security.Application;
 import com.e2eq.framework.rest.core.BaseResource;
-import com.e2eq.framework.model.securityrules.PrincipalContext;
-import com.e2eq.framework.model.securityrules.SecurityCallScope;
-import com.e2eq.framework.model.securityrules.SecurityContext;
 import com.e2eq.framework.util.SecurityUtils;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -14,6 +12,7 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
@@ -32,6 +31,9 @@ import org.eclipse.microprofile.openapi.annotations.security.SecurityRequirement
 @FunctionalMapping(area = "security", domain = "application")
 public class ApplicationResource extends BaseResource<Application, ApplicationRepo> {
    @Inject
+   ApplicationRegistryScope registry;
+
+   @Inject
    SecurityUtils securityUtils;
 
    protected ApplicationResource (ApplicationRepo repo) {
@@ -49,39 +51,79 @@ public class ApplicationResource extends BaseResource<Application, ApplicationRe
    })
    public Response byRefName(@Context HttpHeaders headers,
          @Parameter(description = "Reference name of the entity", required = true) @QueryParam("refName") String refName) {
-      return super.byRefName(headers, refName);
+      return registryByRefName(headers, refName);
    }
 
    /**
     * The application collection is a global system-plane registry. A caller's omitted X-Realm
-    * means "use my default realm", not "filter global registry rows using my tenant domain".
-    * Keep the authenticated identity, roles, audience and resource policy context, but resolve
-    * row visibility against the authoritative system data domain for the headerless default.
+    * means "use my default realm", not "filter (or place) global registry rows using my tenant
+    * domain". Headerless registry calls keep the authenticated identity, roles and policy context
+    * and resolve rows against the system data domain ({@link ApplicationRegistryScope}).
     */
    @Override
    public com.e2eq.framework.rest.models.Collection<Application> getList(
          HttpHeaders headers, int skip, int limit, String filter, String sort,
          String projection, Boolean uiActions) {
-      if (headers.getHeaderString("X-Realm") != null) {
+      if (explicitRealm(headers)) {
          return super.getList(headers, skip, limit, filter, sort, projection, uiActions);
       }
-      PrincipalContext current = SecurityContext.getPrincipalContext().orElse(null);
-      var resource = SecurityContext.getResourceContext().orElse(null);
-      if (current == null || resource == null) {
-         return super.getList(headers, skip, limit, filter, sort, projection, uiActions);
+      return registry.run(() -> super.getList(headers, skip, limit, filter, sort, projection, uiActions));
+   }
+
+   /** Reads by refName see the same rows the list does, whatever the caller's own data domain. */
+   private Response registryByRefName(HttpHeaders headers, String refName) {
+      if (explicitRealm(headers)) {
+         return super.byRefName(headers, refName);
       }
-      PrincipalContext registryPrincipal = new PrincipalContext.Builder()
-         .withDefaultRealm(current.getDefaultRealm())
-         .withApplicationId(current.getApplicationId())
-         .withDomainContext(current.getDomainContext())
-         .withDataDomain(securityUtils.getSystemDataDomain())
-         .withUserId(current.getUserId())
-         .withSubjectId(current.getSubjectId())
-         .withRoles(current.getRoles())
-         .withScope(current.getScope())
-         .withDataDomainPolicy(current.getDataDomainPolicy())
-         .build();
-      return SecurityCallScope.runWithContexts(registryPrincipal, resource,
-         () -> super.getList(headers, skip, limit, filter, sort, projection, uiActions));
+      return registry.run(() -> super.byRefName(headers, refName));
+   }
+
+   /** Saves run in the registry scope; placement and the twin refusal are in {@link #governDataDomainForSave}. */
+   @Override
+   public Application save(HttpHeaders headers, Application model) {
+      if (explicitRealm(headers)) {
+         return super.save(headers, model);
+      }
+      return registry.run(() -> super.save(headers, model));
+   }
+
+   /**
+    * A headerless create places the row in the system data domain itself (system owner included),
+    * not the caller-owned variant the generic governance derives from the principal: the unique
+    * refName-in-domain index only refuses a second registration when both rows share that domain.
+    * A refName already registered is refused on every create (409 APPLICATION_ALREADY_REGISTERED),
+    * whatever domain the existing row is in and whatever realm the caller named, so no create makes
+    * a twin. Updates keep the stored row's domain,
+    * as the generic governance decides.
+    */
+   @Override
+   protected void governDataDomainForSave(String realmId, Application model) {
+      boolean create = model.getId() == null || repo.findById(model.getId().toHexString(), true).isEmpty();
+      super.governDataDomainForSave(realmId, model);
+      if (!create) {
+         return;
+      }
+      if (model.getRefName() != null && repo.findByRefNameWithIgnoreRules(model.getRefName()).isPresent()) {
+         throw new WebApplicationException(Response.status(Response.Status.CONFLICT)
+            .type(MediaType.APPLICATION_JSON)
+            .entity(java.util.Map.of("code", "APPLICATION_ALREADY_REGISTERED",
+               "message", "application '" + model.getRefName().trim() + "' is already registered; update it by id"))
+            .build());
+      }
+      if (realmId == null) {
+         model.setDataDomain(securityUtils.getSystemDataDomain());
+      }
+   }
+
+   @Override
+   public Response deleteByRefName(HttpHeaders headers, String refName) throws ReferentialIntegrityViolationException {
+      if (explicitRealm(headers)) {
+         return super.deleteByRefName(headers, refName);
+      }
+      return registry.runChecked(() -> super.deleteByRefName(headers, refName));
+   }
+
+   private static boolean explicitRealm(HttpHeaders headers) {
+      return headers != null && headers.getHeaderString("X-Realm") != null;
    }
 }
