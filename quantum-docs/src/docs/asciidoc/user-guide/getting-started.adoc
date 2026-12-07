@@ -236,11 +236,11 @@ package com.example.resource;
 import com.e2eq.framework.rest.resources.BaseResource;
 import com.example.model.Product;
 import com.example.repository.ProductRepo;
-import jakarta.annotation.security.RolesAllowed;
+import io.quarkus.security.Authenticated;
 import jakarta.ws.rs.Path;
 
 @Path("/products")
-@RolesAllowed({"user", "admin", "system"})
+@Authenticated
 public class ProductResource extends BaseResource<Product, ProductRepo> {
 
     protected ProductResource(ProductRepo repo) {
@@ -257,6 +257,8 @@ public class ProductResource extends BaseResource<Product, ProductRepo> {
 ----
 
 `BaseResource` has no default constructor: pass the repository to `super(repo)`.
+
+`@Authenticated` requires a signed-in user; what that user may do with products is decided by the policies of their roles (see xref:{doc-root}/user-guide/permissions.adoc#role-based-security[Role-based security]).
 
 === Running the Application
 

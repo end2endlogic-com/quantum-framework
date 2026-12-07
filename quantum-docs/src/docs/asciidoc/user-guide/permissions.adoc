@@ -18,14 +18,16 @@ tenants in pooled realms). Unauthorized requests receive the same typed `403`
 regardless of target existence, before target credential/profile/group reads.
 See xref:permission-resource.adoc[Permission Resource] for scope requirements.
 
+[[layered-enforcement]]
 == Introduction: Layered Enforcement Overview
 
 Quantum evaluates "can this identity do X?" through three complementary layers. Understanding them in order helps you pick the right tool for the job and combine them safely:
 
 . REST API annotations (top layer, code-level)
-** What: JAX-RS/Jakarta Security annotations on resource methods, for example, `@RolesAllowed("ADMIN")`, `@PermitAll`, `@DenyAll`, `@Authenticated`.
-** Purpose: Coarse-grained, immediate gates right at the endpoint. Ideal for baseline protections (for example, only ADMIN may call `/admin/**`) and for non-dynamic constraints that rarely change.
-** Pros: Simple, fast, visible in code reviews.
+** What: JAX-RS/Jakarta Security annotations on resource methods: `@PermitAll`, `@Authenticated`, `@DenyAll` and, rarely, `@RolesAllowed`.
+** `@PermitAll`: a public endpoint. No signed-in user is needed.
+** `@Authenticated`: a signed-in user is needed. This is the normal annotation for an application endpoint. It does not turn policy off: the request still gets a principal context with the user's resolved roles, and the permission rules are evaluated for every repository read and write the endpoint makes (see <<role-based-security>>). `SecurityFilter` skips only its own up-front pre-authorization check for `@PermitAll` and `@Authenticated` endpoints.
+** `@RolesAllowed`: an override, not the way to do role-based security. It forces the endpoint to require a role regardless of what the policies say, and it hard-codes that role into the service. Use it only for the rare endpoint that must require a specific role whatever the policies grant. `@FunctionalAction(bypassDataScoping = true)` endpoints trust `@RolesAllowed` and skip policy evaluation entirely.
 ** Cons: Hard-coded; changing access requires a code change, build, and deploy. No data-aware scoping (for example, cannot express tenant/domain filters).
 
 . Feature flags (exposure and variants)
@@ -42,21 +44,22 @@ Quantum evaluates "can this identity do X?" through three complementary layers. 
 
 How roles, Functional Areas, and Functional Domains fit in
 
-* Roles: Used by both layers (1) and (3). Annotations directly reference roles. In the rule engine, roles are evaluated by treating each role as an identity: rules authored for a role name (for example, "ADMIN") are considered alongside rules authored for the user's own userId. Effective roles are resolved for the verified identity from the application's records (credential, realm assignment, user groups, application bindings), not granted by the token; see "How roles are defined for an identity" below.
+* Roles: Used by the permission rules (3), and by annotations (1) only through the rare `@RolesAllowed` override. In the rule engine, roles are evaluated by treating each role as an identity: rules authored for a role name (for example, "ADMIN") are considered alongside rules authored for the user's own userId. Effective roles are resolved for the verified identity from the application's records (credential, realm assignment, user groups, application bindings), not granted by the token; see "How roles are defined for an identity" below.
 * Functional Area/Domain: Taken from `@FunctionalMapping` on the model or the JAX-RS resource (or the model's `bmFunctionalArea()` / `bmFunctionalDomain()`), resolved by `SecurityFilter.determineResourceContext`. The action comes from `@FunctionalAction`, a path keyword or the HTTP method. The URL is never parsed for area or domain: a resource with no mapping gets the anonymous resource context. Author policies using these fields to target business capabilities rather than raw URLs or ad‑hoc headers.
 * DataDomain: When rules ALLOW an action, they can attach data-scope filters (tenant/org/owner) so downstream reads/writes are constrained to the caller’s domain.
 
 Choosing the right approach
 
-* Use annotations for stable, coarse gates you want visible in code (for example, admin-only endpoints, health endpoints with `@PermitAll`).
+* Use `@PermitAll` for public endpoints (health, public catalog) and `@Authenticated` for everything a signed-in user calls.
+* Use roles and permission rules for all authorization: who may do what, and which rows they see. See <<role-based-security>>.
 * Use feature flags to manage rollout/exposure and variants across environments and cohorts.
-* Use permission rules to encode fine-grained, data-aware authorization and to evolve policy without redeploying.
+* Reach for `@RolesAllowed` only when an endpoint must require a role regardless of policy.
 
 Compare and contrast
 
 * Annotation-based controls are compile-time and hard-code policy into the service; changing them requires code changes.
 * Permission Rules and the Rule Language are data-driven and user-changeable (with proper governance), enabling rapid, auditable policy changes and DataDomain scoping.
-* In practice: apply annotations as the first gate, evaluate feature flags to determine exposure/variant, then evaluate permission rules to decide ALLOW/DENY and attach scopes. This layered approach yields both safety and agility.
+* In practice: annotations say whether a signed-in user is needed, feature flags decide exposure and variant, and permission rules decide ALLOW/DENY and attach row scopes for every repository read and write.
 
 [TIP]
 
@@ -77,6 +80,128 @@ start
 stop
 @enduml
 ....
+
+[[role-based-security]]
+== Role-based security: static and dynamic
+
+Every request is resolved to a principal context: who the caller is and which roles they hold in the realm and application the request runs in. Every repository read and write is then checked against the policies of those roles. This happens on every `@Authenticated` endpoint; nothing in the endpoint code has to ask for it.
+
+A role is only a name. It grants nothing by itself: what a role may do comes from the policy that names it. There are two ways to use roles:
+
+[cols="1,2,2",options="header"]
+|===
+| | Static | Dynamic
+
+| What decides access
+| Which role the person holds
+| The role, plus a property of the person resolved per request (the booking, territory or account they are tied to)
+
+| What you author
+| A role string on the person's record, and one policy per role with one broad rule
+| The same, plus a `PrincipalContextPropertiesResolver` (or `AccessListResolver`) and a rule filter that references its value
+
+| Typical use
+| Staff, operators, administrators, a read-only viewer, an application's own service
+| A guest or link identity that may see only its own record; a field rep limited to their territory
+
+| Code needed
+| None
+| One resolver class in the application
+|===
+
+Start static. Most applications never need anything else.
+
+=== Static roles
+
+Two steps.
+
+. *Give the person the role.* Roles are resolved from the application's records, never from a token (see <<role-sources>>):
++
+* `CredentialUserIdPassword.roles`, the credential's roles array: the role holds wherever the credential is used. This is also where an application puts the role of an identity it creates for itself (for example `CreateUserRequest.roles`).
+* The user's `UserRealmRole` for a realm: the role holds in that realm only.
+* A `UserGroup` the user's profile belongs to: everyone in the group gets the role.
+
+. *Write one policy per role, with one broad rule.* The rule names the role as its identity, the application's area, every functional domain and every action, and keeps reads to the caller's tenant:
++
+[source,json]
+----
+{"refName":"ORDERS_OPERATIONS_POLICY","principalId":"orders-operations","principalType":"ROLE","applicationId":"orders","realmRefName":"*",
+ "rules":[{"name":"orders-operations-all",
+   "securityURI":{"header":{"identity":"orders-operations","area":"ORDERS","functionalDomain":"*","action":"*"},
+     "body":{"realm":"*","orgRefName":"*","accountNumber":"*","tenantId":"*","ownerId":"*","dataSegment":"*","resourceId":"*"}},
+   "andFilterString":"dataDomain.tenantId:${pTenantId}",
+   "effect":"ALLOW","priority":50,"finalRule":false}]}
+----
+
+That is the whole setup. A read-only role is the same rule with a narrower action, one rule per action it needs:
+
+[source,json]
+----
+{"refName":"ORDERS_VIEWER_POLICY","principalId":"orders-viewer","principalType":"ROLE","applicationId":"orders","realmRefName":"*",
+ "rules":[
+  {"name":"orders-viewer-view","securityURI":{"header":{"identity":"orders-viewer","area":"ORDERS","functionalDomain":"*","action":"VIEW"},
+     "body":{"realm":"*","orgRefName":"*","accountNumber":"*","tenantId":"*","ownerId":"*","dataSegment":"*","resourceId":"*"}},
+   "andFilterString":"dataDomain.tenantId:${pTenantId}","effect":"ALLOW","priority":50,"finalRule":false},
+  {"name":"orders-viewer-list","securityURI":{"header":{"identity":"orders-viewer","area":"ORDERS","functionalDomain":"*","action":"LIST"},
+     "body":{"realm":"*","orgRefName":"*","accountNumber":"*","tenantId":"*","ownerId":"*","dataSegment":"*","resourceId":"*"}},
+   "andFilterString":"dataDomain.tenantId:${pTenantId}","effect":"ALLOW","priority":50,"finalRule":false}]}
+----
+
+Rules of thumb:
+
+* One role per kind of person, and one broad rule per role. Do not split a role into one rule per action unless a product requirement says the role must not do something. When something is refused, add it to the existing role rather than adding a new role or rule.
+* Do not end a role with a catch-all `DENY`. The default is already DENY, and a DENY in one role also cancels another role's ALLOW (see <<permission-priorities>>).
+* Give a person the one role that describes them. Filters of overlapping roles are combined with AND (see <<multiple-matching-rulebases>>), so a second, narrower role takes access away rather than adding it. Do not work around that with negative priorities: move the person to the right role.
+* A copy of a role under a new name is a second role to keep in step. Assign the existing role instead, or rename it.
+* Keep `@Authenticated` on the endpoints. Do not add `@RolesAllowed` to make a role "work": it bypasses this model (see <<layered-enforcement>>).
+* An application's own service identity is a static role too: a role for its service, granted to its service credential, with the same one broad rule.
+
+=== Dynamic (row-scoped) roles
+
+Use this when a role must see only the rows tied to the person, and that tie lives in the application's data rather than in the role name: a guest who opened a booking link may see that booking and nothing else.
+
+The role is still a static string on the identity. What is dynamic is a principal property that the rule filter references:
+
+. *Resolve the property from the application's own records.* A `PrincipalContextPropertiesResolver` runs once per request when the principal context is built and returns values the filters can use as `${key}`. Look the value up by the resolved identity in the application's data. Never take it from a token claim or a request header: the token proves who the caller is, not what they may see.
++
+[source,java]
+----
+@ApplicationScoped
+public class BookingGuestPropertiesResolver implements PrincipalContextPropertiesResolver {
+
+    @Inject
+    BookingRepo bookings;
+
+    @Override
+    public Map<String, Object> resolve(ResolutionContext context) {
+        if (context.isAnonymous()) {
+            return Map.of();
+        }
+        // Looked up by the resolved identity, in the application's own data.
+        return bookings.findByGuestUserId(context.getUserId())
+                .map(b -> Map.<String, Object>of("guestBookingRef", b.getRefName()))
+                .orElse(Map.of());   // nothing resolved: the rule below matches nothing
+    }
+}
+----
+
+. *Reference it in the role's rule filter.*
++
+[source,json]
+----
+{"refName":"ORDERS_BOOKING_GUEST_POLICY","principalId":"orders-booking-guest","principalType":"ROLE","applicationId":"orders","realmRefName":"*",
+ "rules":[{"name":"orders-booking-guest-own-booking",
+   "securityURI":{"header":{"identity":"orders-booking-guest","area":"ORDERS","functionalDomain":"Booking","action":"*"},
+     "body":{"realm":"*","orgRefName":"*","accountNumber":"*","tenantId":"*","ownerId":"*","dataSegment":"*","resourceId":"*"}},
+   "andFilterString":"dataDomain.tenantId:${pTenantId}&&refName:${guestBookingRef}",
+   "effect":"ALLOW","priority":50,"finalRule":false}]}
+----
+
+It fails closed. When the resolver returns no value, the variable is unresolved and the rule contributes a match-nothing filter (see <<rule-filter-fail-closed>>), so a guest whose booking is gone, or an identity the resolver does not recognise, sees nothing.
+
+When the value is a set rather than one key (all the locations in a territory), use an `AccessListResolver` and the in-list operator, `locationId:^[${accessibleLocationIds}]` (see <<dynamic-access-lists>>).
+
+Keep a dynamic role narrow in what it can do as well as which rows it sees: name the functional domains and actions it needs. When one of its commands has to write records the guest should not write directly (an audit event, a capacity counter), make that write inside the command under a resource context for a command-only action (`SecurityCallScope.openResourceOnly`) and grant the role that one action, rather than granting it write access to those records.
 
 == Key Concepts
 
@@ -143,26 +268,9 @@ end note
   effect: ALLOW
   priority: 300
   finalRule: false
-
-- name: default-deny
-  description: Fallback deny when nothing else matches
-  securityURI:
-    header:
-      identity: '*'
-      area: '*'
-      functionalDomain: '*'
-      action: '*'
-    body:
-      realm: '*'
-      accountNumber: '*'
-      tenantId: '*'
-      dataSegment: '*'
-      ownerId: '*'
-      resourceId: '*'
-  effect: DENY
-  priority: 10000
-  finalRule: true
 ----
+
+No fallback DENY rule is needed: when no rule decides, the result is the caller's default effect, which is DENY for every request check.
 
 - The securityURI.header section corresponds to SecurityURIHeader: identity (userId or role name), area, functionalDomain, and action. Functional area, domain and action come from `@FunctionalMapping` / `@FunctionalAction` (see xref:{doc-root}/user-guide/security-annotations.adoc[Security Annotations]).
 - The securityURI.body section corresponds to SecurityURIBody: realm, accountNumber, tenantId, dataSegment, ownerId, and resourceId. These values are matched using simple string equality with support for the wildcard '*'.
@@ -221,15 +329,13 @@ The engine evaluates permission rules using SecurityURI wildcard matching. At a 
 8. Default decision
    - If no rule determines a decision, the system returns the default final effect configured by the caller of the check (typically DENY).
 
+[[permission-priorities]]
 == Priorities
 
-- Lower integer = higher priority. Example: priority 1 overrides priority 10.
-- Use tight scopes with low priority for critical protections (e.g., denies), and broader ALLOWs with higher numeric priority.
-- Recommended ranges:
-  - 1–99: global deny rules and emergency blocks
-  - 100–499: domain/area-specific critical rules
-  - 500–999: standard ALLOW policies
-  - 1000+: defaults and catch-alls
+- Rules are evaluated in ascending priority (lower numbers first). Each matching rule sets the current decision, so with `finalRule: false` a later (higher-numbered) matching rule overrides an earlier one.
+- A matching rule with `finalRule: true` stops evaluation. That is the only way a low number "wins": priority 1 overrides priority 10 only when the priority 1 rule is final.
+- Rules from all of the caller's roles are merged into one list before sorting. A final DENY in one role therefore also cancels another role's ALLOW for the same request.
+- For ordinary role policies use one broad ALLOW per role at priority 50 with `finalRule: false` (see <<role-based-security>>). Reserve low-numbered final DENY rules for a deliberate block, scoped to exactly what it must block.
 
 == Grant-based vs Deny-based Rule Sets
 
@@ -245,18 +351,7 @@ Practical implications:
 
 Example defaults:
 
-- Grant-based (recommended):
-
-[source,yaml]
-----
-- name: default-deny
-  priority: 10000
-  securityURI:
-    header: { identity: '*', area: '*', functionalDomain: '*', action: '*' }
-    body:   { realm: '*', accountNumber: '*', tenantId: '*', dataSegment: '*', ownerId: '*', resourceId: '*'}
-  effect: DENY
-  finalRule: true
-----
+- Grant-based (recommended): author nothing. Request checks start from a default effect of DENY, so a grant-based rule set is just its ALLOW rules. Do not add a catch-all `DENY` to "close" a role: it is redundant, and because rules from all of a caller's roles are evaluated together, a matching DENY that is final, or that sorts after the ALLOWs, cancels ALLOWs granted by the caller's other roles.
 
 - Deny-based (use with caution):
 
@@ -271,7 +366,7 @@ Example defaults:
   finalRule: true
 ----
 
-Tip: Even in a deny-based set, author low‑number DENY rules for critical protections. In most production systems, prefer the grant-based model and layer specific ALLOWs for each capability.
+Tip: Even in a deny-based set, author low‑number DENY rules for critical protections. In most production systems, prefer the grant-based model: one broad ALLOW per role (see <<role-based-security>>).
 
 == Row Filter Computation (Data Scoping)
 
@@ -374,6 +469,7 @@ The fix is in the records the principal is resolved from (the credential's or
 realm's `DomainContext`, the tenant membership). It is not to add claims to a
 token: with identity-only resolution the token carries no tenancy at all.
 
+[[dynamic-access-lists]]
 === Dynamic access lists (the `AccessListResolver` SPI)
 
 Some scoping is not a static scalar but a *computed collection* — for example,
@@ -1037,12 +1133,14 @@ That deeper operational behavior belongs in the enterprise documentation. The im
 - Keep blocker codes stable because UIs and automation may key off them.
 - Treat capabilities as documentation and UX groupings over scoped actions, not as a substitute for `area / functionalDomain / action`.
 
+[[multiple-matching-rulebases]]
 == Multiple Matching RuleBases
 
 - Ordering: rules are evaluated in ascending priority (lower numbers first).
 - Decision: when a rule matches, its effect (ALLOW or DENY) becomes the current decision.
 - finalRule: if the matching rule has finalRule: true, evaluation stops immediately; otherwise, evaluation continues and a later rule may overwrite the decision.
 - Default: if no rule matches decisively, the default effect supplied by the caller (typically DENY) is returned.
+- Row filters: every matching ALLOW rule contributes its own `andFilterString`/`orFilterString`, and the repository combines them with AND. Overlapping roles therefore narrow each other rather than add up: a person holding a broad role and a narrow role for the same area sees only what both filters admit. Give each person the one role that describes them instead of stacking roles.
 
 == Identity and Role Matching
 
@@ -1051,6 +1149,7 @@ That deeper operational behavior belongs in the enterprise documentation. The im
 - Optional postconditionScript can inspect attributes (for example, tenantId) via pcontext and rcontext when additional checks are needed.
 - Time or plan-based conditions can be implemented inside postconditionScript or via feature flags.
 
+[[role-sources]]
 === How roles are defined for an identity (role sources and resolution)
 
 Roles are not granted by a token. For each request the framework resolves the roles of the verified identity for the realm and application the request runs in. `IdentityRoleResolver` does this on the default path; the sources are tracked as `RoleSource` values:
@@ -2139,7 +2238,7 @@ stop
 @enduml
 ....
 
-This section explains how to use the request headers X-Realm, X-Impersonate-*, and X-Acting-On-Behalf-Of-* alongside permission rule bases. These headers influence which realm (database) a request operates against and, in the case of impersonation, which identity's roles are evaluated by the rule engine.
+This section explains how to use the request headers X-Realm, X-Impersonate-*, and X-Acting-On-Behalf-Of-* alongside permission rule bases. These headers influence which realm (database) a request operates against and, in the case of impersonation and delegation, which identity's roles are evaluated by the rule engine.
 
 [IMPORTANT]
 ====
@@ -2152,7 +2251,7 @@ The diagram and the details below describe the default (local credential) path. 
 
 - X-Realm: Overrides the target realm (MongoDB database) used by repositories for this request. Your identity remains the same; your roles are re-derived for the target realm (flat credential roles, the target realm's own `UserRealmRole` roles and applicable group roles; roles carried in the token for the original realm are not adopted). **The DataDomain is updated to the target realm's default DomainContext** (while preserving your userId as the ownerId). This ensures that data created via X-Realm is properly scoped to the target realm's tenant/org structure.
 - X-Impersonate-Subject or X-Impersonate-UserId: Causes the request to run as another identity. The effective permissions become those of the impersonated identity (potentially more or less than your own). This is analogous to sudo on Unix or to "simulate a user/role" for troubleshooting.
-- X-Acting-On-Behalf-Of-Subject or X-Acting-On-Behalf-Of-UserId: Records that the caller is acting on behalf of another party (for audit/tracking purposes). Unlike impersonation, this does NOT change permissions—the caller retains their own identity and roles.
+- X-Acting-On-Behalf-Of-Subject or X-Acting-On-Behalf-Of-UserId (delegation): A `DELEGATING` service credential runs the request as the identity it names. At a receiver using the remote principal source, Auth's resolve operation resolves the request as if that identity had signed in to the same application: its realm, tenant and roles apply, and the service is recorded as the actor. Any other caller, and any service token on the local credential path, is refused `DELEGATION_NOT_ALLOWED` (see "Impersonation and delegation" in the authentication guide). Only the legacy signed-claims path (`quantum.auth.trust-token-claims=true`) still treats the header as attribution: there it is accepted only from a trusted service token, recorded on the principal, and the caller keeps its own identity and roles.
 
 Only one of X-Impersonate-Subject or X-Impersonate-UserId may be supplied per request. Supplying both results in a 400/IllegalArgumentException.
 
@@ -2169,10 +2268,12 @@ Only one of X-Impersonate-Subject or X-Impersonate-UserId may be supplied per re
   - The PrincipalContext is rebuilt from the impersonated user's credential. The effective roles are the impersonated user's own (credential, realm and group roles in their home realm); the impersonator's token roles are not merged in. The impersonator is recorded on the principal (`impersonatedBySubject` / `impersonatedByUserId`).
   - The effective realm for the request is the impersonated user's home realm (not the X-Realm header). X-Realm, if passed, names the realm the caller's `impersonateFilterScript` is asked about; the realm switch itself is skipped while impersonation is active.
   - The DataDomain is set from the impersonated user's DomainContext.
-- With Acting-On-Behalf-Of:
-  - The caller retains their own identity, roles, realm, and DataDomain.
-  - The X-Acting-On-Behalf-Of-Subject or X-Acting-On-Behalf-Of-UserId is recorded in the PrincipalContext for audit purposes.
-  - This is useful for attributing background work or support actions to a customer. It does not propagate the user's identity: realm, tenant and permissions stay the caller's. When a service calls another service while a user is present, forward the user's access token instead (see "Calling Another Service on a User's Behalf" in the authentication guide).
+- With Acting-On-Behalf-Of (remote principal source, resolved by Auth):
+  - The service is checked first (it must be `DELEGATING`, granted the application, and have a delegation scope: `authorizedImpersonateIds` and/or `impersonateFilterScript`); then the acted-for identity must be inside that scope.
+  - The PrincipalContext is the acted-for identity's: its userId, roles, realm, tenant and DataDomain. The rule base is evaluated for that identity and its roles, exactly as for a request it made itself. The service is recorded as `impersonatedBy*` and as the `actingService` property, the identity as `actingOnBehalfOf*`.
+  - `X-Tenant-Id` selects among the acted-for identity's tenants, as it would for that identity.
+  - This is how an application's one delegating service token acts for a signed-in person or for an identity the application created (a guest link, for example) without minting a token for it.
+- With Acting-On-Behalf-Of (legacy signed-claims path only): the header is recorded for attribution and the caller keeps its own identity, roles, realm and DataDomain.
 
 === Required credential configuration (CredentialUserIdPassword)
 
@@ -2232,18 +2333,17 @@ The SecurityFilter constructs the PrincipalContext/ResourceContext before rule e
     - Simulate what a given role/identity can see/do for troubleshooting or customer support.
     - Testing user-specific permission rules without logging in as that user.
 - Acting-On-Behalf-Of (X-Acting-On-Behalf-Of-*):
-  - Who you are does NOT change; you retain your own identity, roles, realm, and DataDomain.
-  - The "acting on behalf of" information is recorded in the PrincipalContext for audit trails.
+  - At a remote-principal-source receiver, who you are for authorization changes to the acted-for identity, and the acting service is recorded. Only a `DELEGATING` service credential may send it.
   - Use cases:
-    - Service-to-service calls where the downstream service needs to know the original requestor.
-    - Support agents performing actions that should be audited as being done "on behalf of" a customer.
-    - Compliance and audit requirements where the chain of delegation must be recorded.
+    - An application's service acting for a signed-in person when it calls another service with its own token.
+    - An application acting for an identity it created and scoped (a guest or link identity), so that identity's own narrow policies apply.
+    - Audit: the chain of delegation is recorded on the principal.
 
 Caveats:
 - Never set a permissive impersonateFilterScript in production. Keep it restrictive and auditable.
 - When using both X-Realm and impersonation in one call, be aware that the effective realm will be the impersonated user's default realm; X-Realm is not applied in the impersonation branch in the current implementation.
 - A user who needs realm override must have authorizedRealms or realmRegEx populated; with both empty, X-Realm is refused for any realm but the user's own.
-- Acting-On-Behalf-Of headers do NOT grant any additional permissions; they are purely for audit purposes.
+- Acting-On-Behalf-Of never adds the service's permissions to the acted-for identity's: the request gets the acted-for identity's roles only.
 
 === Examples
 
