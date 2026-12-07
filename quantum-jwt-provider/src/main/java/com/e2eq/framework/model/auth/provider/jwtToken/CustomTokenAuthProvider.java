@@ -707,6 +707,12 @@ public class CustomTokenAuthProvider extends BaseAuthProvider implements AuthPro
       return loginInternal(userId, null, proof.applicationId(), realmId, true);
    }
 
+   @Override
+   public LoginResponse loginWithIssuedSignInLink(String subject, String applicationId, String realmId) {
+      // The same admission as any verified subject; the link proved who, not what they may do.
+      return loginWithVerifiedSubject(subject, applicationId, realmId, null, null);
+   }
+
    /**
     * Internal issuer boundary: invoke only after server-side verification of an
     * authorization code or external provider identity. Never expose this method

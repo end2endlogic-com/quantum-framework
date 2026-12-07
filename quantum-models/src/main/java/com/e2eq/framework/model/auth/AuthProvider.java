@@ -147,6 +147,18 @@ public interface AuthProvider {
         throw new UnsupportedOperationException("This provider does not support phone authentication");
     }
 
+    /**
+     * Internal authority boundary for a sign-in link the authority issued for {@code subject}
+     * itself and has just verified (a link handed to a trusted service, not sent to an address).
+     * The authority resolved {@code subject} from its own record of the link; never call this with
+     * a caller-asserted subject. Admission is the provider's ordinary one for a verified subject:
+     * disabled credentials, realm and application authorization are still checked, and the
+     * credential's type does not matter because no password or address is involved.
+     */
+    default LoginResponse loginWithIssuedSignInLink(String subject, String applicationId, String realmId) {
+        throw new UnsupportedOperationException("This provider does not support issued sign-in links");
+    }
+
     LoginResponse refreshTokens(String refreshToken);
 
     /**

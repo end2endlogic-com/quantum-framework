@@ -107,6 +107,29 @@ public class AuthLoginService {
                 () -> new SecurityException("PHONE_IDENTITY_MISSING"))));
     }
 
+    /**
+     * Called only inside the authentication authority, after it verified a sign-in link it issued
+     * for {@code subject} itself; the subject comes from the authority's own record of that link,
+     * never from a request. The provider admits it like any verified subject (disabled
+     * credentials, realm and application authorization still apply).
+     */
+    public LoginResult loginWithIssuedSignInLink(String subject, String applicationId,
+                                                 String providerName, String realmId) {
+        if (subject == null || subject.isBlank()) throw new SecurityException("LINK_SUBJECT_REQUIRED");
+        List<AuthProvider> providers = authProviderFactory.getLoginProviders(providerName);
+        if (providers.size() != 1) throw new SecurityException("LINK_PROVIDER_AMBIGUOUS");
+        AuthProvider provider = providers.get(0);
+        AuthProvider.LoginResponse result = withAnonymousAuthenticationAccess(
+                () -> provider.loginWithIssuedSignInLink(subject, applicationId, realmId));
+        if (!result.authenticated() || result.positiveResponse() == null) {
+            return LoginResult.failure(List.of("link: authentication or authorization rejected"));
+        }
+        Optional<CredentialUserIdPassword> credential = withAnonymousAuthenticationAccess(
+                () -> findCredential(subject, result.positiveResponse().userId()));
+        return LoginResult.success(toAuthResponse(provider, result, credential.orElseThrow(
+                () -> new SecurityException("LINK_IDENTITY_MISSING"))));
+    }
+
     public LoginResult login(String userId, String password, String providerOverride) {
         return login(userId, password, providerOverride, null, null);
     }
