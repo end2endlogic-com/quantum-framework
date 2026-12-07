@@ -45,6 +45,15 @@ public class Application extends FullBaseModel {
    /** Semantic application version (not {@code version}, which BaseModel uses for optimistic locking). */
    protected String appVersion;
 
+   /** What the application does, in a sentence or two, as a launch pad shows it. Public. */
+   protected String description;
+
+   /**
+    * The application's documentation, an absolute {@code https} or {@code http} URL. Public; the
+    * public catalog leaves out any other value (see {@link ApplicationCatalogEntry#of}).
+    */
+   protected String documentationUrl;
+
    /** The organization or team that owns the application. Not part of the public catalog. */
    protected String owner;
 

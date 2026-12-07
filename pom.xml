@@ -89,6 +89,7 @@
         <module>quantum-application-registration</module>
         <module>quantum-bootstrap-rest</module>
         <module>quantum-seed-core</module>
+        <module>quantum-realm-setup</module>
         <module>quantum-seed-rest</module>
         <module>quantum-migration-rest</module>
         <module>quantum-system-management</module>
@@ -302,6 +303,7 @@
                 <module>quantum-application-registration</module>
                 <module>quantum-bootstrap-rest</module>
                 <module>quantum-seed-core</module>
+                <module>quantum-realm-setup</module>
                 <module>quantum-seed-rest</module>
                 <module>quantum-migration-rest</module>
                 <module>quantum-system-management</module>
@@ -326,7 +328,7 @@
                         <version>0.7.0</version>
                         <extensions>true</extensions>
                         <configuration>
-                            <publishingServerId>central</publishingServerId>
+                            <publishingServerId>central-portal</publishingServerId>
                             <excludeArtifacts>
                                 <excludeArtifact>quantum-docs</excludeArtifact>
                             </excludeArtifacts>
