@@ -50,6 +50,9 @@ public class PermissionResource {
    com.e2eq.framework.model.persistent.morphia.ApplicationRepo applicationRepo;
 
    @Inject
+   ApplicationRegistryScope applicationRegistry;
+
+   @Inject
    RuleContext ruleContext;
 
    @Inject
@@ -560,13 +563,12 @@ public class PermissionResource {
 
    /**
     * 404 naming the application when the caller cannot see it registered here (absent and hidden answer
-    * alike); {@code null} when it can. The lookup runs the caller's rules on SECURITY/APPLICATION.
+    * alike); {@code null} when it can. The lookup runs the caller's rules on SECURITY/APPLICATION against
+    * the global registry (system data domain), as the application list does, not the caller's own domain.
     */
    private Response unknownApplication(String applicationId) {
-      boolean visible;
-      try (SecurityCallScope.Scope ignored = SecurityCallScope.openResourceOnly(vocabularyResource("APPLICATION", "VIEW"))) {
-         visible = applicationRepo.findByRefName(applicationId).isPresent();
-      }
+      boolean visible = applicationRegistry.run(vocabularyResource("APPLICATION", "VIEW"),
+              () -> applicationRepo.findByRefName(applicationId).isPresent());
       if (visible) {
          return null;
       }
