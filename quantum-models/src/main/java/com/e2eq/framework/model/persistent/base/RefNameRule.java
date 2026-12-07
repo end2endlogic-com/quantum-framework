@@ -9,8 +9,8 @@ import java.util.regex.Pattern;
  * The canonical refName rule shared with platform-ux {@code tenant-admin-ui/src/ref-name.ts}.
  * A refName is one of exactly two things: not given, in which case the repository sets it to the record's
  * ObjectId, or an upper-case name (capital letters, digits and underscores, starting with a letter, 3-64
- * characters). Any other generated-looking value (an ObjectId, dashless UUID or hash that is not the record's own id) is refused: to
- * get the ObjectId, omit refName. Values are judged as given; nothing is trimmed or re-cased.
+ * characters). Any string of 16 or more hex characters that is not the record's own id is refused, even one
+ * that also fits the upper-case pattern (ABCDEF0123456789): to get the ObjectId, omit refName. Values are judged as given; nothing is trimmed or re-cased.
  */
 public final class RefNameRule {
    public static final int MIN_LENGTH = 3;
@@ -24,8 +24,9 @@ public final class RefNameRule {
    public static final String DESCRIPTION =
       "refName must be either the record's own ObjectId (omit refName and it is set to the id for you) or an "
          + "upper-case name matching ^[A-Z][A-Z0-9_]*$ of " + MIN_LENGTH + "-" + MAX_LENGTH
-         + " characters (for example OPS_TEAM); any other value, including an ObjectId, UUID or hash that is not "
-         + "this record's id, is refused";
+         + " characters (for example OPS_TEAM); any other value is refused, including any string of 16 or more "
+         + "hex characters (^[0-9a-fA-F]{16,}$, such as an ObjectId, dashless UUID or hash) that is not this "
+         + "record's id, even an upper-case one such as ABCDEF0123456789";
 
    private RefNameRule() {
    }
