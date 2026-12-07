@@ -96,6 +96,7 @@ Optional methods with defaults:
 * login(userId, password, applicationId) -- application-scoped sign-in. The default ignores the application and calls the two-argument login.
 * login(userId, password, applicationId, realmId) -- realm- and application-scoped sign-in. The default throws `UnsupportedOperationException` when a realm is named, so a provider that does not understand realm membership cannot silently ignore it.
 * loginWithVerifiedEmail(EmailChallenge proof, String realmId) -- sign-in for an address proven by an email challenge. It is an internal boundary called after the challenge is verified, never a public endpoint that accepts a "verified" flag. The default throws.
+* loginWithIssuedSignInLink(String subject, String applicationId, String realmId) -- sign-in for the identity a sign-in link names, after the authority verified a link it issued itself (Quantum Auth issues these to a trusted service, which delivers them). The subject comes from the authority's own record of the link, never from a request. A provider that opts in admits it like any verified subject: disabled credentials, realm and application authorization still apply, and the credential type does not matter. The default throws; `CustomTokenAuthProvider` opts in. `AuthLoginService.loginWithIssuedSignInLink` wraps it and answers the usual `AuthResponse`.
 
 Notes:
 
