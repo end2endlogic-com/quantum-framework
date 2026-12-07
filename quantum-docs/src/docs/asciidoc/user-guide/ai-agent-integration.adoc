@@ -199,7 +199,7 @@ xref:{doc-root}/user-guide/permission-resource.adoc[Permission Resource].
 
 **Example: "Can role ABC perform find on Location?"**
 
-1. Map "find on Location" to the Query Gateway: area=`integration`, functionalDomain=`query`, action=`find`.
+1. Map "find on Location" to the Query Gateway: area=`integration`, functionalDomain=`query`, action=`find`. The caller also needs `find` (or `*`) on Location's own functional area and domain, whose row rules apply too.
 2. Call `POST /system/permissions/check` with body: `{"identity": "ABC", "area": "integration", "functionalDomain": "query", "action": "find", "realm": "defaultRealm"}`.
 3. If response `decision` is ALLOW → "Yes, role ABC can perform find." If DENY → "No. The rule that caused the denial is: " + response `winningRuleName` (e.g. `default-deny` or a specific DENY rule).
 

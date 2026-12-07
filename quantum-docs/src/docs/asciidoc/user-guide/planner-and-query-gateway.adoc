@@ -164,11 +164,12 @@ flowchart TD
 ==== Per-Stage Pushdown Mechanics
 
 1. **Root Pre-Filtering**: The root collection pipeline begins with a leading `$match` enforcing the root model's `DataDomain` policy and security rules, followed by the caller's root filter and the `$sort`, `$skip` and `$limit` stages. Paging is applied to the root rows before any lookup.
-2. **Inner Pipeline `$lookup` Security**: For each expansion hop, the target entity's row policy is pushed into the inner `pipeline: [ ... ]` of MongoDB's `$lookup` stage. The policy is the conjunction of the gateway's rules (as for the root) and the rules of the target's own functional area, so the lookup is never wider than either.
-3. **Tenant Correlation**: Every lookup also requires the target's `dataDomain.tenantId` to equal the root document's, in the same `$expr` that matches the referenced id.
-4. **Target Field Exclusion Pushdown**: Target entity field exclusions (`excludedFieldPaths`) are pushed into the inner pipeline as a `$project` stage, redacting sensitive fields directly within the MongoDB engine.
-5. **Reference Pruning**: If a reference points to an entity in a different tenant or to one that fails the target row policy, the inner pipeline matches nothing and the expanded property is `null`. A later hop under a pruned property has no id to look up, so it is `null` too.
-6. **Fail Closed**: A hop whose target is not a governable model collection, or whose row or field policy cannot be resolved, is refused with HTTP 403 `ExpandPolicyUnresolved` before any query runs. Before execution the gateway also checks the compiled pipeline: every `$lookup` must target a collection with a resolved policy and must carry that policy's row filter, or the request is refused with the same error.
+2. **Root Security**: The root's rows answer to both the gateway's rules and the rules of the root's own functional area and domain (for the same action), as an expand target's do. A DENY in either refuses the request; see xref:{doc-root}/user-guide/permissions.adoc[Permissions].
+3. **Inner Pipeline `$lookup` Security**: For each expansion hop, the target entity's row policy is pushed into the inner `pipeline: [ ... ]` of MongoDB's `$lookup` stage. The policy is the conjunction of the gateway's rules (as for the root) and the rules of the target's own functional area, so the lookup is never wider than either.
+4. **Tenant Correlation**: Every lookup also requires the target's `dataDomain.tenantId` to equal the root document's, in the same `$expr` that matches the referenced id.
+5. **Target Field Exclusion Pushdown**: Target entity field exclusions (`excludedFieldPaths`) are pushed into the inner pipeline as a `$project` stage, redacting sensitive fields directly within the MongoDB engine.
+6. **Reference Pruning**: If a reference points to an entity in a different tenant or to one that fails the target row policy, the inner pipeline matches nothing and the expanded property is `null`. A later hop under a pruned property has no id to look up, so it is `null` too.
+7. **Fail Closed**: A hop whose target is not a governable model collection, or whose row or field policy cannot be resolved, is refused with HTTP 403 `ExpandPolicyUnresolved` before any query runs. Before execution the gateway also checks the compiled pipeline: every `$lookup` must target a collection with a resolved policy and must carry that policy's row filter, or the request is refused with the same error.
 
 For `expand(@relation)` the root pipeline runs as above; the relation's targets are then read under the target type's own row and field policy. Its refusals are typed (`RelationExpandRefused`); see xref:{doc-root}/user-guide/query-expansion.adoc#expand-relation[Expanding a named relation].
 
@@ -320,6 +321,9 @@ Gateway errors are JSON bodies with an `error` field and a `message`:
 | `InvalidId` | 400 | `delete`: the id is not an ObjectId hex string.
 | `InvalidEntity` | 400 | `save`: the entity cannot be converted to the root type.
 | `ExpandPolicyUnresolved` | 403 | An expand target's row or field policy cannot be resolved, or a `$lookup` does not carry it.
+| `RootPolicyUnresolved` | 403 | The root's functional area and domain cannot be determined, so its own rules cannot be applied.
+| `RootPolicyDenied` | 403 | The root's own functional area denies the action (plan, create, import).
+| `GatewayScopeNotCovered` | 403 | Export or import would run under the root's own area, which does not include every row filter or field exclusion the gateway's rules add.
 | `RelationExpandRefused` | 400, 403, 422, 501, 503 | `expand(@relation)` was refused; the body's `code` says why.
 | `ReferentialIntegrity`, `DeleteBlocked` | 409 | `delete`, `deleteMany`: delete validation refused the delete.
 | `UnresolvedCollection` | 422 | A compiled `$lookup` has no resolved target collection.

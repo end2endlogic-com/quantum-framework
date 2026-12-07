@@ -31,6 +31,9 @@ import com.e2eq.framework.model.securityrules.PrincipalContext;
 import com.e2eq.framework.model.securityrules.ResourceContext;
 import com.e2eq.framework.model.securityrules.SecurityCallScope;
 import com.e2eq.framework.model.securityrules.SecurityContext;
+import com.e2eq.framework.model.securityrules.RuleEffect;
+import com.e2eq.framework.model.securityrules.SecurityCheckException;
+import com.e2eq.framework.model.securityrules.SecurityCheckResponse;
 import com.e2eq.framework.model.securityrules.FieldPolicyEnforcer;
 import com.e2eq.framework.security.runtime.RuleContext;
 import com.e2eq.framework.rest.models.Collection;
@@ -177,6 +180,7 @@ public class QueryGatewayResource {
     @FunctionalAction("plan")
     public PlanResponse plan(PlanRequest req) {
         Class<? extends UnversionedBaseModel> root = resolveRoot(req.rootType);
+        requireDomainAllowed(root);
         PlannerResult pr = gateway.plan(req.query, root);
         PlanResponse out = new PlanResponse();
         out.mode = pr.getMode().name();
@@ -277,12 +281,12 @@ public class QueryGatewayResource {
                     // the rules of the target's own functional area (as the repository aggregation
                     // path resolves them), so the lookup is never wider than either.
                     List<Filter> targetRows = new ArrayList<>(
-                            java.util.Arrays.asList(securedFilterArray(Collections.emptyList(), targetModel)));
+                            java.util.Arrays.asList(gatewayFilterArray(Collections.emptyList(), targetModel)));
                     if (!SecurityContext.isIgnoringRules()) {
                         try (SecurityCallScope.Scope ignored = SecurityCallScope.openResourceOnly(
-                                targetResourceContext(targetModel))) {
+                                domainResourceContext(targetModel))) {
                             targetRows.addAll(java.util.Arrays.asList(
-                                    securedFilterArray(Collections.emptyList(), targetModel)));
+                                    gatewayFilterArray(Collections.emptyList(), targetModel)));
                         }
                     }
                     Filter[] targetSecured = com.e2eq.framework.security.runtime.RuleFilterComposition.conjoin(targetRows);
@@ -458,6 +462,8 @@ public class QueryGatewayResource {
             response.rootType = root.getName();
             response.query = req.query;
             return Response.ok(response).build();
+        } catch (WebApplicationException typed) {
+            throw typed; // a policy refusal stays a 403, not a generic count failure
         } catch (Exception e) {
             Log.errorf(e, "Failed to count entities of type %s", root.getName());
             Map<String, Object> error = new HashMap<>();
@@ -513,7 +519,10 @@ public class QueryGatewayResource {
             BaseMorphiaRepo<UnversionedBaseModel> repo =
                     resolveRepo((Class<UnversionedBaseModel>) root);
 
-            governEntityForSave(ds, root, entity);
+            Set<String> writeExcluded = excludedFieldPaths(root, "save");
+            Set<String> responseExcluded = new java.util.HashSet<>(excludedFieldPaths(root));
+            responseExcluded.addAll(writeExcluded);
+            governEntityForSave(ds, root, entity, writeExcluded);
 
             // Morphia save is insert-only; updates must use merge. Reuse the registered
             // repository in both cases so validation, policy-preservation, and
@@ -527,7 +536,7 @@ public class QueryGatewayResource {
 
             // The generic response is a DTO map, so the REST model interceptor cannot
             // mask it. Apply the same policy before materializing the response payload.
-            FieldPolicyEnforcer.mask(saved, excludedFieldPaths());
+            FieldPolicyEnforcer.mask(saved, responseExcluded);
 
             SaveResponse response = new SaveResponse();
             response.id = saved.getId() != null ? saved.getId().toHexString() : null;
@@ -535,7 +544,7 @@ public class QueryGatewayResource {
             response.rootType = root.getName();
 
             return Response.ok(response).build();
-        } catch (WebApplicationException | DataDomainGovernanceException e) {
+        } catch (WebApplicationException | DataDomainGovernanceException | SecurityCheckException e) {
             throw e;
         } catch (RefNameViolationException | jakarta.validation.ConstraintViolationException e) {
             // Typed validation failures; their exception mappers render 400/409 with diagnostics instead of a 500.
@@ -574,7 +583,7 @@ public class QueryGatewayResource {
     private void governEntityForSave(
             Datastore datastore,
             Class<? extends UnversionedBaseModel> root,
-            UnversionedBaseModel entity) {
+            UnversionedBaseModel entity, Set<String> writeExcluded) {
         if (SecurityContext.isIgnoringRules()) {
             return;
         }
@@ -588,6 +597,7 @@ public class QueryGatewayResource {
             if (principal.getDataDomain() == null) {
                 throw ungovernedMutation("principal DataDomain");
             }
+
             DataDomain expected = createDataDomainResolver.resolveForCreate(
                     entity.bmFunctionalArea(), entity.bmFunctionalDomain());
             if (entity.getDataDomain() != null && !entity.getDataDomain().equals(expected)) {
@@ -595,12 +605,15 @@ public class QueryGatewayResource {
                         DataDomainGovernanceException.Code.DATA_DOMAIN_NOT_PERMITTED,
                         "The request entity names a dataDomain the caller is not governed by; omit dataDomain on create");
             }
+            FieldPolicyEnforcer.assertUnset(entity, writeExcluded);
             entity.setDataDomain(expected);
+            enforceDomainWriteFilters(principal, root, entity);
             return;
         }
 
         List<Filter> idFilters = new ArrayList<>();
         idFilters.add(Filters.eq("_id", entity.getId()));
+        // The row must be one the caller may update under both the gateway's rules and the root's own.
         UnversionedBaseModel stored = datastore.find(root)
                 .filter(securedFilterArray(idFilters, root))
                 .first();
@@ -614,7 +627,7 @@ public class QueryGatewayResource {
                     "The dataDomain of an existing " + root.getSimpleName() + " cannot be changed through this API");
         }
         entity.setDataDomain(stored.getDataDomain());
-        for (String path : excludedFieldPaths()) {
+        for (String path : writeExcluded) {
             try {
                 FieldPolicyEnforcer.copyPath(stored, entity, path);
             } catch (ReflectiveOperationException e) {
@@ -626,6 +639,7 @@ public class QueryGatewayResource {
                                 .build());
             }
         }
+        enforceDomainWriteFilters(principal, root, entity);
     }
 
     private WebApplicationException ungovernedMutation(String missingContext) {
@@ -697,6 +711,8 @@ public class QueryGatewayResource {
             response.rootType = root.getName();
             response.success = result.getDeletedCount() > 0;
             return Response.ok(response).build();
+        } catch (WebApplicationException typed) {
+            throw typed; // a policy refusal stays a 403, not "DeleteBlocked"
         } catch (IllegalArgumentException e) {
             Log.errorf(e, "Invalid ObjectId format: %s", req.id);
             Map<String, Object> error = new HashMap<>();
@@ -806,6 +822,8 @@ public class QueryGatewayResource {
             response.success = true;
 
             return Response.ok(response).build();
+        } catch (WebApplicationException typed) {
+            throw typed; // a policy refusal stays a 403, not "DeleteBlocked"
         } catch (ReferentialIntegrityViolationException e) {
             Map<String, Object> error = new HashMap<>();
             error.put("error", "ReferentialIntegrity");
@@ -886,8 +904,15 @@ public class QueryGatewayResource {
                 inputStream = new FileInputStream(csvFile);
             }
 
-            CSVImportHelper.ImportResult<UnversionedBaseModel> result = csvImportHelper.analyzeCSV(
-                    repo, inputStream, fieldSep, quoteChar, true, req.columns, charset, false, "QUOTE_WHERE_ESSENTIAL");
+            // Analysis reads existing rows to tell inserts from updates: run it under the root's own
+            // area (see requireDomainCoversGateway), so it cannot reveal rows a gateway find would not.
+            ResourceContext domainRc = rootDomainContext(root);
+            requireDomainCoversGateway(root, domainRc);
+            CSVImportHelper.ImportResult<UnversionedBaseModel> result;
+            try (SecurityCallScope.Scope ignored = SecurityCallScope.openResourceOnly(domainRc)) {
+                result = csvImportHelper.analyzeCSV(
+                        repo, inputStream, fieldSep, quoteChar, true, req.columns, charset, false, "QUOTE_WHERE_ESSENTIAL");
+            }
 
             ImportAnalyzeResponse response = new ImportAnalyzeResponse();
             response.sessionId = result.getSessionId();
@@ -923,8 +948,8 @@ public class QueryGatewayResource {
             }
 
             return Response.ok(response).build();
-        } catch (BadRequestException e) {
-            throw e;
+        } catch (WebApplicationException e) {
+            throw e; // bad requests and policy refusals keep their status
         } catch (Exception e) {
             Log.errorf(e, "Failed to analyze CSV import for type %s", req.rootType);
             Map<String, Object> error = new HashMap<>();
@@ -1010,13 +1035,23 @@ public class QueryGatewayResource {
         BaseMorphiaRepo<UnversionedBaseModel> repo = resolveRepo((Class<UnversionedBaseModel>) root);
 
         try {
-            CSVImportHelper.CommitResult result = csvImportHelper.commitImport(req.sessionId, repo);
+            // The root's own area must allow the import, and the rows are written under it
+            // (see requireDomainCoversGateway).
+            requireDomainAllowed(root);
+            ResourceContext domainRc = rootDomainContext(root);
+            requireDomainCoversGateway(root, domainRc);
+            CSVImportHelper.CommitResult result;
+            try (SecurityCallScope.Scope ignored = SecurityCallScope.openResourceOnly(domainRc)) {
+                result = csvImportHelper.commitImport(req.sessionId, repo);
+            }
 
             ImportCommitResponse response = new ImportCommitResponse();
             response.sessionId = req.sessionId;
             response.imported = result.getImported();
             response.failed = result.getFailed();
             return Response.ok(response).build();
+        } catch (WebApplicationException e) {
+            throw e; // policy refusals keep their status
         } catch (Exception e) {
             Log.errorf(e, "Failed to commit import session %s for type %s", req.sessionId, req.rootType);
             Map<String, Object> error = new HashMap<>();
@@ -1075,18 +1110,24 @@ public class QueryGatewayResource {
         String query = req.query;
 
         try {
+            // SECURITY: the CSV rows are read by the governed repo path (repo.getStreamByQuery ->
+            // buildSecuredFilters + field projection), which applies one ResourceContext's rules. Read
+            // them under the root's own area, and only when that covers every rule the gateway adds,
+            // so the export is never wider than a gateway find.
+            ResourceContext domainRc = rootDomainContext(root);
+            requireDomainCoversGateway(root, domainRc);
             CSVExportHelper exportHelper = new CSVExportHelper();
-            StreamingOutput streamingOutput = exportHelper.streamCSVOut(
-                    repo, fieldSep, req.columns, "QUOTE_WHERE_ESSENTIAL",
-                    quoteChar, charset, false, query, skip, limit,
-                    includeHeader, null);
+            StreamingOutput streamingOutput;
+            try (SecurityCallScope.Scope ignored = SecurityCallScope.openResourceOnly(domainRc)) {
+                streamingOutput = exportHelper.streamCSVOut(
+                        repo, fieldSep, req.columns, "QUOTE_WHERE_ESSENTIAL",
+                        quoteChar, charset, false, query, skip, limit,
+                        includeHeader, null);
+            }
 
-            // Determine row count for threshold decision.
-            // SECURITY: the streamed CSV data above flows through the governed repo path
-            // (repo.getStreamByQuery -> buildSecuredFilters + field projection), so it is already
-            // row- and field-scoped. The threshold count must match that scope, so AND the caller's
-            // parsed filter with the row-level security filter array here too; otherwise the count
-            // would leak the cross-DataDomain total and could mis-route inline vs file mode.
+            // Determine row count for threshold decision. It must match the rows' scope, so AND the
+            // caller's parsed filter with the row-level security filter array here too; otherwise the
+            // count would leak the cross-DataDomain total and could mis-route inline vs file mode.
             String realm = resolveRealm(req.realm);
             Datastore ds = morphiaDataStoreWrapper.getDataStore(realm);
             List<Filter> baseFilters = new ArrayList<>();
@@ -1122,8 +1163,8 @@ public class QueryGatewayResource {
             }
 
             return Response.ok(response).build();
-        } catch (BadRequestException e) {
-            throw e;
+        } catch (WebApplicationException e) {
+            throw e; // bad requests and policy refusals keep their status
         } catch (Exception e) {
             Log.errorf(e, "Failed to export entities of type %s", req.rootType);
             Map<String, Object> error = new HashMap<>();
@@ -1131,23 +1172,6 @@ public class QueryGatewayResource {
             error.put("message", "Failed to export: " + e.getMessage());
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(error).build();
         }
-    }
-
-    /** The request's ResourceContext re-targeted at {@code model}'s functional area and domain. */
-    private ResourceContext targetResourceContext(Class<? extends UnversionedBaseModel> model) {
-        ResourceContext current = SecurityContext.getResourceContext()
-                .orElseThrow(() -> new IllegalStateException("expand requires a ResourceContext"));
-        String[] areaDomain = functionalAreaAndDomain(model);
-        return new ResourceContext.Builder()
-                .withRealm(current.getRealm())
-                .withApplicationId(current.getApplicationId())
-                .withArea(areaDomain[0])
-                .withFunctionalDomain(areaDomain[1])
-                .withAction(current.getAction())
-                // Keep the concrete resource id: a target rule may reference ${resourceId}, and the
-                // builder's "*" default would widen it (mirrors MorphiaRepo.resolveLookupPolicies).
-                .withResourceId(current.getResourceId())
-                .build();
     }
 
     /** Filter has no value equality; compare policies by their encoded form. */
@@ -1263,15 +1287,159 @@ public class QueryGatewayResource {
      * PrincipalContext/ResourceContext. This is what scopes results to the caller's
      * org/account/tenant/dataSegment/owner boundary within the realm.</p>
      *
+     * <p>They are also ANDed with the rules of the root's own functional area and domain, for the
+     * same action (as for an {@code expand} target), the rules its repository applies. The gateway's
+     * {@code integration/query} rules alone are not the root's policy: a row filter or DENY that an
+     * application writes for the root's domain must hold here too, so a gateway read is never wider
+     * than either. A domain that does not allow the action refuses the request (403); a root whose
+     * area cannot be determined is refused ({@code RootPolicyUnresolved}).</p>
+     *
      * <p>Fail-closed: if SecurityContext is not populated (and rules are not being ignored) this
      * throws, so a generic query can never run unscoped. When {@link SecurityContext#isIgnoringRules()}
      * is active the base filters are returned unchanged, matching the repo layer.</p>
      *
      * @param baseFilters caller-supplied filters to be secured (never null; may be empty)
-     * @param modelClass  the resolved root entity class (used for variable resolution)
+     * @param root        the resolved root entity class
      * @return the secured filter array to apply to the Morphia query
      */
-    private Filter[] securedFilterArray(List<Filter> baseFilters, Class<? extends UnversionedBaseModel> modelClass) {
+    private Filter[] securedFilterArray(List<Filter> baseFilters, Class<? extends UnversionedBaseModel> root) {
+        Filter[] gatewayRows = gatewayFilterArray(baseFilters, root);
+        if (SecurityContext.isIgnoringRules()) {
+            return gatewayRows;
+        }
+        List<Filter> rows = new ArrayList<>(java.util.Arrays.asList(gatewayRows));
+        try (SecurityCallScope.Scope ignored = SecurityCallScope.openResourceOnly(rootDomainContext(root))) {
+            rows.addAll(java.util.Arrays.asList(gatewayFilterArray(Collections.emptyList(), root)));
+        }
+        return com.e2eq.framework.security.runtime.RuleFilterComposition.conjoin(rows);
+    }
+
+    /**
+     * The request's ResourceContext re-targeted at {@code model}'s own functional area and domain. The
+     * action is kept, so a domain's rules name the gateway's actions ({@code find}, {@code count},
+     * {@code save}, {@code delete}, ...) or {@code *}. Throws {@link IllegalStateException} when the
+     * model's area cannot be determined.
+     */
+    private ResourceContext domainResourceContext(Class<? extends UnversionedBaseModel> model) {
+        ResourceContext current = SecurityContext.getResourceContext()
+                .orElseThrow(() -> new IllegalStateException("no ResourceContext for " + model.getName()));
+        String[] areaDomain = functionalAreaAndDomain(model);
+        if (areaDomain[0] == null || areaDomain[0].isBlank() || areaDomain[1] == null || areaDomain[1].isBlank()) {
+            throw new IllegalStateException(model.getName() + " declares no functional area and domain");
+        }
+        return new ResourceContext.Builder()
+                .withRealm(current.getRealm())
+                .withApplicationId(current.getApplicationId())
+                .withArea(areaDomain[0])
+                .withFunctionalDomain(areaDomain[1])
+                .withAction(current.getAction())
+                // Keep the concrete resource id: a rule may reference ${resourceId}, and the
+                // builder's "*" default would widen it (mirrors MorphiaRepo.resolveLookupPolicies).
+                .withResourceId(current.getResourceId())
+                .build();
+    }
+
+    /**
+     * {@link #domainResourceContext} for the query's root, as a typed 403 when the root's area cannot
+     * be determined: its own rules cannot be applied, so it is not served by the gateway.
+     */
+    private ResourceContext rootDomainContext(Class<? extends UnversionedBaseModel> root) {
+        try {
+            return domainResourceContext(root);
+        } catch (IllegalStateException unresolved) {
+            Log.warnf(unresolved, "QueryGateway refusing %s: its functional area cannot be determined", root.getName());
+            throw new WebApplicationException(Response.status(Response.Status.FORBIDDEN)
+                    .entity(Map.of("error", "RootPolicyUnresolved",
+                            "message", root.getSimpleName() + " declares no functional area and domain, so its own "
+                                    + "rules cannot be applied; declare @FunctionalMapping or bmFunctionalArea/Domain."))
+                    .build());
+        }
+    }
+
+    /**
+     * Refuses (403) unless the root's own functional area allows the request's action for the caller.
+     * Used where no row filter is composed (plan, create, import), so a domain that denies the action
+     * is not reachable through the gateway.
+     */
+    private void requireDomainAllowed(Class<? extends UnversionedBaseModel> root) {
+        if (SecurityContext.isIgnoringRules()) {
+            return;
+        }
+        PrincipalContext pc = SecurityContext.getPrincipalContext()
+                .orElseThrow(() -> ungovernedMutation("PrincipalContext"));
+        ResourceContext domainRc = rootDomainContext(root);
+        requireDomainAllowed(pc, domainRc, root);
+    }
+
+    private void enforceDomainWriteFilters(PrincipalContext principal,
+            Class<? extends UnversionedBaseModel> root, UnversionedBaseModel entity) {
+        ResourceContext domain = rootDomainContext(root);
+        SecurityCheckResponse decision = requireDomainAllowed(principal, domain, root);
+        ruleContext.enforceWriteFilters(principal, domain, decision, entity);
+    }
+
+    private SecurityCheckResponse requireDomainAllowed(PrincipalContext pc, ResourceContext domainRc,
+            Class<? extends UnversionedBaseModel> root) {
+        SecurityCheckResponse decision = ruleContext.checkRules(pc, domainRc);
+        if (decision.getFinalEffect() != RuleEffect.ALLOW) {
+            throw new WebApplicationException(Response.status(Response.Status.FORBIDDEN)
+                    .entity(Map.of("error", "RootPolicyDenied",
+                            "message", "Access denied: " + domainRc.getArea() + "/" + domainRc.getFunctionalDomain()
+                                    + "/" + domainRc.getAction() + " for " + root.getSimpleName()))
+                    .build());
+        }
+        return decision;
+    }
+
+    /**
+     * Export and import delegate to the root's repository, which applies the rules of one
+     * ResourceContext. They run under the root's own area; this refuses (403) unless every row filter
+     * and field exclusion the gateway's rules add for the root is also added there, so delegating
+     * never makes them wider than the gateway's direct reads.
+     */
+    private void requireDomainCoversGateway(Class<? extends UnversionedBaseModel> root, ResourceContext domainRc) {
+        if (SecurityContext.isIgnoringRules()) {
+            return;
+        }
+        PrincipalContext pc = SecurityContext.getPrincipalContext()
+                .orElseThrow(() -> ungovernedMutation("PrincipalContext"));
+        ResourceContext gatewayRc = SecurityContext.getResourceContext()
+                .orElseThrow(() -> ungovernedMutation("ResourceContext"));
+        java.util.Set<String> gatewayRows = encoded(ruleContext.getFilters(new ArrayList<>(), pc, gatewayRc, root));
+        java.util.Set<String> domainRows = encoded(ruleContext.getFilters(new ArrayList<>(), pc, domainRc, root));
+        java.util.Set<String> gatewayExcluded = nullToEmpty(ruleContext.getExcludedFieldPaths(pc, gatewayRc));
+        java.util.Set<String> domainExcluded = nullToEmpty(ruleContext.getExcludedFieldPaths(pc, domainRc));
+        if (!domainRows.containsAll(gatewayRows) || !domainExcluded.containsAll(gatewayExcluded)) {
+            Log.warnf("QueryGateway refusing repository-delegated %s on %s: the gateway's rules add row filters %s "
+                            + "or exclusions %s that its own area %s/%s does not",
+                    gatewayRc.getAction(), root.getName(), gatewayRows, gatewayExcluded,
+                    domainRc.getArea(), domainRc.getFunctionalDomain());
+            throw new WebApplicationException(Response.status(Response.Status.FORBIDDEN)
+                    .entity(Map.of("error", "GatewayScopeNotCovered",
+                            "message", gatewayRc.getAction() + " of " + root.getSimpleName() + " runs under its own area's "
+                                    + "rules, which do not include all of the query gateway's; it is refused rather than run wider."))
+                    .build());
+        }
+    }
+
+    private static java.util.Set<String> encoded(List<Filter> filters) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (Filter f : filters) {
+            out.add(String.valueOf(f));
+        }
+        return out;
+    }
+
+    private static java.util.Set<String> nullToEmpty(java.util.Set<String> s) {
+        return s == null ? java.util.Set.of() : s;
+    }
+
+    /**
+     * The gateway's own row filter array for {@code modelClass}: the rules matched for the current
+     * ResourceContext only. Callers securing a query root use {@link #securedFilterArray}, which also
+     * applies the root's own functional area.
+     */
+    private Filter[] gatewayFilterArray(List<Filter> baseFilters, Class<? extends UnversionedBaseModel> modelClass) {
         if (SecurityContext.isIgnoringRules()) {
             return com.e2eq.framework.security.runtime.RuleFilterComposition.conjoin(baseFilters);
         }
@@ -1310,6 +1478,11 @@ public class QueryGatewayResource {
     }
 
     private java.util.Set<String> excludedFieldPaths(Class<? extends UnversionedBaseModel> targetModel) {
+        return excludedFieldPaths(targetModel, "find");
+    }
+
+    private java.util.Set<String> excludedFieldPaths(
+            Class<? extends UnversionedBaseModel> targetModel, String targetAction) {
         if (SecurityContext.isIgnoringRules()) {
             return java.util.Set.of();
         }
@@ -1343,7 +1516,7 @@ public class QueryGatewayResource {
                     .withApplicationId(rc.get().getApplicationId())
                     .withArea(areaDomain[0])
                     .withFunctionalDomain(areaDomain[1])
-                    .withAction("find")
+                    .withAction(targetAction)
                     .withResourceId(rc.get().getResourceId())
                     .build();
             java.util.Set<String> targetExcluded = ruleContext.getExcludedFieldPaths(pc.get(), targetRc);
@@ -1456,6 +1629,22 @@ public class QueryGatewayResource {
      * @return the resolved entity class
      * @throws BadRequestException if rootType is null/blank, not found, ambiguous, or not a valid entity
      */
+    /**
+     * Loads an application entity class by name. The application's classes may live in a different classloader from
+     * the framework's (Quarkus dev and test modes), so the thread's context classloader is tried first.
+     */
+    private static Class<?> loadRootClass(String name) throws ClassNotFoundException {
+        ClassLoader tccl = Thread.currentThread().getContextClassLoader();
+        if (tccl != null) {
+            try {
+                return Class.forName(name, false, tccl);
+            } catch (ClassNotFoundException ignored) {
+                // fall through to the framework's own classloader
+            }
+        }
+        return Class.forName(name);
+    }
+
     @SuppressWarnings("unchecked")
     private Class<? extends UnversionedBaseModel> resolveRoot(String rootType) {
         if (rootType == null || rootType.isBlank()) {
@@ -1465,7 +1654,7 @@ public class QueryGatewayResource {
         // First, try as a fully qualified class name
         if (rootType.contains(".")) {
             try {
-                Class<?> c = Class.forName(rootType);
+                Class<?> c = loadRootClass(rootType);
                 if (!UnversionedBaseModel.class.isAssignableFrom(c)) {
                     throw new BadRequestException("rootType must extend UnversionedBaseModel: " + rootType);
                 }
