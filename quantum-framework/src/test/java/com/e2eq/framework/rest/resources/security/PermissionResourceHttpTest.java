@@ -135,12 +135,10 @@ class PermissionResourceHttpTest extends BaseRepoTest {
         for (String path : PATHS) {
             Response allowed = post(path, BOB, realm, path.equals("role-provenance") ? null : new String[]{"simulated-role"});
             if (path.equals("check-with-index")) {
-                // The guard lets the administrator through; the application row itself is read under the
-                // administrator's rules, which do not reach the system data domain it is registered in.
-                assertNotEquals("PERMISSION_INSPECTION_FORBIDDEN", allowed.jsonPath().getString("errorCode"), allowed.asString());
-                assertEquals("APPLICATION_UNKNOWN", allowed.jsonPath().getString("code"), allowed.asString());
-                denied(post(path, BOB, "not-the-admin-realm", null));
-                continue;
+                // The registration check reads the global registry (system data domain) under the
+                // administrator's own rules, as the application list does; the vocabulary records stay
+                // under the administrator's own domain, so no other tenant's vocabulary surfaces.
+                assertNotEquals("APPLICATION_UNKNOWN", allowed.jsonPath().getString("code"), allowed.asString());
             }
             assertEquals(200, allowed.statusCode(), allowed.asString());
             denied(post(path, BOB, "not-the-admin-realm", null));

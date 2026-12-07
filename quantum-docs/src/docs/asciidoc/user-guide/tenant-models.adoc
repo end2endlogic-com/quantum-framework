@@ -729,8 +729,16 @@ storage. `membershipsForOrg` is not available remotely and fails explicitly.
 === Application Bindings, Installs and the Public Catalog
 
 An `Application` declares its roles (`roles[].grantableBy`), owner and member
-roles, tenancy and vocabulary. Three framework records, all in the system
-realm, say who may use it where:
+roles, tenancy and vocabulary. Applications form one global registry in the
+system realm's system data domain, and a `refName` names exactly one
+application. Calls to `/api/security/application` without `X-Realm` (list, read
+by refName, create, delete by refName) and the permission vocabulary's
+registration check all read that registry under the caller's own rules,
+whatever the caller's own data domain is. A create is placed in the system data
+domain, and a create naming a registered `refName` is refused with
+`409 {"code":"APPLICATION_ALREADY_REGISTERED"}`; change an application by id.
+
+Three framework records, all in the system realm, say who may use it where:
 
 [cols="1,3"]
 |===
