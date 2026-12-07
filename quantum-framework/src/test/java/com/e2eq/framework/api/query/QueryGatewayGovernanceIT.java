@@ -29,6 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.HashMap;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -525,6 +526,11 @@ public class QueryGatewayGovernanceIT {
 
     /** A rule for the admin role on CodeList's own area and {@code action}, not on integration/query. */
     private void installCodeListDomainRule(String action, RuleEffect effect, String andFilter) {
+        installCodeListDomainRule(action, effect, andFilter, List.of());
+    }
+
+    private void installCodeListDomainRule(String action, RuleEffect effect, String andFilter,
+                                           List<String> excludedFields) {
         SecurityURIHeader header = new SecurityURIHeader.Builder()
                 .withIdentity("admin").withArea("INTEGRATION").withFunctionalDomain("CODE_LISTS")
                 .withAction(action).build();
@@ -536,7 +542,8 @@ public class QueryGatewayGovernanceIT {
                 .withSecurityURI(new SecurityURI(header, body))
                 .withEffect(effect)
                 .withPriority(-100)
-                .withFinalRule(effect == RuleEffect.DENY);
+                .withFinalRule(effect == RuleEffect.DENY)
+                .withExcludedFields(excludedFields);
         if (andFilter != null) {
             rule.withAndFilterString(andFilter);
         }
@@ -706,6 +713,60 @@ public class QueryGatewayGovernanceIT {
         CodeList stored = morphiaDataStoreWrapper.getDataStore(realm).find(CodeList.class)
                 .filter(Filters.eq("_id", a2.getId())).first();
         assertEquals("secret-a2", stored.getDescription());
+    }
+
+    @Test
+    public void save_enforces_the_root_write_filter_on_the_resulting_entity() {
+        CodeList a1 = ruleScopedRow("a1");
+        installCodeListDomainRule("save", RuleEffect.ALLOW, "key:a1");
+        try (SecuritySession ignored = new SecuritySession(pcA, gatewayAction("save"))) {
+            var create = codeListSave(null, marker + "-write-filter", "a2", "new");
+            var update = codeListSave(a1, marker, "a2", "changed");
+            assertThrows(com.e2eq.framework.model.securityrules.SecurityCheckException.class,
+                    () -> resource.save(create));
+            // These direct calls stand in for separate HTTP requests.
+            RuleContext.clearRequestCache();
+            assertThrows(com.e2eq.framework.model.securityrules.SecurityCheckException.class,
+                    () -> resource.save(update));
+        } finally {
+            resetRules();
+        }
+        assertEquals("a1", morphiaDataStoreWrapper.getDataStore(realm).find(CodeList.class)
+                .filter(Filters.eq("_id", a1.getId())).first().getKey());
+        assertEquals(0L, morphiaDataStoreWrapper.getDataStore(realm).find(CodeList.class)
+                .filter(Filters.eq("category", marker + "-write-filter")).count());
+    }
+
+    @Test
+    public void save_uses_the_root_save_field_policy_even_when_find_has_different_exclusions() {
+        CodeList a1 = ruleScopedRow("a1");
+        installCodeListDomainRule("find", RuleEffect.ALLOW, null, List.of("key"));
+        installCodeListDomainRule("save", RuleEffect.ALLOW, null, List.of("description"));
+        try (SecuritySession ignored = new SecuritySession(pcA, gatewayAction("save"))) {
+            assertThrows(ForbiddenException.class, () -> resource.save(
+                    codeListSave(null, marker + "-protected", "new", "forbidden")));
+            assertEquals(200, resource.save(codeListSave(a1, marker, "new-key", "forbidden")).getStatus());
+        } finally {
+            resetRules();
+        }
+        CodeList stored = morphiaDataStoreWrapper.getDataStore(realm).find(CodeList.class)
+                .filter(Filters.eq("_id", a1.getId())).first();
+        assertEquals("new-key", stored.getKey());
+        assertEquals("secret-a1", stored.getDescription());
+    }
+
+    private QueryGatewayResource.SaveRequest codeListSave(CodeList stored, String category, String key,
+                                                          String description) {
+        var request = new QueryGatewayResource.SaveRequest();
+        request.rootType = CodeList.class.getName();
+        request.realm = realm;
+        request.entity = new HashMap<>(Map.of("category", category, "key", key, "description", description,
+                "refName", stored == null ? category + ":" + key : stored.getRefName(), "valueType", "STRING"));
+        if (stored != null) {
+            request.entity.put("id", stored.getId().toHexString());
+            request.entity.put("version", stored.getVersion());
+        }
+        return request;
     }
 
     /** The gateway's ResourceContext for {@code action}, as the security filter sets it per endpoint. */

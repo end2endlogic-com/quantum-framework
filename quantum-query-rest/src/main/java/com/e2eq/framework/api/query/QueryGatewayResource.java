@@ -31,6 +31,9 @@ import com.e2eq.framework.model.securityrules.PrincipalContext;
 import com.e2eq.framework.model.securityrules.ResourceContext;
 import com.e2eq.framework.model.securityrules.SecurityCallScope;
 import com.e2eq.framework.model.securityrules.SecurityContext;
+import com.e2eq.framework.model.securityrules.RuleEffect;
+import com.e2eq.framework.model.securityrules.SecurityCheckException;
+import com.e2eq.framework.model.securityrules.SecurityCheckResponse;
 import com.e2eq.framework.model.securityrules.FieldPolicyEnforcer;
 import com.e2eq.framework.security.runtime.RuleContext;
 import com.e2eq.framework.rest.models.Collection;
@@ -516,7 +519,10 @@ public class QueryGatewayResource {
             BaseMorphiaRepo<UnversionedBaseModel> repo =
                     resolveRepo((Class<UnversionedBaseModel>) root);
 
-            governEntityForSave(ds, root, entity);
+            Set<String> writeExcluded = excludedFieldPaths(root, "save");
+            Set<String> responseExcluded = new java.util.HashSet<>(excludedFieldPaths(root));
+            responseExcluded.addAll(writeExcluded);
+            governEntityForSave(ds, root, entity, writeExcluded);
 
             // Morphia save is insert-only; updates must use merge. Reuse the registered
             // repository in both cases so validation, policy-preservation, and
@@ -530,7 +536,7 @@ public class QueryGatewayResource {
 
             // The generic response is a DTO map, so the REST model interceptor cannot
             // mask it. Apply the same policy before materializing the response payload.
-            FieldPolicyEnforcer.mask(saved, excludedFieldPaths(root));
+            FieldPolicyEnforcer.mask(saved, responseExcluded);
 
             SaveResponse response = new SaveResponse();
             response.id = saved.getId() != null ? saved.getId().toHexString() : null;
@@ -538,7 +544,7 @@ public class QueryGatewayResource {
             response.rootType = root.getName();
 
             return Response.ok(response).build();
-        } catch (WebApplicationException | DataDomainGovernanceException e) {
+        } catch (WebApplicationException | DataDomainGovernanceException | SecurityCheckException e) {
             throw e;
         } catch (RefNameViolationException | jakarta.validation.ConstraintViolationException e) {
             // Typed validation failures; their exception mappers render 400/409 with diagnostics instead of a 500.
@@ -577,7 +583,7 @@ public class QueryGatewayResource {
     private void governEntityForSave(
             Datastore datastore,
             Class<? extends UnversionedBaseModel> root,
-            UnversionedBaseModel entity) {
+            UnversionedBaseModel entity, Set<String> writeExcluded) {
         if (SecurityContext.isIgnoringRules()) {
             return;
         }
@@ -591,8 +597,7 @@ public class QueryGatewayResource {
             if (principal.getDataDomain() == null) {
                 throw ungovernedMutation("principal DataDomain");
             }
-            // A create must be allowed by the root's own functional area as well as the gateway's.
-            requireDomainAllowed(root);
+
             DataDomain expected = createDataDomainResolver.resolveForCreate(
                     entity.bmFunctionalArea(), entity.bmFunctionalDomain());
             if (entity.getDataDomain() != null && !entity.getDataDomain().equals(expected)) {
@@ -600,7 +605,9 @@ public class QueryGatewayResource {
                         DataDomainGovernanceException.Code.DATA_DOMAIN_NOT_PERMITTED,
                         "The request entity names a dataDomain the caller is not governed by; omit dataDomain on create");
             }
+            FieldPolicyEnforcer.assertUnset(entity, writeExcluded);
             entity.setDataDomain(expected);
+            enforceDomainWriteFilters(principal, root, entity);
             return;
         }
 
@@ -620,7 +627,7 @@ public class QueryGatewayResource {
                     "The dataDomain of an existing " + root.getSimpleName() + " cannot be changed through this API");
         }
         entity.setDataDomain(stored.getDataDomain());
-        for (String path : excludedFieldPaths(root)) {
+        for (String path : writeExcluded) {
             try {
                 FieldPolicyEnforcer.copyPath(stored, entity, path);
             } catch (ReflectiveOperationException e) {
@@ -632,6 +639,7 @@ public class QueryGatewayResource {
                                 .build());
             }
         }
+        enforceDomainWriteFilters(principal, root, entity);
     }
 
     private WebApplicationException ungovernedMutation(String missingContext) {
@@ -1360,14 +1368,27 @@ public class QueryGatewayResource {
         PrincipalContext pc = SecurityContext.getPrincipalContext()
                 .orElseThrow(() -> ungovernedMutation("PrincipalContext"));
         ResourceContext domainRc = rootDomainContext(root);
-        com.e2eq.framework.model.securityrules.SecurityCheckResponse decision = ruleContext.checkRules(pc, domainRc);
-        if (decision.getFinalEffect() != com.e2eq.framework.model.securityrules.RuleEffect.ALLOW) {
+        requireDomainAllowed(pc, domainRc, root);
+    }
+
+    private void enforceDomainWriteFilters(PrincipalContext principal,
+            Class<? extends UnversionedBaseModel> root, UnversionedBaseModel entity) {
+        ResourceContext domain = rootDomainContext(root);
+        SecurityCheckResponse decision = requireDomainAllowed(principal, domain, root);
+        ruleContext.enforceWriteFilters(principal, domain, decision, entity);
+    }
+
+    private SecurityCheckResponse requireDomainAllowed(PrincipalContext pc, ResourceContext domainRc,
+            Class<? extends UnversionedBaseModel> root) {
+        SecurityCheckResponse decision = ruleContext.checkRules(pc, domainRc);
+        if (decision.getFinalEffect() != RuleEffect.ALLOW) {
             throw new WebApplicationException(Response.status(Response.Status.FORBIDDEN)
                     .entity(Map.of("error", "RootPolicyDenied",
                             "message", "Access denied: " + domainRc.getArea() + "/" + domainRc.getFunctionalDomain()
                                     + "/" + domainRc.getAction() + " for " + root.getSimpleName()))
                     .build());
         }
+        return decision;
     }
 
     /**
@@ -1457,6 +1478,11 @@ public class QueryGatewayResource {
     }
 
     private java.util.Set<String> excludedFieldPaths(Class<? extends UnversionedBaseModel> targetModel) {
+        return excludedFieldPaths(targetModel, "find");
+    }
+
+    private java.util.Set<String> excludedFieldPaths(
+            Class<? extends UnversionedBaseModel> targetModel, String targetAction) {
         if (SecurityContext.isIgnoringRules()) {
             return java.util.Set.of();
         }
@@ -1490,7 +1516,7 @@ public class QueryGatewayResource {
                     .withApplicationId(rc.get().getApplicationId())
                     .withArea(areaDomain[0])
                     .withFunctionalDomain(areaDomain[1])
-                    .withAction("find")
+                    .withAction(targetAction)
                     .withResourceId(rc.get().getResourceId())
                     .build();
             java.util.Set<String> targetExcluded = ruleContext.getExcludedFieldPaths(pc.get(), targetRc);
