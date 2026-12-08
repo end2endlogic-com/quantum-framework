@@ -25,9 +25,18 @@ A caller may inspect their own request-context `userId` in their request-context
 realm. An omitted `realm` uses that context realm, including for role provenance.
 The successful response fields are unchanged.
 
-Another identity (including a role name), or a different realm, requires the
-framework system principal or a realm administrator of the requested realm.
-These are the same authorities used by access-invite management; a token role
+Another identity (including a role name), or a different realm, requires one of:
+
+* a platform policy: the caller's platform roles allow `system` / `permission` /
+  `inspect` in the platform (system) realm with an unscoped rule (no filter). Platform
+  roles are read from Auth's records, never the token: the roles on the caller's
+  credential plus its active assignment in the system realm. A role held only in another
+  realm does not count. Seed a rule such as `system-inspects-permissions` (identity
+  `system`, priority below the tenant-admin rules, final) so platform operators may
+  inspect any identity in any realm, pooled realms and role names included;
+* the framework system principal; or
+* a realm administrator of the requested realm.
+The last two are the authorities used by access-invite management; a token role
 named `system` alone or a membership-administrator role is insufficient.
 In a pooled/multi-tenant realm the administrator must be authorized for every
 tenant on the target's realm assignment and any explicitly requested tenant.

@@ -425,6 +425,26 @@ public class AccessInviteService {
     }
 
     /**
+     * Roles the caller holds platform-wide, read from Auth's records and never from its token: the
+     * roles on its credential (global by design) plus its active assignment in the system realm. A
+     * role held only in some other realm is not here, so a {@code system} role granted inside a
+     * customer realm unlocks nothing platform-wide. Empty when the caller has no credential.
+     */
+    public Set<String> platformRoles(PrincipalContext caller) {
+        if (caller == null || authenticatedUserId(caller) == null) {
+            return Set.of();
+        }
+        return credentialOf(authenticatedUserId(caller))
+            .map(credential -> rolesInRealm(credential, systemRealm()))
+            .orElse(Set.of());
+    }
+
+    /** The realm platform authority is decided in. */
+    public String platformRealm() {
+        return systemRealm();
+    }
+
+    /**
      * Whether {@code userId} is an active member of {@code realm}: its {@link UserRealmRole} there
      * is active (or carries no status, as legacy and seeded rows). Invited and suspended are not.
      */
