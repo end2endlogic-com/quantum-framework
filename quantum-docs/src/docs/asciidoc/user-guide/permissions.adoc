@@ -2289,7 +2289,7 @@ These fields on CredentialUserIdPassword govern whether a user may use these hea
     - "acme-*" → allow realms that start with acme-
     - "dev|stage|prod" is not supported as-is; use wildcards like "dev*" and "stage*" or a combined pattern like "(dev|stage|prod)" only if you store a true regex. The current validator replaces '*' with ".*" and matches case-insensitively.
 - impersonateFilterScript (for X-Impersonate-*):
-  - A JavaScript snippet executed by the server (GraalVM) that must return a boolean. It receives three variables: username (the caller’s subject), userId (caller’s userId), and realm (the requested realm or current DB name).
+  - A JavaScript snippet executed by the server (GraalVM) that must return a boolean. It receives three variables, all about the caller, not the identity being acted for: subject (the caller’s subject), userId (the caller’s userId) and realm (the requested realm or current DB name). The script cannot see the acted-for identity or its roles; to limit which identities a caller may act for, use authorizedImpersonateIds.
   - If the script evaluates to false, the server returns 403 Forbidden for impersonation.
   - If the script is missing (null) and you attempt impersonation, the server rejects the request with 400/IllegalArgumentException.
 - authorizedImpersonateIds (for X-Impersonate-* and delegation):
@@ -2301,8 +2301,8 @@ Example impersonation script (allow only company admins to impersonate in dev re
 
 [source,javascript]
 ----
-// username = caller's subject, userId = caller's userId, realm = requested realm (or current)
-(username.endsWith('@acme.com') && realm.startsWith('dev-'))
+// subject = caller's subject, userId = caller's userId, realm = requested realm (or current)
+(userId.endsWith('@acme.com') && realm.startsWith('dev-'))
 ----
 
 Tip: Manage these two fields via your auth provider’s admin APIs or directly through CredentialRepo in controlled environments.
