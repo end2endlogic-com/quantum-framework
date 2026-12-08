@@ -1324,16 +1324,14 @@ public class PrincipalContextResolver {
     /**
      * {@code credential} is read only when neither the realm's ownership nor the assignment admits
      * the application. It yields null where there is no local identity catalog (a resource server
-     * trusting token claims), and then the credential pattern grants nothing. Public so a caller
-     * checking many identities reads each credential only when the rule needs it.
+     * trusting token claims), and then the credential pattern grants nothing.
      */
-    public boolean applicationAdmitted(String userId, String realmRefName, String applicationId,
-                                       Supplier<CredentialUserIdPassword> credential) {
+    boolean applicationAdmitted(String userId, String realmRefName, String applicationId,
+                                Supplier<CredentialUserIdPassword> credential) {
         if (blank(realmRefName) || blank(applicationId)) {
             return false;
         }
-        String owner = systemDirectory.findRealmByRefName(realmRefName)
-                .map(PrincipalContextResolver::realmApplicationId).orElse(null);
+        String owner = realmApplication(realmRefName);
         if (owner != null && applicationId.equalsIgnoreCase(owner)) {
             return true;
         }
@@ -1343,6 +1341,29 @@ public class PrincipalContextResolver {
         List<String> assigned = realmMembershipService == null ? null
                 : realmMembershipService.assignmentForUser(userId, realmRefName)
                         .map(UserRealmRole::getAuthorizedApplications).orElse(null);
+        return applicationAdmittedBy(owner, assigned, applicationId, credential);
+    }
+
+    /** The application a realm belongs to, or null when it belongs to none or is not registered. */
+    public String realmApplication(String realmRefName) {
+        return blank(realmRefName) ? null
+                : systemDirectory.findRealmByRefName(realmRefName).map(PrincipalContextResolver::realmApplicationId).orElse(null);
+    }
+
+    /**
+     * The same admission rule, for a caller that already holds the realm's application
+     * ({@link #realmApplication}) and the identity's application list on its assignment in
+     * that realm, such as one listing a realm's members. {@code credential} is read only when
+     * neither admits the application.
+     */
+    public static boolean applicationAdmittedBy(String realmApplication, List<String> assigned, String applicationId,
+                                                Supplier<CredentialUserIdPassword> credential) {
+        if (blank(applicationId)) {
+            return false;
+        }
+        if (realmApplication != null && applicationId.equalsIgnoreCase(realmApplication)) {
+            return true;
+        }
         if (ApplicationAuthorizationResolver.resolve(assigned, null, null, applicationId).resolved()) {
             return true;
         }
@@ -1396,7 +1417,7 @@ public class PrincipalContextResolver {
     }
 
     private void requireSessionApplicationAdmitted(PrincipalContext context,
-                                                   Supplier<CredentialUserIdPassword> credential) {
+                                                     Supplier<CredentialUserIdPassword> credential) {
         String applicationId = context.getApplicationId();
         String realmRefName = context.getDefaultRealm();
         Realm realm = systemDirectory.findRealmByRefName(realmRefName).orElse(null);

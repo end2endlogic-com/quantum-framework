@@ -105,10 +105,16 @@ public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealm
       List<UserRealmRole> assignments = realm == null
               ? repo.findAllWithIgnoreRules(systemRealm)
               : repo.findByRealmRefNameWithIgnoreRules(realm, systemRealm);
+      // One admission rule, fed what this listing already holds: each realm's application is
+      // read once, the assignment's own application list is used as loaded, and a credential is
+      // read once per user and only when the rule needs its pattern.
+      Map<String, Optional<String>> realmApplications = new HashMap<>();
       Map<String, Optional<CredentialUserIdPassword>> credentials = new HashMap<>();
       List<UserRealmRole> granted = assignmentsAdmittedTo(assignments, assignment ->
-              principalContextResolver.applicationAdmitted(assignment.getUserId(),
-                      assignment.getRealmRefName(), application,
+              PrincipalContextResolver.applicationAdmittedBy(
+                      realmApplications.computeIfAbsent(assignment.getRealmRefName(), owned ->
+                              Optional.ofNullable(principalContextResolver.realmApplication(owned))).orElse(null),
+                      assignment.getAuthorizedApplications(), application,
                       () -> credentials.computeIfAbsent(assignment.getUserId(), userId ->
                               credentialRepo.findByUserId(userId, systemRealm, true)).orElse(null)));
       com.e2eq.framework.rest.models.Collection<UserRealmRole> collection =
