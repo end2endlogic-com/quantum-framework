@@ -1324,10 +1324,11 @@ public class PrincipalContextResolver {
     /**
      * {@code credential} is read only when neither the realm's ownership nor the assignment admits
      * the application. It yields null where there is no local identity catalog (a resource server
-     * trusting token claims), and then the credential pattern grants nothing.
+     * trusting token claims), and then the credential pattern grants nothing. Public so a caller
+     * checking many identities reads each credential only when the rule needs it.
      */
-    boolean applicationAdmitted(String userId, String realmRefName, String applicationId,
-                                Supplier<CredentialUserIdPassword> credential) {
+    public boolean applicationAdmitted(String userId, String realmRefName, String applicationId,
+                                       Supplier<CredentialUserIdPassword> credential) {
         if (blank(realmRefName) || blank(applicationId)) {
             return false;
         }
