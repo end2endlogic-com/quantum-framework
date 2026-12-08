@@ -62,4 +62,18 @@ class RealmApplicationGuardFilterTest {
         filter(false).filter(get);
         verify(get, never()).abortWith(any());
     }
+
+    /**
+     * The refusal is the answer a misconfigured application gives, so it runs before the filters that could answer
+     * first: pre-matching like the principal refusals, and ahead of them.
+     */
+    @Test
+    void itRunsBeforeThePrincipalRefusals() {
+        assertTrue(RealmApplicationGuardFilter.class.isAnnotationPresent(jakarta.ws.rs.container.PreMatching.class));
+        int own = RealmApplicationGuardFilter.class.getAnnotation(jakarta.annotation.Priority.class).value();
+        for (Class<?> later : new Class<?>[] {RemotePrincipalRefusalFilter.class, IdentityOnlyAccessRefusalFilter.class}) {
+            assertTrue(later.isAnnotationPresent(jakarta.ws.rs.container.PreMatching.class));
+            assertTrue(own < later.getAnnotation(jakarta.annotation.Priority.class).value(), later.getSimpleName());
+        }
+    }
 }

@@ -49,7 +49,7 @@ class FrameworkStartupCoordinatorRealmGuardTest {
         verify(hook, never()).afterMigration(anyBoolean());
         verify(hook, never()).afterSeeds(anyBoolean());
         verify(hook, never()).afterStartupReport(anyBoolean());
-        verify(c.pendingSeedsStartupLogger).onStart();
+        verify(c.pendingSeedsStartupLogger, never()).onStart();
     }
 
     @Test
@@ -62,5 +62,6 @@ class FrameworkStartupCoordinatorRealmGuardTest {
         verify(hook).afterMigration(true);
         verify(hook).afterSeeds(true);
         verify(hook).afterStartupReport(true);
+        verify(c.pendingSeedsStartupLogger).onStart();
     }
 }

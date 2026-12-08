@@ -9,6 +9,7 @@ import jakarta.ws.rs.HttpMethod;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
+import jakarta.ws.rs.container.PreMatching;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.Provider;
@@ -22,6 +23,7 @@ import jakarta.ws.rs.ext.Provider;
  * browser is shown the refusal itself.</p>
  */
 @Provider
+@PreMatching
 @Priority(Priorities.AUTHENTICATION - 100)
 public class RealmApplicationGuardFilter implements ContainerRequestFilter {
 
