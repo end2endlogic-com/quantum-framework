@@ -99,6 +99,7 @@ class RealmApplicationGuardTest {
             return Optional.of(realm(n, "helixor-code"));
         });
         g.clock = () -> now[0];
+        g.refresher = Runnable::run;
         assertEquals(State.UNKNOWN, g.verdict().state());
         assertEquals(false, g.refuses());
         assertEquals(1, asked.get());                       // not asked again within the retry interval
@@ -107,5 +108,28 @@ class RealmApplicationGuardTest {
         now[0] = 10 * RealmApplicationGuard.RETRY.toMillis();
         assertEquals(State.MISMATCH, g.verdict().state());
         assertEquals(2, asked.get());                       // a known answer is kept
+    }
+
+    /** A request thread never waits on the directory: the retry runs elsewhere and the next caller sees its answer. */
+    @Test
+    void anUnaskableDirectoryIsAskedAgainOffTheCallersThread() {
+        AtomicInteger asked = new AtomicInteger();
+        long[] now = {0};
+        java.util.List<Runnable> scheduled = new java.util.ArrayList<>();
+        RealmApplicationGuard g = guard("enforce", n -> {
+            if (asked.incrementAndGet() == 1) throw new IllegalStateException("directory down");
+            return Optional.of(realm(n, "helixor-code"));
+        });
+        g.clock = () -> now[0];
+        g.refresher = scheduled::add;
+        assertEquals(State.UNKNOWN, g.verdict().state());   // startup: asked on the caller's thread
+        now[0] = RealmApplicationGuard.RETRY.toMillis();
+        assertEquals(false, g.refuses());                   // answered from what is known, nothing asked here
+        assertEquals(false, g.refuses());
+        assertEquals(1, asked.get());
+        assertEquals(1, scheduled.size());                  // one retry in flight, not one per request
+        scheduled.get(0).run();
+        assertTrue(g.refuses());
+        assertEquals(2, asked.get());
     }
 }

@@ -13,6 +13,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 
@@ -41,7 +43,7 @@ public class RealmApplicationGuard {
     public static final String MISMATCH_CODE = "REALM_APPLICATION_MISMATCH";
 
     static final String MODE_PROPERTY = "quantum.realm.application-guard.mode";
-    /** A directory that could not be asked is asked again after this long, on the next request. */
+    /** A directory that could not be asked is asked again after this long, when a request next arrives. */
     static final Duration RETRY = Duration.ofSeconds(30);
 
     public enum State {
@@ -99,8 +101,16 @@ public class RealmApplicationGuard {
     /** The clock, in milliseconds; a test supplies its own. */
     LongSupplier clock = System::currentTimeMillis;
 
+    /** Where a directory that could not be asked is asked again: its own thread; a test runs it inline. */
+    Executor refresher = task -> {
+        Thread thread = new Thread(task, "realm-application-guard");
+        thread.setDaemon(true);
+        thread.start();
+    };
+
     private volatile Verdict verdict;
     private volatile long askedAt;
+    private final AtomicBoolean refreshing = new AtomicBoolean();
 
     void onStart(@Observes StartupEvent event) {
         Verdict v = verdict();
@@ -120,23 +130,45 @@ public class RealmApplicationGuard {
     }
 
     /**
-     * The verdict on the home realm. Asked once and kept; only a directory that could not be asked is asked
-     * again, at most every {@link #RETRY}.
+     * The verdict on the home realm. Asked once, on the thread that first wants it (startup), and kept. Only a
+     * directory that could not be asked is asked again, at most every {@link #RETRY} and never on the caller's
+     * thread: a request filter calls this on the event loop and the directory is a blocking call. The caller gets
+     * the verdict as it stands and the next caller gets the new one.
      */
     public Verdict verdict() {
         Verdict current = verdict;
-        if (current != null && (current.state() != State.UNKNOWN || clock.getAsLong() - askedAt < RETRY.toMillis())) {
-            return current;
-        }
-        synchronized (this) {
-            current = verdict;
-            if (current == null || (current.state() == State.UNKNOWN && clock.getAsLong() - askedAt >= RETRY.toMillis())) {
-                current = ask();
-                verdict = current;
-                askedAt = clock.getAsLong();
+        if (current == null) {
+            synchronized (this) {
+                if (verdict == null) {
+                    verdict = ask();
+                    askedAt = clock.getAsLong();
+                }
+                return verdict;
             }
-            return current;
         }
+        if (current.state() == State.UNKNOWN && clock.getAsLong() - askedAt >= RETRY.toMillis()
+                && refreshing.compareAndSet(false, true)) {
+            try {
+                refresher.execute(() -> {
+                    try {
+                        Verdict asked = ask();
+                        verdict = asked;
+                        askedAt = clock.getAsLong();
+                        if (asked.state() == State.MISMATCH) {
+                            Log.errorf("RealmApplicationGuard: %s", asked.message());
+                        } else if (asked.state() != State.UNKNOWN) {
+                            Log.infof("RealmApplicationGuard: %s", asked.message());
+                        }
+                    } finally {
+                        refreshing.set(false);
+                    }
+                });
+            } catch (RuntimeException e) {
+                refreshing.set(false);
+                Log.warnf(e, "RealmApplicationGuard: could not schedule asking the directory again");
+            }
+        }
+        return verdict;
     }
 
     private Verdict ask() {
