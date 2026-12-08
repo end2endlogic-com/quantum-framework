@@ -26,7 +26,7 @@ import java.util.function.LongSupplier;
  * <p>A realm that names another application is a configuration mismatch: this application was pointed at a
  * database, ontology and database version that are another application's. Under
  * {@code quantum.realm.application-guard.mode=enforce} (the default) it then changes nothing there: startup
- * migrations and seeds are skipped ({@code FrameworkStartupCoordinator}) and every API request is refused with
+ * migrations, seeds and hooks are skipped ({@code FrameworkStartupCoordinator}) and every API request is refused with
  * {@link #MISMATCH_CODE} ({@code RealmApplicationGuardFilter}). {@code warn} only reports it; {@code off}
  * checks nothing.</p>
  *
@@ -108,7 +108,7 @@ public class RealmApplicationGuard {
             case OWNED -> Log.infof("RealmApplicationGuard: %s", v.message());
             case NOT_CHECKED -> Log.infof("RealmApplicationGuard: %s", v.message());
             case MISMATCH -> Log.errorf("RealmApplicationGuard: %s. %s", v.message(), enforcing()
-                    ? "Every API request is refused with " + MISMATCH_CODE + " and startup migrations and seeds are skipped"
+                    ? "Every API request is refused with " + MISMATCH_CODE + " and startup migrations, seeds and hooks are skipped"
                     : MODE_PROPERTY + "=warn: requests are served anyway");
             default -> Log.warnf("RealmApplicationGuard: %s", v.message());
         }

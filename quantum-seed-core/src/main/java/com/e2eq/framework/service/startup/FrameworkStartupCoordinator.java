@@ -68,20 +68,20 @@ public class FrameworkStartupCoordinator {
             Log.info("FrameworkStartupCoordinator: no startup hooks registered (migrations and seeds only)");
         }
 
-        // Configured with another application's realm: nothing is migrated or seeded there (the guard logs why
-        // and refuses the API). Hooks still run and the pending-seeds report still says what was not applied.
+        // Configured with another application's realm: nothing is migrated, seeded or set up there (the guard logs
+        // why and refuses the API). Hooks are startup work that writes (baseline identity, bootstrap packs, realm
+        // setup), so none runs; only the read-only pending-seeds report does.
         boolean foreignRealm = realmApplicationGuard != null && realmApplicationGuard.isResolvable()
             && realmApplicationGuard.get().refuses();
         if (foreignRealm) {
-            Log.errorf("FrameworkStartupCoordinator: skipping startup migrations and seeds: %s",
+            Log.errorf("FrameworkStartupCoordinator: skipping startup migrations, seeds and hooks: %s",
                 realmApplicationGuard.get().verdict().message());
-        } else {
-            migrationService.initializeStartupRealms(embedded);
+            pendingSeedsStartupLogger.onStart();
+            return;
         }
+        migrationService.initializeStartupRealms(embedded);
         ordered.forEach(hook -> hook.afterMigration(embedded));
-        if (!foreignRealm) {
-            seedStartupRunner.onStart();
-        }
+        seedStartupRunner.onStart();
         ordered.forEach(hook -> hook.afterSeeds(embedded));
         pendingSeedsStartupLogger.onStart();
         ordered.forEach(hook -> hook.afterStartupReport(embedded));

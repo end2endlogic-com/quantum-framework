@@ -65,7 +65,7 @@ The application's policy vocabulary is area -> domain -> action. A `FunctionalAr
 
 A realm belongs to one application: its database, its ontology and its database version are that application's. Under placement `REALMS`, a realm that another registered application already declares is reported as `TENANCY_REALM_OWNED_ELSEWHERE`, naming the realm and the application that holds it. Like the vocabulary checks it is a warning under `WARN` and a refusal under `REFUSE`, because applications registered before this rule share realms and have to be moved first. A new version of an application's own pack keeps its realms. The check needs the registered applications: `ApplicationDeclarationGate` reads them from the application registry, and a `VocabularyRegistry` that does not supply `realmOwner` reports nothing.
 
-The same rule is checked again by every running application. On startup `RealmApplicationGuard` (`quantum-system`) asks the directory which application the home realm (`quantum.realmConfig.defaultRealm`) belongs to (`Realm.applicationRef`) and compares it with the application's own id (`quantum.security.session.application-id`, else `quantum.application-registration.application-id`). A realm that names another application is a configuration mismatch: the application was pointed at another application's database. It then changes nothing there. Startup migrations and seeds are skipped, and every API request is answered `503` with `errorCode` `REALM_APPLICATION_MISMATCH` and a message naming the realm, its owner and the setting to correct. The fix is configuration: give the application its own realm.
+The same rule is checked again by every running application. On startup `RealmApplicationGuard` (`quantum-system`) asks the directory which application the home realm (`quantum.realmConfig.defaultRealm`) belongs to (`Realm.applicationRef`) and compares it with the application's own id (`quantum.security.session.application-id`, else `quantum.application-registration.application-id`). A realm that names another application is a configuration mismatch: the application was pointed at another application's database. It then changes nothing there. Startup migrations, seeds and startup hooks (baseline identity, bootstrap packs, realm setup) are skipped, and every API request is answered `503` with `errorCode` `REALM_APPLICATION_MISMATCH` and a message naming the realm, its owner and the setting to correct. The fix is configuration: give the application its own realm.
 
 Only a proven mismatch refuses. A realm with no owner, a realm the directory does not know and a directory that could not be asked are logged as warnings at startup and served, because none of them says the realm is someone else's; a directory that could not be asked is asked again on a later request. A service that names no application (Auth itself) or no home realm is not checked. The check is of the home realm, once, not of each request's realm.
 
@@ -76,7 +76,7 @@ Only a proven mismatch refuses. A realm with no owner, a realm the directory doe
 |Value |Effect
 
 |`enforce` (default)
-|Skip startup migrations and seeds and refuse every API request.
+|Skip startup migrations, seeds and hooks and refuse every API request.
 
 |`warn`
 |Log the mismatch as an error at startup and serve requests. For applications that share a realm today and have not been moved yet.

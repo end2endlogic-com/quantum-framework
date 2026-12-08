@@ -16,7 +16,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Configured with another application's realm, startup migrates and seeds nothing. */
+/** Configured with another application's realm, startup migrates, seeds and sets up nothing: no hook runs. */
 class FrameworkStartupCoordinatorRealmGuardTest {
 
     @SuppressWarnings("unchecked")
@@ -46,7 +46,9 @@ class FrameworkStartupCoordinatorRealmGuardTest {
         c.onStart(null);
         verify(c.migrationService, never()).initializeStartupRealms(anyBoolean());
         verify(c.seedStartupRunner, never()).onStart();
-        verify(hook).afterMigration(true);
+        verify(hook, never()).afterMigration(anyBoolean());
+        verify(hook, never()).afterSeeds(anyBoolean());
+        verify(hook, never()).afterStartupReport(anyBoolean());
         verify(c.pendingSeedsStartupLogger).onStart();
     }
 
@@ -57,5 +59,8 @@ class FrameworkStartupCoordinatorRealmGuardTest {
         c.onStart(null);
         verify(c.migrationService).initializeStartupRealms(true);
         verify(c.seedStartupRunner).onStart();
+        verify(hook).afterMigration(true);
+        verify(hook).afterSeeds(true);
+        verify(hook).afterStartupReport(true);
     }
 }
