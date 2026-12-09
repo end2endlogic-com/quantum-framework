@@ -47,6 +47,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -250,6 +251,53 @@ class AccessInviteServiceTest extends BaseRepoTest {
         CredentialUserIdPassword credential = findCredential(invitee).orElseThrow();
         assertTrue(hasRealm(credential));
         assertEquals(AccessInvite.Status.ACCEPTED, reload(invite).getStatus());
+    }
+
+    @Test
+    void newUserIsFiledInTheInvitedTenantNotTheSystemDomain() {
+        String invitee = user("tenanted");
+        AccessInviteResponse invite = createInvite(user("inviter"), invitee, null);
+
+        AccessInviteAcceptRequest request = accept(invite.getInviteToken());
+        request.setPassword(PASSWORD);
+        anonymous(() -> inviteService.acceptInvite(request));
+
+        CredentialUserIdPassword credential = findCredential(invitee).orElseThrow();
+        String tenant = credential.getDomainContext().getTenantId();
+        assertNotEquals(envConfigUtils.getSystemTenantId(), tenant, "the invite's home tenant is not the system tenant");
+        // Accepted while acting as the tenant's invite identity, so the blank data domain took the
+        // tenant's domain, not the system domain the rest of the acceptance runs in.
+        assertEquals(tenant, credential.getDataDomain().getTenantId());
+        assertEquals(credential.getDomainContext().getOrgRefName(), credential.getDataDomain().getOrgRefName());
+
+        CredentialUserIdPassword inviteIdentity = credentialRepo.findByUserIdIgnoreCaseIgnoreRules(
+            TenantInviteIdentities.userIdFor(tenant), envConfigUtils.getSystemRealm()).orElseThrow();
+        assertEquals(com.e2eq.framework.model.security.AccountType.SERVICE, inviteIdentity.getAccountType());
+        assertArrayEquals(new String[] { com.e2eq.framework.security.runtime.RuleContext.TENANT_INVITE_ROLE },
+            inviteIdentity.getRoles());
+        assertNull(inviteIdentity.getPasswordHash(), "the invite identity can never sign in with a password");
+        assertEquals(tenant, inviteIdentity.getDataDomain().getTenantId());
+    }
+
+    @Test
+    void theTenantInviteIdentityIsCreatedOnceAndReused() {
+        String first = user("first");
+        String second = user("second");
+        String inviter = user("inviter");
+        AccessInviteAcceptRequest one = accept(createInvite(inviter, first, null).getInviteToken());
+        one.setPassword(PASSWORD);
+        anonymous(() -> inviteService.acceptInvite(one));
+        AccessInviteAcceptRequest two = accept(createInvite(inviter, second, null).getInviteToken());
+        two.setPassword(PASSWORD);
+        anonymous(() -> inviteService.acceptInvite(two));
+
+        String tenant = findCredential(first).orElseThrow().getDomainContext().getTenantId();
+        long identities = morphiaDataStoreWrapper.getDataStore(envConfigUtils.getSystemRealm())
+            .find(CredentialUserIdPassword.class)
+            .filter(Filters.eq("userId", TenantInviteIdentities.userIdFor(tenant)))
+            .count();
+        assertEquals(1, identities);
+        assertEquals(tenant, findCredential(second).orElseThrow().getDataDomain().getTenantId());
     }
 
     @Test

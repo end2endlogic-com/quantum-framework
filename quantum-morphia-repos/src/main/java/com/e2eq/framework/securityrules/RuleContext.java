@@ -590,7 +590,51 @@ public class RuleContext {
        addAnonymousAuthenticationRule();
        addApplicationServiceInstallRule("install");
        addApplicationServiceInstallRule("uninstall");
+       addTenantInviteIdentityRule();
 
+    }
+
+    /** The role a tenant's invite identity holds (see TenantInviteIdentities in quantum-system-management). */
+    public static final String TENANT_INVITE_ROLE = "tenant-invite";
+    /** The one resource a tenant invite identity acts on: creating a credential. */
+    public static final String TENANT_INVITE_AREA = "SECURITY";
+    public static final String TENANT_INVITE_FUNCTIONAL_DOMAIN = "CREDENTIAL_USERID_PASSWORD";
+    public static final String TENANT_INVITE_ACTION = "create";
+
+    /**
+     * A tenant's invite identity may create credentials in its own tenant, and nothing else. It is the
+     * principal a tenant's new users are created as, so a record left with a blank data domain lands
+     * in the tenant (not in the system domain). Only a service identity qualifies; a person holding
+     * the role does not.
+     */
+    private void addTenantInviteIdentityRule() {
+        SecurityURIHeader header = new SecurityURIHeader.Builder()
+                .withIdentity(TENANT_INVITE_ROLE)
+                .withArea(TENANT_INVITE_AREA)
+                .withFunctionalDomain(TENANT_INVITE_FUNCTIONAL_DOMAIN)
+                .withAction(TENANT_INVITE_ACTION)
+                .build();
+
+        SecurityURIBody body = new SecurityURIBody.Builder()
+                .withRealm("*")
+                .withOrgRefName("*")
+                .withAccountNumber("*")
+                .withTenantId("*")
+                .withOwnerId("*")
+                .withDataSegment("*")
+                .build();
+
+        Rule rule = new Rule.Builder()
+                .withName("Tenant invite identity can create its tenant's users")
+                .withDescription("A tenant's invite identity may create credentials in its own tenant only.")
+                .withSecurityURI(new SecurityURI(header, body))
+                .withPreconditionScript(SERVICE_IDENTITY_PRECONDITION)
+                .withAndFilterString("dataDomain.tenantId:${pTenantId}")
+                .withEffect(RuleEffect.ALLOW)
+                .withPriority(0)
+                .withFinalRule(true)
+                .build();
+        this.addRule(header, rule);
     }
 
     /**

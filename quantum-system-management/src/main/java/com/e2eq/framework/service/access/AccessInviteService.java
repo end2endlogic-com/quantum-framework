@@ -158,6 +158,9 @@ public class AccessInviteService {
     SecurityUtils securityUtils;
 
     @Inject
+    TenantInviteIdentities tenantInviteIdentities;
+
+    @Inject
     Instance<AccessInviteProvisioner> provisioners;
 
     @Inject
@@ -878,13 +881,19 @@ public class AccessInviteService {
             throw new IllegalStateException("The acceptance policy returned no home context for a new account");
         }
         DomainContext domainContext = homeContext;
+        // The invite is to a tenant: the account is created acting as that tenant's invite identity,
+        // so its blank data domain defaults to the tenant, never to the system domain this
+        // acceptance otherwise runs in.
+        CredentialUserIdPassword inviteIdentity = tenantInviteIdentities.ensure(domainContext);
         try {
-            authProviderFactory.getUserManager().createUser(
-                userId,
-                password,
-                false,
-                roles,
-                domainContext
+            tenantInviteIdentities.actAs(inviteIdentity, issuerApplicationId(), () ->
+                authProviderFactory.getUserManager().createUser(
+                    userId,
+                    password,
+                    false,
+                    roles,
+                    domainContext
+                )
             );
         }
         catch (RuntimeException e) {
