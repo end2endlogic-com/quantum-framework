@@ -230,10 +230,14 @@ public class PrincipalContextResolver {
             requireSessionApplicationAdmitted(context, () -> resolved);
         }
 
+        String[] tenantlessBindingRoles = null;
         if (identity) {
             // A platform operation that needs no tenant keeps the base data domain, exactly as the
             // signed path's tenantSelectionExempt; a requested tenant is still authorized.
             boolean selectTenant = !(request.tenantSelectionOptional() && blank(request.tenantId()));
+            if (grant != null && !selectTenant && !serviceCredential(effective)) {
+                tenantlessBindingRoles = rolesWithoutTenantRequest(context, grant, effective);
+            }
             if (grant == null) {
                 if (selectTenant) {
                     context = applyIdentityTenantSelection(context, request.tenantId(), effective);
@@ -263,7 +267,36 @@ public class PrincipalContextResolver {
             context = identity ? finalizeUserPrincipal(context, grant, effective)
                     : finalizeUserPrincipal(context, effective);
         }
+        if (tenantlessBindingRoles != null) {
+            context = copy(context).withRoles(tenantlessBindingRoles).build();
+        }
         return new PrincipalContextResolution(context, effective, caller, impersonatedBy, null);
+    }
+
+    /**
+     * The roles a tenant-optional question that names no tenant answers with: exactly those the
+     * same request would carry with tenant selection required, so the coarse endpoint gate
+     * ({@code RolesAugmentor}, asked before the resource is known) sees the application roles
+     * the binding grants in the tenant {@code SecurityFilter} then selects for a request naming
+     * none. The data domain stays the base one; only the roles follow the selection.
+     *
+     * <p>{@code null} when that selection refuses (no active membership, several tenants and no
+     * default, a tenant the binding does not grant): no binding applies to an unselected tenant,
+     * so the answer keeps the realm roles alone, as before, and the request itself is refused by
+     * {@code SecurityFilter}'s own selection if its resource needs a tenant.
+     */
+    private String[] rolesWithoutTenantRequest(PrincipalContext context, ApplicationGrant grant,
+                                               CredentialUserIdPassword effective) {
+        try {
+            PrincipalContext selected = withBindingRoles(applyBindingTenantSelection(context, null, grant), grant);
+            String[] roles = finalizeUserPrincipal(selected, grant, effective).getRoles();
+            return roles == null ? new String[0] : roles.clone();
+        } catch (PrincipalResolutionException noTenant) {
+            Log.debugf("user=%s application=%s realm=%s: no tenant is selected without a request (%s); "
+                            + "the tenant-optional answer carries no binding roles", effective.getUserId(),
+                    grant.applicationId(), context.getDefaultRealm(), noTenant.error());
+            return null;
+        }
     }
 
     /**

@@ -258,8 +258,9 @@ public class RolesAugmentor implements SecurityIdentityAugmentor {
         QuarkusSecurityIdentity.Builder builder = withoutTokenRoles(identity);
         com.e2eq.framework.model.securityrules.PrincipalContext principal;
         try {
-            // Roles do not depend on the tenant, and the resource (whose tenant rule SecurityFilter
-            // applies) is not known yet: ask with tenant selection optional.
+            // The resource (whose tenant rule SecurityFilter applies) is not known yet: ask with
+            // tenant selection optional. Auth answers with the roles the request carries for the
+            // tenant it selects when none is named, application binding roles included.
             principal = RemotePrincipals.resolve(remotePrincipalSettings, routing, token,
                     name -> header(routing, name), true);
         } catch (RuntimeException refused) {
