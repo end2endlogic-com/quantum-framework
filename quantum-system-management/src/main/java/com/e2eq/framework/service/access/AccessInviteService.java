@@ -738,11 +738,12 @@ public class AccessInviteService {
                 rollback.written = ensureRealmAssignment(realm, existing, grant, invite);
                 rollback.realmEntryAdded = !hasExplicitRealmEntry(existing, realm);
                 rollback.userId = existing.getUserId();
-                credential = ensureUserCredential(realm, invitedUserId, true, null, null);
+                credential = ensureUserCredential(realm, invitedUserId, true, null, null, null);
                 rollback.realmEntryAdded = rollback.realmEntryAdded && hasExplicitRealmEntry(credential, realm);
             }
             else {
-                credential = ensureUserCredential(realm, invitedUserId, false, password, grant.getHomeContext());
+                credential = ensureUserCredential(realm, invitedUserId, false, password, grant.getHomeContext(),
+                        actingTenant(realm, grant));
                 rollback.createdCredential = credential;
                 rollback.userId = credential.getUserId();
                 rollback.captureAssignment(credential.getUserId());
@@ -845,12 +846,31 @@ public class AccessInviteService {
         return userProfileRepo.save(systemRealm, profile);
     }
 
+    /**
+     * The tenant a new account is filed in: the partition the grant writes the membership in, with
+     * that partition's org and account. Fails closed when the grant names none.
+     */
+    private static DomainContext actingTenant(String realm, InviteGrant grant) {
+        DataDomain partition = grant.getAssignmentDataDomain();
+        if (partition == null || partition.getTenantId() == null || partition.getTenantId().isBlank()) {
+            throw new IllegalStateException("The acceptance policy named no tenant for the new account");
+        }
+        return DomainContext.builder()
+            .tenantId(partition.getTenantId())
+            .orgRefName(partition.getOrgRefName())
+            .accountId(partition.getAccountNum())
+            .dataSegment(partition.getDataSegment())
+            .defaultRealm(realm)
+            .build();
+    }
+
     private CredentialUserIdPassword ensureUserCredential(
         String realm,
         String userId,
         boolean accountExists,
         String password,
-        DomainContext homeContext
+        DomainContext homeContext,
+        DomainContext actingTenant
     ) {
         Optional<CredentialUserIdPassword> existing = credentialRepo.findByUserIdIgnoreCaseIgnoreRules(userId, systemRealm());
         if (existing.isPresent()) {
@@ -881,10 +901,15 @@ public class AccessInviteService {
             throw new IllegalStateException("The acceptance policy returned no home context for a new account");
         }
         DomainContext domainContext = homeContext;
+        if (actingTenant == null) {
+            throw new IllegalStateException("The acceptance policy named no tenant for a new account");
+        }
         // The invite is to a tenant: the account is created acting as that tenant's invite identity,
         // so its blank data domain defaults to the tenant, never to the system domain this
-        // acceptance otherwise runs in.
-        CredentialUserIdPassword inviteIdentity = tenantInviteIdentities.ensure(domainContext);
+        // acceptance otherwise runs in. The tenant is the grant's (the partition the membership is
+        // written in), not the home context: a dedicated realm's home context names the realm, which
+        // is not its customer's tenant.
+        CredentialUserIdPassword inviteIdentity = tenantInviteIdentities.ensure(actingTenant);
         try {
             tenantInviteIdentities.actAs(inviteIdentity, issuerApplicationId(), () ->
                 authProviderFactory.getUserManager().createUser(

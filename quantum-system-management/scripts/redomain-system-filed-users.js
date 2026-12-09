@@ -7,16 +7,22 @@
  * administrators. Their credential's domainContext still names the right tenant; this script
  * re-files the credential (and its directory profile) under that tenant.
  *
- * Selected: credentials whose dataDomain.tenantId is the system tenant, whose domainContext names a
- * different tenant, and whose accountType is USER or unset (legacy). Service and system accounts,
- * and anyone whose home is the system tenant, are never touched.
+ * Selected: only accounts shaped the way invite acceptance makes them. The credential's
+ * dataDomain.tenantId is the system tenant, its domainContext names a different tenant, its
+ * accountType is USER or unset (legacy), its roles are exactly ["user"] (acceptance gives a new
+ * account only the baseline role; realm roles live in UserRealmRole), and it has no realmRegEx.
+ * Service and system accounts, staff or operator accounts with flat roles or realm patterns, and
+ * anyone whose home is the system tenant are never touched: moving those into a tenant would let
+ * that tenant's administrators reset or delete them.
  *
  * Changed, per selected user:
  *   credential  dataDomain := { orgRefName, accountNum, tenantId, dataSegment } of its domainContext,
  *               ownerId := tenant-invite.<tenantId> (the principal acceptance now creates users as)
  *   profile     (directory database, if given) the same domain with ownerId := the user,
  *               only when it is still filed under the system tenant
- * Each update is conditional on the record still being in the system domain, so a rerun is a no-op.
+ * Each update is conditional on the record still being in the system domain, so a rerun is a no-op,
+ * except that a rerun also moves a profile left in the system domain after its credential was
+ * already moved (a run interrupted between the two updates).
  *
  * DRY RUN by default: it reports what it would change and writes nothing.
  *
@@ -56,6 +62,8 @@
         'dataDomain.tenantId': systemTenant,
         'domainContext.tenantId': { $exists: true, $nin: [null, '', systemTenant] },
         $or: [{ accountType: 'USER' }, { accountType: { $exists: false } }, { accountType: null }],
+        roles: { $size: 1, $all: ['user'] },
+        $and: [{ $or: [{ realmRegEx: { $exists: false } }, { realmRegEx: null }, { realmRegEx: '' }] }],
     };
     if (onlyUser) {
         selector.userId = onlyUser;
@@ -102,7 +110,32 @@
         }
     });
 
-    print(`\nselected ${seen}, skipped ${skipped}` + (apply
+    // A profile whose credential an earlier, interrupted run already moved.
+    let orphansSeen = 0;
+    if (profiles) {
+        const moved = { 'dataDomain.ownerId': { $regex: '^tenant-invite\\.' } };
+        if (onlyUser) {
+            moved.userId = onlyUser;
+        }
+        credentials.find(moved).forEach(credential => {
+            const profile = profiles.findOne({ userId: credential.userId, 'dataDomain.tenantId': systemTenant });
+            if (!profile || !credential.dataDomain || credential.dataDomain.tenantId === systemTenant) {
+                return;
+            }
+            orphansSeen++;
+            const d = credential.dataDomain;
+            print(`${apply ? 'MOVE' : 'WOULD MOVE'}  profile of ${credential.userId} (credential already in ${d.tenantId})`);
+            if (apply) {
+                const r = profiles.updateOne(
+                    { _id: profile._id, 'dataDomain.tenantId': systemTenant },
+                    { $set: { dataDomain: { orgRefName: d.orgRefName, accountNum: d.accountNum, tenantId: d.tenantId,
+                        dataSegment: d.dataSegment || 0, ownerId: credential.userId } } });
+                profilesChanged += r.modifiedCount;
+            }
+        });
+    }
+
+    print(`\nselected ${seen}, skipped ${skipped}, profiles left behind earlier ${orphansSeen}` + (apply
         ? `, credentials moved ${changed}, profiles moved ${profilesChanged}`
         : `; nothing written (dry run)`));
 })();

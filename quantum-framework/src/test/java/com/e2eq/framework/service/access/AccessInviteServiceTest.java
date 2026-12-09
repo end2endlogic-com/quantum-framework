@@ -1,5 +1,6 @@
 package com.e2eq.framework.service.access;
 
+import com.e2eq.framework.model.persistent.base.DataDomain;
 import com.e2eq.framework.model.auth.AuthProvider;
 import com.e2eq.framework.model.auth.AuthProviderFactory;
 import com.e2eq.framework.model.persistent.morphia.UserProfileRepo;
@@ -263,12 +264,18 @@ class AccessInviteServiceTest extends BaseRepoTest {
         anonymous(() -> inviteService.acceptInvite(request));
 
         CredentialUserIdPassword credential = findCredential(invitee).orElseThrow();
-        String tenant = credential.getDomainContext().getTenantId();
-        assertNotEquals(envConfigUtils.getSystemTenantId(), tenant, "the invite's home tenant is not the system tenant");
+        // The tenant is the membership's partition (the grant's), not the home context: this test realm
+        // is dedicated, and its home context names the realm while its customer is another tenant.
+        DataDomain membership = assignments(invitee).get(0).getDataDomain();
+        String tenant = membership.getTenantId();
+        assertNotEquals(envConfigUtils.getSystemTenantId(), tenant, "the invite's tenant is not the system tenant");
+        assertNotEquals(credential.getDomainContext().getTenantId(), tenant,
+            "this realm's name and its customer's tenant differ, so the test tells the two apart");
         // Accepted while acting as the tenant's invite identity, so the blank data domain took the
         // tenant's domain, not the system domain the rest of the acceptance runs in.
         assertEquals(tenant, credential.getDataDomain().getTenantId());
-        assertEquals(credential.getDomainContext().getOrgRefName(), credential.getDataDomain().getOrgRefName());
+        assertEquals(membership.getOrgRefName(), credential.getDataDomain().getOrgRefName());
+        assertEquals(membership.getAccountNum(), credential.getDataDomain().getAccountNum());
 
         CredentialUserIdPassword inviteIdentity = credentialRepo.findByUserIdIgnoreCaseIgnoreRules(
             TenantInviteIdentities.userIdFor(tenant), envConfigUtils.getSystemRealm()).orElseThrow();
@@ -291,7 +298,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
         two.setPassword(PASSWORD);
         anonymous(() -> inviteService.acceptInvite(two));
 
-        String tenant = findCredential(first).orElseThrow().getDomainContext().getTenantId();
+        String tenant = assignments(first).get(0).getDataDomain().getTenantId();
         long identities = morphiaDataStoreWrapper.getDataStore(envConfigUtils.getSystemRealm())
             .find(CredentialUserIdPassword.class)
             .filter(Filters.eq("userId", TenantInviteIdentities.userIdFor(tenant)))

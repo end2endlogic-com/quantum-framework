@@ -580,9 +580,7 @@ public class RuleContext {
                 .withSecurityURI(uri)
                 .withAndFilterString("dataDomain.tenantId:${pTenantId}")
                 .withEffect(RuleEffect.ALLOW)
-                // A domain-specific priority, not a system one: a realm policy that restricts
-                // credential creation at a lower (earlier) priority still wins over this grant.
-                .withPriority(TENANT_INVITE_RULE_PRIORITY)
+                .withPriority(0)
                 .withFinalRule(true);
        Rule r = tenantAdminbuilder.build();
        this.addRule(header, r);
