@@ -91,7 +91,21 @@ public class TenantInviteIdentities {
         credential.setForceChangePassword(Boolean.FALSE);
         credential.setPasswordHash(null);
         credential.setLastUpdate(new Date());
-        CredentialUserIdPassword saved = credentialRepo.save(systemRealm(), credential);
+        CredentialUserIdPassword saved;
+        try {
+            saved = credentialRepo.save(systemRealm(), credential);
+        } catch (RuntimeException e) {
+            // Two first acceptances into the same tenant race to create it; the unique userId index
+            // admits one. The loser reuses the winner's identity (still shape-checked), and any
+            // other failure propagates.
+            Optional<CredentialUserIdPassword> winner = find(tenant.getTenantId());
+            if (winner.isEmpty()) {
+                throw e;
+            }
+            requireInviteIdentityOf(winner.get(), tenant.getTenantId());
+            Log.infof("tenant-invite-identity.reused-concurrent tenant=%s userId=%s", tenant.getTenantId(), userId);
+            return winner.get();
+        }
         Log.infof("tenant-invite-identity.created tenant=%s userId=%s", tenant.getTenantId(), userId);
         return saved;
     }

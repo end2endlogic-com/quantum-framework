@@ -580,7 +580,9 @@ public class RuleContext {
                 .withSecurityURI(uri)
                 .withAndFilterString("dataDomain.tenantId:${pTenantId}")
                 .withEffect(RuleEffect.ALLOW)
-                .withPriority(0)
+                // A domain-specific priority, not a system one: a realm policy that restricts
+                // credential creation at a lower (earlier) priority still wins over this grant.
+                .withPriority(TENANT_INVITE_RULE_PRIORITY)
                 .withFinalRule(true);
        Rule r = tenantAdminbuilder.build();
        this.addRule(header, r);
@@ -600,6 +602,8 @@ public class RuleContext {
     public static final String TENANT_INVITE_AREA = "SECURITY";
     public static final String TENANT_INVITE_FUNCTIONAL_DOMAIN = "CREDENTIAL_USERID_PASSWORD";
     public static final String TENANT_INVITE_ACTION = "create";
+    /** Priority of the invite grant, in the module band (100–499) that realm policies can preempt. */
+    public static final int TENANT_INVITE_RULE_PRIORITY = 100;
 
     /**
      * A tenant's invite identity may create credentials in its own tenant, and nothing else. It is the
@@ -631,7 +635,9 @@ public class RuleContext {
                 .withPreconditionScript(SERVICE_IDENTITY_PRECONDITION)
                 .withAndFilterString("dataDomain.tenantId:${pTenantId}")
                 .withEffect(RuleEffect.ALLOW)
-                .withPriority(0)
+                // A domain-specific priority, not a system one: a realm policy that restricts
+                // credential creation at a lower (earlier) priority still wins over this grant.
+                .withPriority(TENANT_INVITE_RULE_PRIORITY)
                 .withFinalRule(true)
                 .build();
         this.addRule(header, rule);
