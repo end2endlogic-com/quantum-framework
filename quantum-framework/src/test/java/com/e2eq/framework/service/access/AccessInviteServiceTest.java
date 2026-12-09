@@ -1,5 +1,6 @@
 package com.e2eq.framework.service.access;
 
+import com.e2eq.framework.model.persistent.base.DataDomain;
 import com.e2eq.framework.model.auth.AuthProvider;
 import com.e2eq.framework.model.auth.AuthProviderFactory;
 import com.e2eq.framework.model.persistent.morphia.UserProfileRepo;
@@ -47,6 +48,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -250,6 +252,59 @@ class AccessInviteServiceTest extends BaseRepoTest {
         CredentialUserIdPassword credential = findCredential(invitee).orElseThrow();
         assertTrue(hasRealm(credential));
         assertEquals(AccessInvite.Status.ACCEPTED, reload(invite).getStatus());
+    }
+
+    @Test
+    void newUserIsFiledInTheInvitedTenantNotTheSystemDomain() {
+        String invitee = user("tenanted");
+        AccessInviteResponse invite = createInvite(user("inviter"), invitee, null);
+
+        AccessInviteAcceptRequest request = accept(invite.getInviteToken());
+        request.setPassword(PASSWORD);
+        anonymous(() -> inviteService.acceptInvite(request));
+
+        CredentialUserIdPassword credential = findCredential(invitee).orElseThrow();
+        // The tenant is the membership's partition (the grant's), not the home context: this test realm
+        // is dedicated, and its home context names the realm while its customer is another tenant.
+        DataDomain membership = assignments(invitee).get(0).getDataDomain();
+        String tenant = membership.getTenantId();
+        assertNotEquals(envConfigUtils.getSystemTenantId(), tenant, "the invite's tenant is not the system tenant");
+        assertNotEquals(credential.getDomainContext().getTenantId(), tenant,
+            "this realm's name and its customer's tenant differ, so the test tells the two apart");
+        // Accepted while acting as the tenant's invite identity, so the blank data domain took the
+        // tenant's domain, not the system domain the rest of the acceptance runs in.
+        assertEquals(tenant, credential.getDataDomain().getTenantId());
+        assertEquals(membership.getOrgRefName(), credential.getDataDomain().getOrgRefName());
+        assertEquals(membership.getAccountNum(), credential.getDataDomain().getAccountNum());
+
+        CredentialUserIdPassword inviteIdentity = credentialRepo.findByUserIdIgnoreCaseIgnoreRules(
+            TenantInviteIdentities.userIdFor(tenant), envConfigUtils.getSystemRealm()).orElseThrow();
+        assertEquals(com.e2eq.framework.model.security.AccountType.SERVICE, inviteIdentity.getAccountType());
+        assertArrayEquals(new String[] { com.e2eq.framework.security.runtime.RuleContext.TENANT_INVITE_ROLE },
+            inviteIdentity.getRoles());
+        assertNull(inviteIdentity.getPasswordHash(), "the invite identity can never sign in with a password");
+        assertEquals(tenant, inviteIdentity.getDataDomain().getTenantId());
+    }
+
+    @Test
+    void theTenantInviteIdentityIsCreatedOnceAndReused() {
+        String first = user("first");
+        String second = user("second");
+        String inviter = user("inviter");
+        AccessInviteAcceptRequest one = accept(createInvite(inviter, first, null).getInviteToken());
+        one.setPassword(PASSWORD);
+        anonymous(() -> inviteService.acceptInvite(one));
+        AccessInviteAcceptRequest two = accept(createInvite(inviter, second, null).getInviteToken());
+        two.setPassword(PASSWORD);
+        anonymous(() -> inviteService.acceptInvite(two));
+
+        String tenant = assignments(first).get(0).getDataDomain().getTenantId();
+        long identities = morphiaDataStoreWrapper.getDataStore(envConfigUtils.getSystemRealm())
+            .find(CredentialUserIdPassword.class)
+            .filter(Filters.eq("userId", TenantInviteIdentities.userIdFor(tenant)))
+            .count();
+        assertEquals(1, identities);
+        assertEquals(tenant, findCredential(second).orElseThrow().getDataDomain().getTenantId());
     }
 
     @Test
