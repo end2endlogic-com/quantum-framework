@@ -4,8 +4,13 @@
  * Before the tenant invite identity (quantum-framework#231), invite acceptance created every new
  * account acting as the system principal, so the credential's blank data domain defaulted to the
  * system domain. Those users are invisible to (and not manageable by) their tenant's
- * administrators. Their credential's domainContext still names the right tenant; this script
- * re-files the credential (and its directory profile) under that tenant.
+ * administrators. This script re-files the credential (and its directory profile) under the tenant
+ * acceptance now uses (the grant's partition):
+ *   pooled realm     the credential's domainContext, which names the member's tenant, org and account
+ *   dedicated realm  the realm's registered domainContext (its customer's tenant). A dedicated realm's
+ *                    invitee has domainContext.tenantId = the realm's refName with the framework's
+ *                    default org and account, which is not a tenant anyone administers, so it is never
+ *                    used as the target. Recognised by a realm record whose refName equals it.
  *
  * Selected: only accounts shaped the way invite acceptance makes them. The credential's
  * dataDomain.tenantId is the system tenant, its domainContext names a different tenant, its
@@ -16,7 +21,7 @@
  * that tenant's administrators reset or delete them.
  *
  * Changed, per selected user:
- *   credential  dataDomain := { orgRefName, accountNum, tenantId, dataSegment } of its domainContext,
+ *   credential  dataDomain := { orgRefName, accountNum, tenantId, dataSegment } of the target above,
  *               ownerId := tenant-invite.<tenantId> (the principal acceptance now creates users as)
  *   profile     (directory database, if given) the same domain with ownerId := the user,
  *               only when it is still filed under the system tenant
@@ -50,6 +55,9 @@
         quit(2);
     }
     const credentials = db.getSiblingDB(systemDbName).getCollection('credentialUserIdPassword');
+    const realms = db.getSiblingDB(systemDbName).getCollection('realm');
+    const realmByRef = {};
+    realms.find({}, { refName: 1, domainContext: 1 }).forEach(r => { if (r.refName) realmByRef[r.refName] = r; });
     const profiles = directoryDbName ? db.getSiblingDB(directoryDbName).getCollection('userProfile') : null;
 
     print(`\n=== Re-domain users filed under the system domain ===`);
@@ -72,11 +80,22 @@
     let seen = 0, changed = 0, profilesChanged = 0, skipped = 0;
     credentials.find(selector).forEach(credential => {
         seen++;
-        const home = credential.domainContext || {};
+        let home = credential.domainContext || {};
+        let source = 'domainContext';
+        const dedicated = home.tenantId ? realmByRef[home.tenantId] : null;
+        if (dedicated) {
+            home = dedicated.domainContext || {};
+            source = `realm ${dedicated.refName}'s domainContext`;
+            if (home.tenantId === systemTenant) {
+                skipped++;
+                print(`SKIP  ${credential.userId}: realm ${dedicated.refName} is registered in the system tenant`);
+                return;
+            }
+        }
         const missing = ['tenantId', 'orgRefName', 'accountId'].filter(k => !home[k]);
         if (missing.length) {
             skipped++;
-            print(`SKIP  ${credential.userId}: domainContext lacks ${missing.join(', ')}`);
+            print(`SKIP  ${credential.userId}: ${source} lacks ${missing.join(', ')}`);
             return;
         }
         const tenantDomain = {
@@ -86,7 +105,7 @@
             dataSegment: home.dataSegment || 0,
         };
         const credentialDomain = Object.assign({}, tenantDomain, { ownerId: 'tenant-invite.' + String(home.tenantId).toLowerCase() });
-        print(`${apply ? 'MOVE' : 'WOULD MOVE'}  ${credential.userId}: ${systemTenant} -> ${home.tenantId}`);
+        print(`${apply ? 'MOVE' : 'WOULD MOVE'}  ${credential.userId}: ${systemTenant} -> ${home.tenantId} (from ${source})`);
 
         let profile = null;
         if (profiles) {
