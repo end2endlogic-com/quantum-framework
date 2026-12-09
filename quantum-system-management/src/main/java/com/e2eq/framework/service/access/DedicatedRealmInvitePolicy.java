@@ -15,6 +15,12 @@ import java.util.List;
  * placed in the realm's registered data domain. This is the behaviour invites had before
  * acceptance policies existed. It refuses to serve a pooled realm, where it would place every
  * invitee in the realm's default tenant.
+ *
+ * <p>The invite record itself is stored in the inviter's resolved partition, owned by the inviter,
+ * and the invitee's realm profile in the realm's registered domain, owned by the invitee. Neither
+ * falls back to the process-wide default domain ({@code quantum.realmConfig.default*}): one Auth
+ * serves many dedicated realms, each with its own customer, and a realm administrator's write
+ * rule only admits records of its own tenant.</p>
  */
 @ApplicationScoped
 public class DedicatedRealmInvitePolicy implements InviteAcceptancePolicy {
@@ -32,6 +38,21 @@ public class DedicatedRealmInvitePolicy implements InviteAcceptancePolicy {
     @Override
     public void validateCreate(InviteCreation creation) {
         requireDedicated(creation.realm());
+    }
+
+    /**
+     * The inviter's partition as resolved from its verified principal ({@code creation.scope()},
+     * never request fields), owned by the inviter. In a dedicated realm that is the realm's
+     * customer, so the inviter's own write rule admits the record. An unresolved scope fails closed.
+     */
+    @Override
+    public DataDomain inviteRecordDataDomain(InviteCreation creation) {
+        requireDedicated(creation.realm());
+        if (creation.scope() == null || creation.scope().getDataDomain() == null) {
+            throw new AccessInviteException(Code.INVITE_SCOPE_UNRESOLVABLE,
+                "Your data partition could not be resolved for this realm.");
+        }
+        return PooledRealmTenantInvitePolicy.copy(creation.scope().getDataDomain(), creation.inviterUserId());
     }
 
     @Override
@@ -56,6 +77,7 @@ public class DedicatedRealmInvitePolicy implements InviteAcceptancePolicy {
             .sponsoringOrgRefName(realmContext.getOrgRefName())
             .roles(acceptance.invite().getGrantedRoles())
             .authorizedApplications(acceptance.invite().getAuthorizedApplications())
+            .profileDataDomain(realmContext.toDataDomain(userId))
             .tenantId(realmContext.getTenantId())
             .build();
     }
