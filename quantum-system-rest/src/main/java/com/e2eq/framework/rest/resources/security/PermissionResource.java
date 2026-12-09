@@ -82,6 +82,12 @@ public class PermissionResource {
    @Inject
    com.e2eq.framework.service.access.AccessInviteService accessInviteService;
 
+   @Inject
+   com.e2eq.framework.model.persistent.morphia.UserRealmRoleRepo userRealmRoleRepo;
+
+   @Inject
+   com.e2eq.framework.model.persistent.morphia.PolicyRepo policyRepo;
+
    private String inspectionRealm(String requested) {
       return requested != null && !requested.isBlank() ? requested :
               SecurityContext.getPrincipalContext().map(PrincipalContext::getDefaultRealm)
@@ -615,6 +621,68 @@ public class PermissionResource {
               FunctionalArea::getApplicationId, app));
       areas.sort(Comparator.comparing(a -> safe(a.getRefName()), String.CASE_INSENSITIVE_ORDER));
       return Response.ok(areas).build();
+   }
+
+   /**
+    * The roles an application uses, read from the records rather than its declaration alone: the roles
+    * it declares, the roles of active realm assignments granting it, the flat credential roles of the
+    * people those assignments name, and the role policies that govern it (scoped to it or to every
+    * application, in a realm where it runs, plus the framework defaults). {@code *} is never a role.
+    * Who holds a role is permission inspection across realms, so only a caller whose platform policy
+    * allows {@code system/permission/inspect} may ask.
+    */
+   @GET
+   @Path("/roles")
+   @Produces(MediaType.APPLICATION_JSON)
+   @Authenticated
+   @SecurityRequirement(name = "bearerAuth")
+   @org.eclipse.microprofile.openapi.annotations.Operation(operationId = "listApplicationRoleUse",
+           summary = "The roles an application uses",
+           description = "Distinct roles (never *) from the application's declaration, the active realm assignments "
+                   + "granting it, those people's credential roles, and the role policies governing it, each with "
+                   + "its sources, holder count and the policies naming it.")
+   @org.eclipse.microprofile.openapi.annotations.responses.APIResponse(responseCode = "200", description = "The roles",
+           content = @org.eclipse.microprofile.openapi.annotations.media.Content(mediaType = MediaType.APPLICATION_JSON,
+                   schema = @org.eclipse.microprofile.openapi.annotations.media.Schema(
+                           implementation = ApplicationRoleUse.Response.class)))
+   @org.eclipse.microprofile.openapi.annotations.responses.APIResponse(responseCode = "400", description = "applicationId is required")
+   @org.eclipse.microprofile.openapi.annotations.responses.APIResponse(responseCode = "403", description = "PERMISSION_INSPECTION_FORBIDDEN")
+   @org.eclipse.microprofile.openapi.annotations.responses.APIResponse(responseCode = "404", description = "APPLICATION_UNKNOWN")
+   public Response applicationRoles(@QueryParam("applicationId") String applicationId) {
+      if (applicationId == null || applicationId.isBlank()) {
+         return Response.status(Response.Status.BAD_REQUEST).entity("applicationId is required").build();
+      }
+      if (!platformPolicyAllowsInspection(SecurityContext.getPrincipalContext().orElse(null))) {
+         throw new ApplicationAccessException(ApplicationAccessException.Code.PERMISSION_INSPECTION_FORBIDDEN,
+                 "You may not inspect permissions for the requested scope.");
+      }
+      String app = applicationId.trim();
+      Response unknown = unknownApplication(app);
+      if (unknown != null) return unknown;
+      Application application = applicationRegistry.run(vocabularyResource("APPLICATION", "VIEW"),
+              () -> applicationRepo.findByRefName(app)).orElse(null);
+      if (application == null) {
+         return Response.status(Response.Status.NOT_FOUND)
+                 .entity(Map.of("code", "APPLICATION_UNKNOWN",
+                         "message", "application '" + app + "' is not registered with this service"))
+                 .build();
+      }
+
+      String systemRealm = envConfigUtils.getSystemRealm();
+      List<UserRealmRole> granting = UserRealmRoleResource.assignmentsGrantingApplication(
+              userRealmRoleRepo.findAllWithIgnoreRules(systemRealm), app);
+      Map<String, List<String>> credentialRoles = new TreeMap<>();
+      for (UserRealmRole assignment : granting) {
+         String userId = assignment.getUserId();
+         if (userId == null || credentialRoles.containsKey(userId)) continue;
+         credentialRoles.put(userId, credentialRepo.findByUserId(userId, systemRealm, true)
+                 .map(credential -> credential.getRoles() == null ? List.<String>of() : Arrays.asList(credential.getRoles()))
+                 .orElse(List.of()));
+      }
+      // Policies are stored centrally in the system realm, each naming the realm it applies to.
+      List<Policy> stored = policyRepo.getAllListIgnoreRules(systemRealm);
+      return Response.ok(ApplicationRoleUse.of(application, granting, credentialRoles, stored,
+              ruleContext.getDefaultSystemPolicies())).build();
    }
 
    /**
