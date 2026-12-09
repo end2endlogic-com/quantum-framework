@@ -22,9 +22,8 @@ final class RemotePrincipals {
 
     /**
      * The principal for {@code token}. {@code tenantSelectionOptional} is true for questions asked
-     * before the resource is matched (roles, realm): they keep the base data domain, and their
-     * roles are those of the tenant selection would pick; SecurityFilter asks with the resource's
-     * own tenant-selection rule.
+     * before the resource is matched (roles, realm), whose answers do not depend on the tenant;
+     * SecurityFilter asks with the resource's own tenant-selection rule.
      */
     static PrincipalContext resolve(RemotePrincipalSettings settings, RoutingContext routing, JsonWebToken token,
                                     UnaryOperator<String> header, boolean tenantSelectionOptional) {

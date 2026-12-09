@@ -287,68 +287,18 @@ class PrincipalContextApplicationBindingTest {
         refused(PrincipalResolutionError.TENANT_NOT_AUTHORIZED, () -> resolve(PLANNER, "pooled", "tenant-b"));
     }
 
-    // --- tenant-optional questions (the coarse endpoint gate) ------------------------------
-
     @Test
-    void aTenantOptionalQuestionInADedicatedRealmCarriesTheBindingRoles() {
-        // R6: the realm assignment holds no role of its own; the application role is in the binding.
-        world.assignments.get(ALICE + "|acme-D2").setRoles(new java.util.ArrayList<>());
-        world.bind(ALICE, PLANNER, "acme-D2", List.of("acme-two"), null, "planner-admin");
+    void aTenantOptionalAnswerKeepsTheBaseDataDomainAndNoBindingRoles() {
+        // Platform-exempt operations ask this: binding roles granted for one tenant are never paired
+        // with another data domain. The coarse gate asks the tenant-selecting question instead.
+        world.bind(ALICE, PLANNER, "pooled", List.of("tenant-a", "tenant-b"), "tenant-b", "planner-admin");
 
-        PrincipalContext optional = resolveOptional(PLANNER, "acme-D2");
-        PrincipalContext required = resolve(PLANNER, "acme-D2", null);
+        PrincipalContext optional = world.resolver().resolve(world.identity(ALICE).applicationId(PLANNER)
+                .realm("pooled").tenantSelectionOptional(true).build()).context();
 
-        assertTrue(roles(optional).contains("planner-admin"), roles(optional).toString());
-        assertEquals(roles(required), roles(optional), "the same roles the selecting resolve carries");
-    }
-
-    @Test
-    void aTenantOptionalQuestionInASharedRealmCarriesTheRolesOfTheTenantSelectionPicks() {
-        world.groupsOfUser.put(ALICE, List.of("planners"));
-        world.bindGroup("planners", PLANNER, "pooled", "tenant-a", "planner-admin");
-        world.bind(ALICE, PLANNER, "pooled", List.of("tenant-b"), "tenant-b", "planner-user");
-
-        PrincipalContext optional = resolveOptional(PLANNER, "pooled");
-        PrincipalContext required = resolve(PLANNER, "pooled", null);
-
-        assertEquals("tenant-b", required.getDataDomain().getTenantId());
-        assertEquals(roles(required), roles(optional));
-        assertTrue(roles(optional).contains("planner-user"));
-        assertFalse(roles(optional).contains("planner-admin"), "tenant-a's group binding does not grant in tenant-b");
-    }
-
-    @Test
-    void aTenantOptionalQuestionKeepsTheBaseDataDomain() {
-        world.bind(ALICE, PLANNER, "pooled", List.of("tenant-a", "tenant-b"), "tenant-b", "planner-user");
-
-        PrincipalContext optional = resolveOptional(PLANNER, "pooled");
-        PrincipalContext required = resolve(PLANNER, "pooled", null);
-
-        assertEquals("tenant-b", required.getDataDomain().getTenantId());
-        assertFalse("tenant-b".equals(optional.getDataDomain().getTenantId()),
-                "only the roles follow the selection; a platform operation keeps its base data domain");
-        assertTrue(roles(optional).contains("planner-user"));
-    }
-
-    @Test
-    void aTenantOptionalQuestionWithNoSelectableTenantAddsNoBindingRolesAndDoesNotRefuse() {
-        world.groupsOfUser.put(ALICE, List.of("planners"));
-        world.bindGroup("planners", PLANNER, "pooled", "tenant-a", "planner-admin");
-        world.bind(ALICE, PLANNER, "pooled", List.of("tenant-b"), null, "planner-user");
-
-        refused(PrincipalResolutionError.TENANT_SELECTION_REQUIRED, () -> resolve(PLANNER, "pooled", null));
-        List<String> optional = roles(resolveOptional(PLANNER, "pooled"));
-        assertFalse(optional.contains("planner-user"), optional.toString());
-        assertFalse(optional.contains("planner-admin"), optional.toString());
-    }
-
-    @Test
-    void aTenantOptionalQuestionGetsNoBindingRolesWithoutAnActiveMembership() {
-        world.bind(ALICE, PLANNER, "acme-D2", List.of("acme-two"), null, "planner-admin");
-        world.assignments.get(ALICE + "|acme-D2").setStatus(com.e2eq.framework.model.security.UserRealmRole.STATUS_SUSPENDED);
-
-        List<String> optional = roles(resolveOptional(PLANNER, "acme-D2"));
-        assertFalse(optional.contains("planner-admin"), optional.toString());
+        assertFalse(roles(optional).contains("planner-admin"), roles(optional).toString());
+        assertFalse("tenant-b".equals(optional.getDataDomain().getTenantId()));
+        assertTrue(roles(resolve(PLANNER, "pooled", null)).contains("planner-admin"));
     }
 
     // --- fail closed -----------------------------------------------------------------------
@@ -465,12 +415,6 @@ class PrincipalContextApplicationBindingTest {
         } catch (PrincipalResolutionException refused) {
             return refused.error().name();
         }
-    }
-
-    /** The question {@code RolesAugmentor} asks: tenant selection optional, no tenant named. */
-    private PrincipalContext resolveOptional(String applicationId, String realm) {
-        return world.resolver().resolve(world.identity(ALICE).applicationId(applicationId).realm(realm)
-                .tenantSelectionOptional(true).build()).context();
     }
 
     private PrincipalContext resolve(String applicationId, String realm, String tenant) {

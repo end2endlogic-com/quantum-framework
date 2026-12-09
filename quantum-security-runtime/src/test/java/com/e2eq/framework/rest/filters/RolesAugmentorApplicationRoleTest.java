@@ -39,6 +39,9 @@ class RolesAugmentorApplicationRoleTest {
     private static final String SUBJECT = "sub-ben";
 
     private final PrincipalFixture world = new PrincipalFixture();
+    private final List<RemotePrincipalRequest> asked = new ArrayList<>();
+    private boolean unavailableWhenSelecting;
+    private String subject = SUBJECT;
 
     @BeforeEach
     void benIsAWorkspaceAdministratorThroughHisBinding() {
@@ -78,11 +81,94 @@ class RolesAugmentorApplicationRoleTest {
         assertTrue(augmented.getRoles().isEmpty(), augmented.getRoles().toString());
     }
 
+    @Test
+    void theTenantOptionalAnswerSecurityFilterUsesForPlatformOperationsIsUnchanged() {
+        augment(Map.of());
+
+        assertEquals(2, asked.size(), asked.toString());
+        RemotePrincipalRequest optional = asked.get(0);
+        RemotePrincipalRequest selecting = asked.get(1);
+        assertTrue(optional.tenantSelectionOptional());
+        assertFalse(selecting.tenantSelectionOptional(), "the question SecurityFilter asks for a tenant resource");
+        assertFalse(optional.cacheKey().equals(selecting.cacheKey()), "two answers, never one shared");
+        // The platform-exempt answer keeps realm roles only: no binding role is paired with its base domain.
+        String[] exempt = auth().resolve(optional).getRoles();
+        assertFalse(List.of(exempt).contains("workspace-admin"), List.of(exempt).toString());
+    }
+
+    @Test
+    void aNamedTenantIsAskedOnceAndCarriesThatTenantsRoles() {
+        SecurityIdentity augmented = augment(Map.of("X-Tenant-Id", "acme-two"));
+
+        assertEquals(1, asked.size(), asked.toString());
+        assertTrue(augmented.hasRole("workspace-admin"), augmented.getRoles().toString());
+    }
+
+    @Test
+    void anOutsiderGetsOnlyTheOutsiderRolesOfTheSelectedTenant() {
+        // alice is an outsider in tenant-b, the binding's default: her own binding role counts, but
+        // neither her realm roles nor a group's binding role (exactly as SecurityFilter's principal).
+        subject = "sub-alice";
+        world.declare(PrincipalFixture.APP, "planner-user", "planner-admin");
+        world.install(PrincipalFixture.APP, "pooled", "tenant-b");
+        world.bind("alice@acme", PrincipalFixture.APP, "pooled", List.of("tenant-b"), "tenant-b", "planner-user");
+        world.groupsOfUser.put("alice@acme", List.of("planners"));
+        world.bindGroup("planners", PrincipalFixture.APP, "pooled", "tenant-b", "planner-admin");
+        world.assignments.get("alice@acme|pooled").setExternalTenantIds(List.of("tenant-b"));
+
+        SecurityIdentity augmented = augment(Map.of("X-Realm", "pooled"), PrincipalFixture.APP);
+
+        assertEquals(Set.of("external", "planner-user", "user"), augmented.getRoles());
+    }
+
+    @Test
+    void anExternalOnlyAnswerIsNeverWidened() {
+        String[] external = {"external"};
+        var optional = new com.e2eq.framework.model.securityrules.PrincipalContext.Builder()
+                .withUserId("alice@acme").withDefaultRealm("pooled").withRoles(external).build();
+
+        String[] roles = RolesAugmentor.coarseRoles(optional, null, () -> {
+            throw new AssertionError("the tenant-selecting question is not asked");
+        });
+
+        assertEquals(List.of("external"), List.of(roles));
+    }
+
+    @Test
+    void severalTenantsAndNoDefaultKeepTheRealmRolesAndDoNotRefuse() {
+        subject = "sub-alice";
+        world.declare(PrincipalFixture.APP, "planner-user", "planner-admin");
+        world.install(PrincipalFixture.APP, "pooled", "tenant-a");
+        world.install(PrincipalFixture.APP, "pooled", "tenant-b");
+        world.groupsOfUser.put("alice@acme", List.of("planners"));
+        world.bindGroup("planners", PrincipalFixture.APP, "pooled", "tenant-a", "planner-admin");
+        world.bind("alice@acme", PrincipalFixture.APP, "pooled", List.of("tenant-b"), null, "planner-user");
+
+        SecurityIdentity augmented = augment(Map.of("X-Realm", "pooled"), PrincipalFixture.APP);
+
+        assertTrue(augmented.hasRole("user"), augmented.getRoles().toString());
+        assertFalse(augmented.hasRole("planner-user") || augmented.hasRole("planner-admin"),
+                augmented.getRoles().toString());
+    }
+
+    @Test
+    void anUnavailableSelectingAnswerLeavesNoRoles() {
+        unavailableWhenSelecting = true;
+
+        SecurityIdentity augmented = augment(Map.of());
+
+        assertTrue(augmented.getRoles().isEmpty(), augmented.getRoles().toString());
+    }
+
     // --- harness ---------------------------------------------------------------------------
 
     /** Auth's resolve endpoint: identity mode, the token's subject, the request's selections. */
     private RemotePrincipalSource auth() {
         return (RemotePrincipalRequest request) -> {
+            asked.add(request);
+            if (unavailableWhenSelecting && !request.tenantSelectionOptional()) {
+                throw com.e2eq.framework.security.principal.RemotePrincipalResolutionException.unavailable("down");
+            }
             try {
                 return world.resolver().resolve(PrincipalContextRequest.identity(request.subject(), null)
                         .applicationId(request.applicationId())
@@ -98,11 +184,15 @@ class RolesAugmentorApplicationRoleTest {
     }
 
     private SecurityIdentity augment(Map<String, String> headers) {
+        return augment(headers, APP);
+    }
+
+    private SecurityIdentity augment(Map<String, String> headers, String applicationId) {
         RolesAugmentor augmentor = new RolesAugmentor();
         RemotePrincipalSource source = auth();
         augmentor.remotePrincipalSettings = new RemotePrincipalSettings() {
             @Override public boolean remote() { return true; }
-            @Override public String applicationId() { return APP; }
+            @Override public String applicationId() { return applicationId; }
             @Override public RemotePrincipalSource source() { return source; }
         };
         augmentor.httpHeaders = (HttpHeaders) Proxy.newProxyInstance(
@@ -112,13 +202,13 @@ class RolesAugmentorApplicationRoleTest {
         return augmentor.augment(identity(), null).await().indefinitely();
     }
 
-    private static SecurityIdentity identity() {
+    private SecurityIdentity identity() {
         JsonWebToken token = (JsonWebToken) Proxy.newProxyInstance(
                 JsonWebToken.class.getClassLoader(), new Class<?>[]{JsonWebToken.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "getClaim" -> Map.of("iss", "https://auth.example.test", "sub", SUBJECT)
+                    case "getClaim" -> Map.of("iss", "https://auth.example.test", "sub", subject)
                             .get(String.valueOf(args[0]));
-                    case "getName" -> SUBJECT;
+                    case "getName" -> subject;
                     case "getRawToken" -> "raw-token";
                     case "getGroups" -> Set.of("token-admin");
                     default -> null;

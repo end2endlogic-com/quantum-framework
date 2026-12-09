@@ -258,9 +258,8 @@ public class RolesAugmentor implements SecurityIdentityAugmentor {
         QuarkusSecurityIdentity.Builder builder = withoutTokenRoles(identity);
         com.e2eq.framework.model.securityrules.PrincipalContext principal;
         try {
-            // The resource (whose tenant rule SecurityFilter applies) is not known yet: ask with
-            // tenant selection optional. Auth answers with the roles the request carries for the
-            // tenant it selects when none is named, application binding roles included.
+            // Roles do not depend on the tenant, and the resource (whose tenant rule SecurityFilter
+            // applies) is not known yet: ask with tenant selection optional.
             principal = RemotePrincipals.resolve(remotePrincipalSettings, routing, token,
                     name -> header(routing, name), true);
         } catch (RuntimeException refused) {
@@ -269,7 +268,17 @@ public class RolesAugmentor implements SecurityIdentityAugmentor {
                     identity.getPrincipal().getName(), refused.getMessage());
             return builder.build();
         }
-        builder.addRoles(roleSet(principal.getRoles() == null ? new String[0] : principal.getRoles()));
+        String[] coarseRoles;
+        try {
+            coarseRoles = coarseRoles(principal, header(routing, com.e2eq.framework.security.principal.RemotePrincipalRequest.TENANT_HEADER),
+                    () -> RemotePrincipals.resolve(remotePrincipalSettings, routing, token,
+                            name -> header(routing, name), false));
+        } catch (RuntimeException unavailable) {
+            Log.debugf("RolesAugmentor: tenant-selecting resolution unavailable for %s: %s",
+                    identity.getPrincipal().getName(), unavailable.getMessage());
+            return builder.build();
+        }
+        builder.addRoles(roleSet(coarseRoles));
         builder.addRole("user");
         if (principal.getDefaultRealm() != null && !principal.getDefaultRealm().isBlank()) {
             builder.addAttribute(com.e2eq.framework.model.securityrules.PrincipalIdentityAttributes.ROLES_REALM,
@@ -284,6 +293,48 @@ public class RolesAugmentor implements SecurityIdentityAugmentor {
         }
         builder.addAttribute("originalPrincipal", identity.getPrincipal().getName());
         return builder.build();
+    }
+
+    /**
+     * The roles {@code @RolesAllowed} sees: those the request carries for the tenant SecurityFilter
+     * selects when the request names none, so an application's own roles (a binding's, granted per
+     * tenant) reach the coarse gate as they reach the request's principal.
+     *
+     * <p>{@code optional} is the tenant-optional answer, which never joins binding roles (it keeps
+     * the base data domain, and SecurityFilter shares it for platform operations). It stands as is
+     * when the request names a tenant (it already selected that tenant), when it is an outsider's
+     * {@code external}-only answer, and when the tenant-selecting question is refused (several
+     * tenants and no default, no active membership): no tenant, no binding roles. Otherwise the
+     * roles are those of {@code selecting}, the same tenant-selecting question SecurityFilter asks
+     * for a resource that needs a tenant, answered once per request. An unavailable answer (5xx)
+     * is rethrown: the caller keeps no roles (fail closed).
+     */
+    static String[] coarseRoles(com.e2eq.framework.model.securityrules.PrincipalContext optional,
+                                String requestedTenant,
+                                Supplier<com.e2eq.framework.model.securityrules.PrincipalContext> selecting) {
+        String[] roles = optional.getRoles() == null ? new String[0] : optional.getRoles();
+        if (requestedTenant != null && !requestedTenant.isBlank()) {
+            return roles;
+        }
+        if (roles.length == 1 && com.e2eq.framework.model.security.UserRealmRole.ROLE_EXTERNAL.equals(roles[0])) {
+            return roles;
+        }
+        com.e2eq.framework.model.securityrules.PrincipalContext selected;
+        try {
+            selected = selecting.get();
+        } catch (com.e2eq.framework.security.principal.RemotePrincipalResolutionException refused) {
+            if (refused.status() >= 500) {
+                throw refused;
+            }
+            Log.debugf("RolesAugmentor: no tenant selected without a request (%s): realm roles only", refused.code());
+            return roles;
+        }
+        if (selected == null || selected.getRoles() == null
+                || !java.util.Objects.equals(selected.getUserId(), optional.getUserId())
+                || !java.util.Objects.equals(selected.getDefaultRealm(), optional.getDefaultRealm())) {
+            return roles;
+        }
+        return selected.getRoles();
     }
 
     private String header(io.vertx.ext.web.RoutingContext routing, String name) {
@@ -383,6 +434,7 @@ public class RolesAugmentor implements SecurityIdentityAugmentor {
                                                         io.vertx.ext.web.RoutingContext routing) {
         QuarkusSecurityIdentity.Builder builder = withoutTokenRoles(identity);
         com.e2eq.framework.model.securityrules.PrincipalContext principal;
+        String[] coarse;
         try {
             IdentityOnlyAccessTokens.Target target = IdentityOnlyAccessTokens.requireResolvable(trustTokenClaims,
                     configured(sessionApplicationId), identityAuthorityApplicationId(), principalContextResolver);
@@ -392,6 +444,10 @@ public class RolesAugmentor implements SecurityIdentityAugmentor {
             // requested tenant, optional; SecurityFilter resolves again with its own selection.
             principal = IdentityOnlyAccessTokens.resolve(principalContextResolver, token, target, realm,
                     header(routing, "X-Tenant-Id"), name -> header(routing, name), true).context();
+            String finalRealm = realm;
+            coarse = coarseRoles(principal, header(routing, "X-Tenant-Id"),
+                    () -> IdentityOnlyAccessTokens.resolve(principalContextResolver, token, target, finalRealm,
+                            header(routing, "X-Tenant-Id"), name -> header(routing, name), false).context());
         } catch (RuntimeException refused) {
             Log.debugf("RolesAugmentor: identity-only token for %s not resolved: %s",
                     identity.getPrincipal().getName(), refused.getMessage());
@@ -404,7 +460,7 @@ public class RolesAugmentor implements SecurityIdentityAugmentor {
             }
             return builder.build();
         }
-        builder.addRoles(roleSet(principal.getRoles() == null ? new String[0] : principal.getRoles()));
+        builder.addRoles(roleSet(coarse));
         builder.addRole("user");
         if (principal.getDefaultRealm() != null && !principal.getDefaultRealm().isBlank()) {
             builder.addAttribute(com.e2eq.framework.model.securityrules.PrincipalIdentityAttributes.ROLES_REALM,
