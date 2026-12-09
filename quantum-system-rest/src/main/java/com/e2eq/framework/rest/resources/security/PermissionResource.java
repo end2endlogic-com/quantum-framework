@@ -88,6 +88,59 @@ public class PermissionResource {
                       .orElse(ruleContext.getDefaultRealm());
    }
 
+   /** The action a platform policy must allow for a caller to inspect any identity in any realm. */
+   static final String INSPECT_AREA = "system";
+   static final String INSPECT_DOMAIN = "permission";
+   static final String INSPECT_ACTION = "inspect";
+
+   /**
+    * Whether the caller's platform roles (on its credential, or in the system realm; never from its
+    * token or another realm) are allowed {@code system/permission/inspect} by policy in the platform
+    * realm. Only an unscoped allow counts: a rule with a filter (a tenant admin's rules are scoped to
+    * their own tenant) answers a different question, and the realm-admin check below decides those.
+    */
+   boolean platformPolicyAllowsInspection(PrincipalContext caller) {
+      if (caller == null) {
+         return false;
+      }
+      Set<String> roles = accessInviteService.platformRoles(caller);
+      if (roles.isEmpty()) {
+         return false;
+      }
+      String platformRealm = accessInviteService.platformRealm();
+      PrincipalContext platform = new PrincipalContext.Builder()
+              .withDefaultRealm(platformRealm)
+              .withDataDomain(caller.getDataDomain())
+              .withUserId(caller.getUserId())
+              .withRoles(roles.toArray(new String[0]))
+              .withScope(caller.getScope() != null ? caller.getScope() : "AUTHENTICATED")
+              .build();
+      ResourceContext inspect = new ResourceContext.Builder()
+              .withRealm(platformRealm)
+              .withArea(INSPECT_AREA)
+              .withFunctionalDomain(INSPECT_DOMAIN)
+              .withAction(INSPECT_ACTION)
+              .build();
+      SecurityCheckResponse decision = ruleContext.checkRules(platform, inspect);
+      return unscopedAllow(decision);
+   }
+
+   static boolean unscopedAllow(SecurityCheckResponse decision) {
+      if (decision == null || decision.getFinalEffect() != RuleEffect.ALLOW || decision.getWinningRuleName() == null) {
+         return false;
+      }
+      return decision.getMatchedRuleResults().stream()
+              .map(RuleResult::getRule)
+              .filter(rule -> rule != null && decision.getWinningRuleName().equals(rule.getName()))
+              .findFirst()
+              .map(rule -> isBlank(rule.getAndFilterString()) && isBlank(rule.getOrFilterString()))
+              .orElse(false);
+   }
+
+   private static boolean isBlank(String value) {
+      return value == null || value.isBlank();
+   }
+
    /** Authorize before any target role, credential, profile or group resolution. */
    private void requireInspection(String identity, String realm, String tenant, String[] extraRoles) {
       PrincipalContext caller = SecurityContext.getPrincipalContext().orElse(null);
@@ -97,6 +150,9 @@ public class PermissionResource {
               : new HashSet<>(Arrays.asList(caller.getRoles()));
       boolean heldExtras = extraRoles == null || held.containsAll(Arrays.asList(extraRoles));
       if (self && heldExtras) {
+         return;
+      }
+      if (platformPolicyAllowsInspection(caller)) {
          return;
       }
       if (accessInviteService.mayInspectPermissions(realm, identity, tenant)) {
