@@ -105,9 +105,9 @@ class RolesAugmentorApplicationRoleTest {
     }
 
     @Test
-    void anOutsiderGetsOnlyTheOutsiderRolesOfTheSelectedTenant() {
-        // alice is an outsider in tenant-b, the binding's default: her own binding role counts, but
-        // neither her realm roles nor a group's binding role (exactly as SecurityFilter's principal).
+    void anOutsiderGainsOnlyItsOwnBindingRoleFromTheSelectedTenant() {
+        // alice is an outsider in tenant-b, the binding's default: her own binding role is added to
+        // the gate, a group's binding role and the reserved external role are not.
         subject = "sub-alice";
         world.declare(PrincipalFixture.APP, "planner-user", "planner-admin");
         world.install(PrincipalFixture.APP, "pooled", "tenant-b");
@@ -118,7 +118,51 @@ class RolesAugmentorApplicationRoleTest {
 
         SecurityIdentity augmented = augment(Map.of("X-Realm", "pooled"), PrincipalFixture.APP);
 
-        assertEquals(Set.of("external", "planner-user", "user"), augmented.getRoles());
+        assertTrue(augmented.hasRole("planner-user"), augmented.getRoles().toString());
+        assertFalse(augmented.hasRole("planner-admin"), augmented.getRoles().toString());
+    }
+
+    @Test
+    void aReservedRoleOfTheSelectedTenantNeverReachesTheGate() {
+        // F1: a platform-exempt operation's principal carries the tenant-optional roles; the gate may
+        // add an application's own roles, never admin, system, user, external or administration roles.
+        var optional = new com.e2eq.framework.model.securityrules.PrincipalContext.Builder()
+                .withUserId("u").withDefaultRealm("r").withRoles(new String[]{"pool-user"}).build();
+        var selected = new com.e2eq.framework.model.securityrules.PrincipalContext.Builder()
+                .withUserId("u").withDefaultRealm("r").withRoles(new String[]{
+                        "pool-user", "admin", "Admin", "system", "external", "TenantAdmin", "platformAdmin",
+                        "anonymous", "workspace-admin"}).build();
+
+        String[] roles = RolesAugmentor.coarseRoles(optional, null, () -> selected);
+
+        assertEquals(List.of("pool-user", "workspace-admin"), List.of(roles));
+    }
+
+    @Test
+    void aSelectingAnswerForAnotherIdentityOrRealmAddsNothing() {
+        var optional = new com.e2eq.framework.model.securityrules.PrincipalContext.Builder()
+                .withUserId("u").withDefaultRealm("r").withRoles(new String[]{"pool-user"}).build();
+        var otherRealm = new com.e2eq.framework.model.securityrules.PrincipalContext.Builder()
+                .withUserId("u").withDefaultRealm("other").withRoles(new String[]{"workspace-admin"}).build();
+
+        assertEquals(List.of("pool-user"), List.of(RolesAugmentor.coarseRoles(optional, null, () -> otherRealm)));
+    }
+
+    @Test
+    void anUnansweredSelectingQuestionKeepsTheTenantOptionalRolesOnEveryPath() {
+        // F2/F3: remote and identity-only agree: an unavailable or failed selecting question narrows the
+        // gate to the tenant-optional roles; it never refuses the request itself.
+        var optional = new com.e2eq.framework.model.securityrules.PrincipalContext.Builder()
+                .withUserId("u").withDefaultRealm("r").withRoles(new String[]{"pool-user"}).build();
+        for (RuntimeException failure : List.<RuntimeException>of(
+                com.e2eq.framework.security.principal.RemotePrincipalResolutionException.unavailable("down"),
+                com.e2eq.framework.security.principal.RemotePrincipalResolutionException.of(
+                        com.e2eq.framework.security.principal.PrincipalResolutionError.TENANT_SELECTION_REQUIRED, "several"),
+                new IllegalStateException("directory"))) {
+            assertEquals(List.of("pool-user"), List.of(RolesAugmentor.coarseRoles(optional, null, () -> {
+                throw failure;
+            })), failure.toString());
+        }
     }
 
     @Test
@@ -152,12 +196,13 @@ class RolesAugmentorApplicationRoleTest {
     }
 
     @Test
-    void anUnavailableSelectingAnswerLeavesNoRoles() {
+    void anUnavailableSelectingAnswerKeepsOnlyTheTenantOptionalRoles() {
         unavailableWhenSelecting = true;
 
         SecurityIdentity augmented = augment(Map.of());
 
-        assertTrue(augmented.getRoles().isEmpty(), augmented.getRoles().toString());
+        assertTrue(augmented.hasRole("user"), augmented.getRoles().toString());
+        assertFalse(augmented.hasRole("workspace-admin"), augmented.getRoles().toString());
     }
 
     // --- harness ---------------------------------------------------------------------------
