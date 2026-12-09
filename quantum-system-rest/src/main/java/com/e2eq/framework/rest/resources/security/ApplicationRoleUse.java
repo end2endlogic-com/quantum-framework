@@ -20,7 +20,8 @@ import java.util.TreeSet;
  * than from its declaration alone:
  * <ul>
  *   <li>{@code DECLARED}: the application's own {@code roles};</li>
- *   <li>{@code ASSIGNMENT}: the roles of active realm assignments that grant the application;</li>
+ *   <li>{@code ASSIGNMENT}: the roles of active realm assignments that grant the application (an
+ *       unaccepted invitation or a suspended membership gives none);</li>
  *   <li>{@code CREDENTIAL}: the flat credential roles of the people those assignments name;</li>
  *   <li>{@code POLICY}: role policies scoped to the application, or to every application, in a realm
  *       where it runs, plus the framework's default policies.</li>
@@ -63,9 +64,27 @@ final class ApplicationRoleUse {
 
    private ApplicationRoleUse() {}
 
-   /** The realms the application runs in: its declared tenancy realms and the realms of the assignments granting it. */
+   /**
+    * The assignments that hold today: active, or legacy rows with no status. An invitation not yet
+    * accepted and a suspended membership give nobody a role.
+    */
+   static List<UserRealmRole> active(Collection<UserRealmRole> assignments) {
+      List<UserRealmRole> active = new ArrayList<>();
+      for (UserRealmRole assignment : assignments) {
+         String status = assignment == null ? null : trim(assignment.getStatus());
+         if (assignment != null && (status == null || UserRealmRole.STATUS_ACTIVE.equalsIgnoreCase(status))) {
+            active.add(assignment);
+         }
+      }
+      return active;
+   }
+
+   /**
+    * The realms the application runs in: its declared tenancy realms and the realms of the assignments
+    * granting it. Compared without case, as the rule engine matches a policy's realm.
+    */
    static Set<String> realmsOf(Application application, Collection<UserRealmRole> grantingAssignments) {
-      Set<String> realms = new TreeSet<>();
+      Set<String> realms = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
       if (application.getTenancy() != null && application.getTenancy().getRealms() != null) {
          application.getTenancy().getRealms().forEach(realm -> add(realms, realm));
       }
@@ -126,7 +145,10 @@ final class ApplicationRoleUse {
       return response;
    }
 
-   /** A role policy for this application (or every application) in a realm it runs in, or in every realm. */
+   /**
+    * A role policy for this application (or every application) in a realm it runs in, or in every realm.
+    * Application and realm compare without case, as {@code PolicyRepo} matches them at runtime.
+    */
    static boolean governs(Policy policy, String applicationId, Set<String> realms) {
       if (!scopedTo(policy, applicationId)) return false;
       String realm = trim(policy.getRealmRefName());
@@ -136,11 +158,11 @@ final class ApplicationRoleUse {
    private static boolean scopedTo(Policy policy, String applicationId) {
       if (policy.getPrincipalType() != null && policy.getPrincipalType() != Policy.PrincipalType.ROLE) return false;
       String scope = trim(policy.getApplicationId());
-      return scope == null || WILDCARD.equals(scope) || scope.equals(applicationId);
+      return scope == null || WILDCARD.equals(scope) || scope.equalsIgnoreCase(applicationId);
    }
 
    private static String scopeOf(Policy policy, String applicationId) {
-      return applicationId.equals(trim(policy.getApplicationId())) ? "APPLICATION" : "ALL_APPLICATIONS";
+      return applicationId.equalsIgnoreCase(trim(policy.getApplicationId())) ? "APPLICATION" : "ALL_APPLICATIONS";
    }
 
    /** The roles a role policy names: its principal, and the identity of each of its rules. */

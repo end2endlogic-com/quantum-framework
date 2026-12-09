@@ -121,8 +121,14 @@ public class PermissionResource {
               .withRoles(roles.toArray(new String[0]))
               .withScope(caller.getScope() != null ? caller.getScope() : "AUTHENTICATED")
               .build();
+      // Decided under the application the request runs as, so application-scoped authorization
+      // (quantum.security.policy-scope.require-application) has a scope to resolve.
+      String applicationId = SecurityContext.getResourceContext().map(ResourceContext::getApplicationId)
+              .filter(id -> !isBlank(id))
+              .orElse(caller.getApplicationId());
       ResourceContext inspect = new ResourceContext.Builder()
               .withRealm(platformRealm)
+              .withApplicationId(applicationId)
               .withArea(INSPECT_AREA)
               .withFunctionalDomain(INSPECT_DOMAIN)
               .withAction(INSPECT_ACTION)
@@ -131,16 +137,28 @@ public class PermissionResource {
       return unscopedAllow(decision);
    }
 
+   /**
+    * An ALLOW that no applicable rule narrows. The rule engine keeps the filters of every matched ALLOW
+    * rule, not only the winner's, so one filtered ALLOW anywhere in the decision scopes the answer to
+    * that filter and does not open inspection everywhere.
+    */
    static boolean unscopedAllow(SecurityCheckResponse decision) {
-      if (decision == null || decision.getFinalEffect() != RuleEffect.ALLOW || decision.getWinningRuleName() == null) {
+      if (decision == null || decision.getFinalEffect() != RuleEffect.ALLOW || decision.getMatchedRuleResults() == null) {
          return false;
       }
-      return decision.getMatchedRuleResults().stream()
-              .map(RuleResult::getRule)
-              .filter(rule -> rule != null && decision.getWinningRuleName().equals(rule.getName()))
-              .findFirst()
-              .map(rule -> isBlank(rule.getAndFilterString()) && isBlank(rule.getOrFilterString()))
-              .orElse(false);
+      boolean allowed = false;
+      for (RuleResult result : decision.getMatchedRuleResults()) {
+         if (result == null || result.getRule() == null
+                 || result.getDeterminedEffect() == RuleDeterminedEffect.NOT_APPLICABLE
+                 || result.getRule().getEffect() != RuleEffect.ALLOW) {
+            continue;
+         }
+         if (!isBlank(result.getRule().getAndFilterString()) || !isBlank(result.getRule().getOrFilterString())) {
+            return false;
+         }
+         allowed = true;
+      }
+      return allowed;
    }
 
    private static boolean isBlank(String value) {
@@ -669,15 +687,15 @@ public class PermissionResource {
       }
 
       String systemRealm = envConfigUtils.getSystemRealm();
-      List<UserRealmRole> granting = UserRealmRoleResource.assignmentsGrantingApplication(
-              userRealmRoleRepo.findAllWithIgnoreRules(systemRealm), app);
+      List<UserRealmRole> granting = ApplicationRoleUse.active(UserRealmRoleResource.assignmentsGrantingApplication(
+              userRealmRoleRepo.findAllWithIgnoreRules(systemRealm), app));
+      Set<String> people = new TreeSet<>();
+      granting.forEach(assignment -> { if (assignment.getUserId() != null) people.add(assignment.getUserId()); });
       Map<String, List<String>> credentialRoles = new TreeMap<>();
-      for (UserRealmRole assignment : granting) {
-         String userId = assignment.getUserId();
-         if (userId == null || credentialRoles.containsKey(userId)) continue;
-         credentialRoles.put(userId, credentialRepo.findByUserId(userId, systemRealm, true)
-                 .map(credential -> credential.getRoles() == null ? List.<String>of() : Arrays.asList(credential.getRoles()))
-                 .orElse(List.of()));
+      for (CredentialUserIdPassword credential : credentialRepo.findByUserIdsIgnoreRules(people, systemRealm)) {
+         if (credential.getUserId() != null && credential.getRoles() != null) {
+            credentialRoles.put(credential.getUserId(), Arrays.asList(credential.getRoles()));
+         }
       }
       // Policies are stored centrally in the system realm, each naming the realm it applies to.
       List<Policy> stored = policyRepo.getAllListIgnoreRules(systemRealm);

@@ -85,6 +85,18 @@ class PermissionInspectionPolicyTest {
     }
 
     @Test
+    void anEarlierFilteredAllowScopesTheDecisionEvenWhenAnUnfilteredRuleWins() {
+        RuleContext rules = new RuleContext();
+        Rule scoped = rule("system-inspects-own-tenant", "system", "system", "permission", "inspect",
+                "dataDomain.tenantId:${pTenantId}", -30);
+        scoped.setFinalRule(false);
+        Rule open = rule("system-inspects-permissions", "system", "system", "permission", "inspect", null, -20);
+        rules.addRule(scoped.getSecurityURI().getHeader(), scoped);
+        rules.addRule(open.getSecurityURI().getHeader(), open);
+        assertFalse(allows(rules, "system"), "the scoped allow's filter is kept on the decision");
+    }
+
+    @Test
     void noOneElseGetsPlatformInspection() {
         RuleContext rules = rules(true);
         assertFalse(allows(rules, "admin"), "a tenant admin's allow is scoped");
