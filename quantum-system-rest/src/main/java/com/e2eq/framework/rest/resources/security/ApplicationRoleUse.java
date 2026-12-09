@@ -34,6 +34,7 @@ final class ApplicationRoleUse {
    enum Source { DECLARED, ASSIGNMENT, CREDENTIAL, POLICY }
 
    /** A policy that names a role, and whether it is the application's own or applies to every application. */
+   @org.eclipse.microprofile.openapi.annotations.media.Schema(name = "ApplicationRolePolicy")
    public static class PolicyUse {
       public String refName;
       public String realm;
@@ -42,6 +43,7 @@ final class ApplicationRoleUse {
       public int rules;
    }
 
+   @org.eclipse.microprofile.openapi.annotations.media.Schema(name = "ApplicationRoleInUse")
    public static class RoleUse {
       public String name;
       public boolean declared;
@@ -51,6 +53,7 @@ final class ApplicationRoleUse {
       public List<PolicyUse> policies = new ArrayList<>();
    }
 
+   @org.eclipse.microprofile.openapi.annotations.media.Schema(name = "ApplicationRoleUse")
    public static class Response {
       public String applicationId;
       /** The realms whose assignments and policies were read. */

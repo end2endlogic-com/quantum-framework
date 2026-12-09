@@ -102,6 +102,18 @@ class ApplicationRoleUseTest {
         });
     }
 
+    @Test
+    void theAnswerHasContractNamesNotBareClassNames() {
+        assertEquals("ApplicationRoleUse", schemaName(ApplicationRoleUse.Response.class));
+        assertEquals("ApplicationRoleInUse", schemaName(ApplicationRoleUse.RoleUse.class));
+        assertEquals("ApplicationRolePolicy", schemaName(ApplicationRoleUse.PolicyUse.class));
+    }
+
+    private static String schemaName(Class<?> type) {
+        var schema = type.getAnnotation(org.eclipse.microprofile.openapi.annotations.media.Schema.class);
+        return schema == null ? null : schema.name();
+    }
+
     private static Map<String, ApplicationRoleUse.RoleUse> byName(ApplicationRoleUse.Response answer) {
         return answer.roles.stream().collect(java.util.stream.Collectors.toMap(role -> role.name, role -> role));
     }
