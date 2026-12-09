@@ -59,6 +59,28 @@ class ApplicationRoleUseTest {
     }
 
     @Test
+    void onlyActiveAssignmentsGiveRoles() {
+        UserRealmRole invited = assignment("carol", "docaudit-D1", "auditor");
+        invited.setStatus(UserRealmRole.STATUS_INVITED);
+        UserRealmRole suspended = assignment("dan", "docaudit-D1", "auditor");
+        suspended.setStatus(UserRealmRole.STATUS_SUSPENDED);
+        UserRealmRole active = assignment("erin", "docaudit-D1", "user");
+        active.setStatus(UserRealmRole.STATUS_ACTIVE);
+        UserRealmRole legacy = assignment("finn", "docaudit-D1", "user");
+        assertEquals(List.of(active, legacy), ApplicationRoleUse.active(List.of(invited, suspended, active, legacy)));
+    }
+
+    @Test
+    void policiesMatchTheApplicationAndRealmWithoutCase() {
+        Application app = application(List.of(), List.of("docaudit-D1"));
+        ApplicationRoleUse.Response answer = ApplicationRoleUse.of(app, List.of(), Map.of(),
+                List.of(policy("SHOUTED", "auditor", "DOC-AUDIT", "DOCAUDIT-D1")), List.of());
+        ApplicationRoleUse.RoleUse auditor = byName(answer).get("auditor");
+        assertNotNull(auditor, "the rule engine matches this policy, so the answer lists it");
+        assertEquals("APPLICATION", auditor.policies.get(0).scope);
+    }
+
+    @Test
     void declaredRolesAreMarkedEvenWhenNobodyHoldsThem() {
         ApplicationRole reviewer = new ApplicationRole();
         reviewer.setName("reviewer");
@@ -100,6 +122,18 @@ class ApplicationRoleUseTest {
             assertEquals(ApplicationAccessException.Code.PERMISSION_INSPECTION_FORBIDDEN, refused.code());
             return null;
         });
+    }
+
+    @Test
+    void theAnswerHasContractNamesNotBareClassNames() {
+        assertEquals("ApplicationRoleUse", schemaName(ApplicationRoleUse.Response.class));
+        assertEquals("ApplicationRoleInUse", schemaName(ApplicationRoleUse.RoleUse.class));
+        assertEquals("ApplicationRolePolicy", schemaName(ApplicationRoleUse.PolicyUse.class));
+    }
+
+    private static String schemaName(Class<?> type) {
+        var schema = type.getAnnotation(org.eclipse.microprofile.openapi.annotations.media.Schema.class);
+        return schema == null ? null : schema.name();
     }
 
     private static Map<String, ApplicationRoleUse.RoleUse> byName(ApplicationRoleUse.Response answer) {
