@@ -196,6 +196,23 @@ public class RuleContext {
         return AuthorizationDecisions.parse(authorizationDecisions);
     }
 
+    /**
+     * The provider that decides this application's access, or null when it decides locally: the
+     * sign-in provider, when that provider can decide and the setting is {@code delegated}.
+     */
+    public AuthorizationProvider decidingProvider() {
+        AuthorizationDecisions configured = authorizationDecisions();
+        AuthProvider selected = authProviderFactory == null ? null : authProviderFactory.getAuthProvider();
+        return selected instanceof AuthorizationProvider provider && configured == AuthorizationDecisions.DELEGATED
+                ? provider
+                : null;
+    }
+
+    /** Where access is actually decided as this application runs: the setting, as the sign-in provider allows. */
+    public AuthorizationDecisions effectiveAuthorizationDecisions() {
+        return decidingProvider() == null ? AuthorizationDecisions.LOCAL : AuthorizationDecisions.DELEGATED;
+    }
+
     // Policy for handling rules with filters when no concrete resource is provided on single-resource checks
     // Values: DEFER (legacy-compatible, default), CONSERVATIVE_NA (strict)
     @ConfigProperty(name = "security.rules.noResourceFilterPolicy", defaultValue = "DEFER")
@@ -1323,11 +1340,8 @@ public class RuleContext {
             Object resourceInstance,
             @NotNull RuleEffect defaultFinalEffect) {
 
-        AuthProvider selectedProvider = authProviderFactory == null
-                ? null
-                : authProviderFactory.getAuthProvider();
-        if (selectedProvider instanceof AuthorizationProvider authorizationProvider
-                && authorizationDecisions() == AuthorizationDecisions.DELEGATED) {
+        AuthorizationProvider authorizationProvider = decidingProvider();
+        if (authorizationProvider != null) {
             SecurityCheckResponse delegated = authorizationProvider.checkRules(
                     pcontext,
                     rcontext,
@@ -1337,7 +1351,7 @@ public class RuleContext {
                     getEvalModeForThread());
             if (delegated == null) {
                 throw new IllegalStateException(
-                        "Authorization provider returned no decision: " + selectedProvider.getName());
+                        "Authorization provider returned no decision: " + authorizationProvider.getName());
             }
             return delegated;
         }

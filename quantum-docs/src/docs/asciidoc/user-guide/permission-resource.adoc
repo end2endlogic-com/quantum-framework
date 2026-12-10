@@ -103,6 +103,21 @@ The answer is `{applicationId, realms, roles: [{name, declared, sources, holders
 
 Who holds what is cross-realm inspection, so only a caller whose platform roles are allowed `system/permission/inspect` may ask (see _Who may inspect permissions_). Anyone else gets `403 PERMISSION_INSPECTION_FORBIDDEN` before anything is read. The other answers are `400` without `applicationId` and `404 APPLICATION_UNKNOWN` for an application this service does not know.
 
+=== GET /system/permissions/decisions: where this application decides access
+
+`GET /system/permissions/decisions` (operation `getAuthorizationDecisions`) says where the application answering decides access. Any signed-in caller may ask.
+
+[source,json]
+----
+{ "decisions": "local", "configured": "local", "signInProvider": "quantum-auth-service" }
+----
+
+* `decisions`: `local` when this application's own policies decide, `delegated` when its sign-in provider (Quantum Auth) decides every check.
+* `configured`: the `quantum.authorization.decisions` setting. A sign-in provider that cannot decide makes `decisions` `local` whatever the setting.
+* `signInProvider`: the selected provider's name.
+
+An administration tool asks the running application this first. For `local` it reads the application's vocabulary, policies and evaluation from the application itself; for `delegated` it reads them from Quantum Auth. An application that does not serve this read is on an older framework and has not reported its model.
+
 === POST /system/permissions/check
 Performs a server-side permission check for a single request using the named identity and an optional data domain (organization/account/tenant/segment/owner). Data-domain fields that are omitted fall back to the caller's own principal.
 

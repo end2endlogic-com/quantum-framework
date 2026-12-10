@@ -95,6 +95,26 @@ class RuleContextAuthorizationProviderTest {
         assertEquals(0, calls.get());
     }
 
+    @Test
+    void theEffectivePlaceFollowsTheSettingWhenTheProviderCanDecide() {
+        RuleContext ruleContext = new RuleContext();
+        ruleContext.authProviderFactory = new StubAuthProviderFactory(
+                new StubAuthorizationProvider(new AtomicInteger(), new SecurityCheckResponse()));
+
+        assertEquals(RuleContext.AuthorizationDecisions.DELEGATED, ruleContext.effectiveAuthorizationDecisions());
+        ruleContext.authorizationDecisions = "local";
+        assertEquals(RuleContext.AuthorizationDecisions.LOCAL, ruleContext.effectiveAuthorizationDecisions());
+    }
+
+    @Test
+    void aProviderThatCannotDecideMakesDecisionsLocalWhateverTheSetting() {
+        RuleContext ruleContext = new RuleContext();
+        ruleContext.authProviderFactory = new StubAuthProviderFactory(null);
+
+        assertEquals(RuleContext.AuthorizationDecisions.DELEGATED, ruleContext.authorizationDecisions());
+        assertEquals(RuleContext.AuthorizationDecisions.LOCAL, ruleContext.effectiveAuthorizationDecisions());
+    }
+
     private static PrincipalContext principal() {
         return new PrincipalContext.Builder()
                 .withDefaultRealm("acme")

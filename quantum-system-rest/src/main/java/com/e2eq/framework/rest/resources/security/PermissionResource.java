@@ -607,6 +607,46 @@ public class PermissionResource {
       return Response.ok(shapeVocabulary(areaDomainActions, includeActions)).build();
    }
 
+   /** Where this application decides access; see {@code quantum.authorization.decisions}. */
+   @org.eclipse.microprofile.openapi.annotations.media.Schema(name = "AuthorizationDecisionsReport")
+   public static class AuthorizationDecisionsReport {
+      /** Where access is actually decided as this application runs: {@code local} or {@code delegated}. */
+      public String decisions;
+      /** The {@code quantum.authorization.decisions} setting, as configured. */
+      public String configured;
+      /** The sign-in provider's name, or null when none is selected. */
+      public String signInProvider;
+   }
+
+   /**
+    * Where this application decides access: {@code delegated} when it asks its sign-in provider (Quantum
+    * Auth) on every check, {@code local} when it decides from its own policies. Administrators read this
+    * to know whether this application or Quantum Auth holds the policies and vocabulary in force.
+    */
+   @GET
+   @Path("/decisions")
+   @Produces(MediaType.APPLICATION_JSON)
+   @Authenticated
+   @SecurityRequirement(name = "bearerAuth")
+   @org.eclipse.microprofile.openapi.annotations.Operation(operationId = "getAuthorizationDecisions",
+           summary = "Where this application decides access",
+           description = "local: this application's own policies decide; delegated: its sign-in provider decides. "
+                   + "configured is the quantum.authorization.decisions setting; a sign-in provider that cannot "
+                   + "decide makes the answer local whatever the setting.")
+   @org.eclipse.microprofile.openapi.annotations.responses.APIResponse(responseCode = "200", description = "Where access is decided",
+           content = @org.eclipse.microprofile.openapi.annotations.media.Content(mediaType = MediaType.APPLICATION_JSON,
+                   schema = @org.eclipse.microprofile.openapi.annotations.media.Schema(
+                           implementation = AuthorizationDecisionsReport.class)))
+   public Response authorizationDecisions() {
+      AuthorizationDecisionsReport report = new AuthorizationDecisionsReport();
+      report.decisions = ruleContext.effectiveAuthorizationDecisions().name().toLowerCase(Locale.ROOT);
+      report.configured = ruleContext.authorizationDecisions().name().toLowerCase(Locale.ROOT);
+      com.e2eq.framework.model.auth.AuthProvider provider =
+              authProviderFactory == null ? null : authProviderFactory.getAuthProvider();
+      report.signInProvider = provider == null ? null : provider.getName();
+      return Response.ok(report).build();
+   }
+
    /**
     * The functional areas an application owns, as registered with this service (its identity
     * contribution's {@code functionalArea} rows). {@code applicationId} is required: an area belongs
