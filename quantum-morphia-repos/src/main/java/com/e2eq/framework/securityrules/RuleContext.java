@@ -163,6 +163,39 @@ public class RuleContext {
     @ConfigProperty(name = "quantum.security.rules.requestCache.enabled", defaultValue = "true")
     boolean requestCacheEnabled;
 
+    /**
+     * Where this application's access decisions are made when its sign-in provider can also
+     * decide (an {@link AuthorizationProvider}, such as Quantum Auth in remote mode):
+     * <ul>
+     *   <li>{@code delegated} (default): ask that provider, as before;</li>
+     *   <li>{@code local}: decide here, from this application's own policies, while sign-in and
+     *       role resolution still go through the provider.</li>
+     * </ul>
+     * A provider that cannot decide is unaffected: decisions are local either way. Any other value
+     * stops startup; there is no fallback from one model to the other.
+     */
+    @ConfigProperty(name = "quantum.authorization.decisions", defaultValue = "delegated")
+    String authorizationDecisions = "delegated";
+
+    /** The two places an access decision can be made; see {@code quantum.authorization.decisions}. */
+    public enum AuthorizationDecisions {
+        DELEGATED, LOCAL;
+
+        /** The configured value, or IllegalStateException naming the bad value. */
+        public static AuthorizationDecisions parse(String configured) {
+            String value = configured == null ? "" : configured.trim();
+            if ("delegated".equalsIgnoreCase(value)) return DELEGATED;
+            if ("local".equalsIgnoreCase(value)) return LOCAL;
+            throw new IllegalStateException("quantum.authorization.decisions must be 'delegated' or 'local', not '"
+                    + configured + "'");
+        }
+    }
+
+    /** The configured decision place, or IllegalStateException naming the bad value. */
+    public AuthorizationDecisions authorizationDecisions() {
+        return AuthorizationDecisions.parse(authorizationDecisions);
+    }
+
     // Policy for handling rules with filters when no concrete resource is provided on single-resource checks
     // Values: DEFER (legacy-compatible, default), CONSERVATIVE_NA (strict)
     @ConfigProperty(name = "security.rules.noResourceFilterPolicy", defaultValue = "DEFER")
@@ -1293,7 +1326,8 @@ public class RuleContext {
         AuthProvider selectedProvider = authProviderFactory == null
                 ? null
                 : authProviderFactory.getAuthProvider();
-        if (selectedProvider instanceof AuthorizationProvider authorizationProvider) {
+        if (selectedProvider instanceof AuthorizationProvider authorizationProvider
+                && authorizationDecisions() == AuthorizationDecisions.DELEGATED) {
             SecurityCheckResponse delegated = authorizationProvider.checkRules(
                     pcontext,
                     rcontext,

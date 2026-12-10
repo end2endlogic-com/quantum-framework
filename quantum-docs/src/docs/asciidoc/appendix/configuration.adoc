@@ -199,6 +199,10 @@ Rule evaluation (`RuleContext`) has its own switches:
 |===
 |Property |Default |Description
 
+|`quantum.authorization.decisions`
+|`delegated`
+|Where access is decided when the sign-in provider can also decide (Quantum Auth with `auth.provider=quantum-auth-service`). `delegated` asks that provider on every check (`GET /v1/authz/filter`), as before. `local` decides in this application from its own policies, functional areas and functional domains, while sign-in and role resolution still go through the provider; the application must then seed its own policies. A provider that cannot decide is unaffected. Any other value stops startup.
+
 |`quantum.security.scripting.enabled`
 |`true`
 |Allows script conditions in rules.
