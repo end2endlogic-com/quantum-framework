@@ -85,6 +85,42 @@ class ApplicationDeclarationValidatorTest {
    }
 
    @Test
+   void aLocalApplicationDeclaresRolesWithoutPoliciesHere() {
+      Application app = planner().application();
+      app.setAuthorizationDecisions("local");
+      app.getRoles().add(role("planner-auditor"));
+      // Only the role names: the policies stay with the application, which decides.
+      Declaration rolesOnly = new Declaration(app, List.of(), List.of(), List.of());
+      List<Diagnostic> out = ApplicationDeclarationValidator.validate(rolesOnly, PLATFORM, VocabularyEnforcement.REFUSE);
+      assertTrue(out.isEmpty(), out.toString());
+   }
+
+   @Test
+   void aLocalApplicationStillGetsEveryOtherRoleCheck() {
+      Application app = planner().application();
+      app.setAuthorizationDecisions("LOCAL");
+      app.getRoles().add(role("admin"));
+      app.getRoles().add(role("planner-user"));
+      app.setOwnerRoles(List.of("boss"));
+      Declaration rolesOnly = new Declaration(app, List.of(), List.of(), List.of());
+      List<Code> codes = ApplicationDeclarationValidator.validate(rolesOnly, PLATFORM, VocabularyEnforcement.REFUSE)
+            .stream().map(Diagnostic::code).toList();
+      assertTrue(codes.containsAll(List.of(Code.ROLE_RESERVED, Code.ROLE_DUPLICATE, Code.OWNER_ROLE_UNDECLARED)), codes.toString());
+      assertFalse(codes.contains(Code.ROLE_UNUSED), codes.toString());
+   }
+
+   @Test
+   void anUnknownDecisionPlaceIsRefusedAndKeepsTheRoleCheck() {
+      Declaration d = planner();
+      d.application().setAuthorizationDecisions("lcoal");
+      d.application().getRoles().add(role("planner-auditor"));
+      List<Code> codes = ApplicationDeclarationValidator.validate(d, PLATFORM, VocabularyEnforcement.REFUSE)
+            .stream().map(Diagnostic::code).toList();
+      assertTrue(codes.contains(Code.AUTHORIZATION_DECISIONS_INVALID), codes.toString());
+      assertTrue(codes.contains(Code.ROLE_UNUSED), codes.toString());
+   }
+
+   @Test
    void unknownGrantableByIsRefused() {
       Declaration d = planner();
       d.application().getRoles().get(0).setGrantableBy(List.of("anyone"));
