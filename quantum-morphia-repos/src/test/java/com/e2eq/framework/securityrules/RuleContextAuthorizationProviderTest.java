@@ -15,7 +15,10 @@ import org.junit.jupiter.api.Test;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RuleContextAuthorizationProviderTest {
 
@@ -52,6 +55,66 @@ class RuleContextAuthorizationProviderTest {
 
         assertSame(expected, actual);
         assertEquals(1, calls.get());
+    }
+
+    @Test
+    void delegatedIsTheDefault() {
+        assertEquals(RuleContext.AuthorizationDecisions.DELEGATED, new RuleContext().authorizationDecisions());
+    }
+
+    @Test
+    void localDecisionsNeverAskTheProvider() {
+        AtomicInteger calls = new AtomicInteger();
+        SecurityCheckResponse providerAnswer = new SecurityCheckResponse();
+        providerAnswer.setFinalEffect(RuleEffect.ALLOW);
+        providerAnswer.setDecision("ALLOW");
+
+        RuleContext ruleContext = new RuleContext();
+        ruleContext.authProviderFactory = new StubAuthProviderFactory(new StubAuthorizationProvider(calls, providerAnswer));
+        ruleContext.authorizationDecisions = "local";
+
+        SecurityCheckResponse actual = ruleContext.checkRules(principal(), resource());
+
+        assertEquals(0, calls.get(), "a local application must not ask the provider");
+        assertNotSame(providerAnswer, actual);
+        // No local policy allows this, so the local answer is the default DENY.
+        assertEquals(RuleEffect.DENY, actual.getFinalEffect());
+    }
+
+    @Test
+    void anUnknownDecisionPlaceIsRefusedNotGuessed() {
+        AtomicInteger calls = new AtomicInteger();
+        RuleContext ruleContext = new RuleContext();
+        ruleContext.authProviderFactory = new StubAuthProviderFactory(new StubAuthorizationProvider(calls, new SecurityCheckResponse()));
+        ruleContext.authorizationDecisions = "lcoal";
+
+        IllegalStateException refused = assertThrows(IllegalStateException.class,
+                () -> ruleContext.checkRules(principal(), resource()));
+
+        assertTrue(refused.getMessage().contains("'lcoal'"), refused.getMessage());
+        assertEquals(0, calls.get());
+    }
+
+    private static PrincipalContext principal() {
+        return new PrincipalContext.Builder()
+                .withDefaultRealm("acme")
+                .withApplicationId("scheduler")
+                .withDataDomain(new DataDomain("acme", "acme", "acme", 0, "alice@example.com"))
+                .withUserId("alice@example.com")
+                .withRoles(new String[]{"user"})
+                .withScope("AUTHENTICATED")
+                .build();
+    }
+
+    private static ResourceContext resource() {
+        return new ResourceContext.Builder()
+                .withRealm("acme")
+                .withApplicationId("scheduler")
+                .withArea("scheduler")
+                .withFunctionalDomain("shift")
+                .withAction("create")
+                .withDataDomain(new DataDomain("acme", "acme", "acme", 0, "alice@example.com"))
+                .build();
     }
 
     private static final class StubAuthProviderFactory extends AuthProviderFactory {
