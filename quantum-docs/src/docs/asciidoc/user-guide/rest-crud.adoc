@@ -33,39 +33,38 @@ public class ProductResource extends BaseResource<Product, ProductRepo> {
 
 === Authorization Layers in REST CRUD
 
-Quantum combines static, identity-based checks with dynamic, domain-aware policy evaluation. In practice you will often use both:
+Every REST CRUD call is authorized by policy. The endpoint annotation only says whether a signed-in user is needed:
 
-1) Hard-coded permissions via annotations
+1) Endpoint annotations
 
-- Use standard Jakarta annotations like @RolesAllowed (or the framework’s @RoleAllow if present) on resource classes or methods to declare role-based checks that must pass before executing an endpoint.
-- These checks are fast and decisive. They rely on the caller’s roles as established by the current SecurityIdentity.
+- `@Authenticated` on application resources: a signed-in user is needed. The request still gets a principal context with the user's resolved roles, and every repository read and write the endpoint makes is checked against policy.
+- `@PermitAll` on public endpoints.
+- `@RolesAllowed` is an override for the rare endpoint that must require a role regardless of policy. It hard-codes the role into the service; do not use it as the normal way to grant access.
 
 Example:
 
 [source,java]
 ----
-import jakarta.annotation.security.RolesAllowed;
+import io.quarkus.security.Authenticated;
 
-@RolesAllowed({"ADMIN", "CATALOG_EDITOR"})
+@Authenticated
 @Path("/products")
 public class ProductResource extends BaseResource<Product, ProductRepo> {
-    // Only ADMIN or CATALOG_EDITOR can access all inherited CRUD endpoints
+    // Every inherited CRUD endpoint is checked against the caller's role policies
 }
 ----
 
-2) JWT groups and role mapping
+2) Where roles come from
 
-- When using the JWT provider, the token’s groups/roles claims are mapped into the Quarkus SecurityIdentity (see the Authentication guide).
-- Groups in JWT typically become roles on SecurityIdentity; these roles are what @RolesAllowed/@RoleAllow checks evaluate.
-- You can augment or transform roles using a SecurityIdentityAugmentor (see RolesAugmentor in the framework) to add derived roles based on claims or external lookups.
+- Roles are resolved per request for the verified identity from the application's records (the credential's roles, the user's realm assignment, user groups, application bindings), never from token claims. See xref:{doc-root}/user-guide/permissions.adoc#role-sources[How roles are defined for an identity].
 
-3) RuleContext layered authorization (dynamic policies)
+3) RuleContext authorization (policies)
 
-- After annotation checks pass, RuleContext evaluates domain-aware permissions. This layer can:
-  - Enforce DataDomain scoping (tenant/org/owner)
-  - Allow cross-tenant reads for specific functional areas when policy permits
-  - Contribute query predicates and projections to repositories
-- Think of @RolesAllowed/@RoleAllow as the coarse-grained gate, and RuleContext as the fine-grained, context-sensitive policy engine.
+- RuleContext evaluates the caller's role policies for every repository operation. This layer:
+  - Decides ALLOW or DENY for the area, domain and action
+  - Enforces DataDomain scoping (tenant/org/owner) through the rules' filters
+  - Contributes query predicates to repositories
+- A role needs one policy; most roles need one broad rule. See xref:{doc-root}/user-guide/permissions.adoc#role-based-security[Role-based security: static and dynamic].
 
 4) Quarkus SecurityIdentity and SecurityFilter
 
@@ -247,7 +246,7 @@ These endpoints are inherited by every resource that extends BaseResource. They 
 
 Authorization and scoping:
 
-- All CSV endpoints are protected by the same @RolesAllowed("user", "admin") checks as other CRUD operations.
+- All CSV endpoints are protected the same way as other CRUD operations: the caller must be signed in, and the caller's role policies apply.
 - RuleContext filters and DataDomain scoping apply the same way as list/find; exports stream only what the caller may see, and imports are saved under the same permissions.
 - The realm and domain context come from the caller's identity and application, the same as for CRUD. Do not send `X-Realm` on ordinary calls; it is an explicit override that needs authority (see <<realm-override-x-realm,Realm override>>).
 

@@ -832,11 +832,11 @@ Pick the credential by situation:
 
 | A user is present and your service acts as a proxy with its own credentials (a governed step such as activating an ontology after a steward approves it)
 | Your service token
-| `X-Tenant-Id` (and `X-Realm` across realms) for the target data; `X-Acting-On-Behalf-Of-UserId` to attribute the user, or `X-Impersonate-*` when the call must run as the user (requires impersonation rights). The user may also be named in the target's own request contract.
+| `X-Acting-On-Behalf-Of-UserId` (with `X-Tenant-Id` when the user has several tenants) from a `DELEGATING` service token: the call runs as the user, with the user's roles (see "Impersonation and delegation" above). Without it the call runs as your service. The user may also be named in the target's own request contract.
 
 | No user is present (scheduled, queued or replayed work)
 | Your service token
-| `X-Tenant-Id` naming the tenant and `X-Realm` naming its realm (required unless it is the system realm: a service token has no realm of its own); `X-Acting-On-Behalf-Of-UserId` to attribute the work
+| `X-Tenant-Id` naming the tenant and `X-Realm` naming its realm (required unless it is the system realm: a service token has no realm of its own). Add `X-Acting-On-Behalf-Of-UserId` from a `DELEGATING` service token only when the work must run with that user's permissions.
 |===
 
 ==== Forwarding the user's token
@@ -856,9 +856,9 @@ The receiving service builds the same `PrincipalContext` the user would get from
 * The forwarded token is the user's full-lifetime bearer. Forward it only within the application's own trust boundary, and never log it.
 ====
 
-==== Why not a service token with `X-Acting-On-Behalf-Of-*`?
+==== Forwarding the token or acting on behalf of the user?
 
-`X-Acting-On-Behalf-Of-*` is for attribution only (see the permissions guide). With a service token the request still runs as your service: without `X-Realm` it runs in the system realm, the tenant comes from `X-Tenant-Id`, and your service's roles apply. Use it only when no user is present.
+Both run the call with the user's roles. Forward the user's token when the target accepts it. Use a `DELEGATING` service token with `X-Acting-On-Behalf-Of-UserId` when it does not (another application), when no user token is at hand, or when your application acts for an identity it created itself. The target must use the remote principal source: Auth resolves the acted-for identity as if it had signed in to the same application and records your service as the actor. A target on the local credential path refuses it. A non-delegating service token, or a header the resolver cannot honour, is refused `DELEGATION_NOT_ALLOWED`; it never silently runs as your service. Only the legacy signed-claims path (`quantum.auth.trust-token-claims=true`) treats the header as attribution while the service's own roles apply.
 
 === Generating RSA Key Pairs
 
