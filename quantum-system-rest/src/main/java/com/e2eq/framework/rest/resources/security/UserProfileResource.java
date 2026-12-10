@@ -32,6 +32,9 @@ public class UserProfileResource extends BaseResource<UserProfile, UserProfileRe
    @Inject
    protected CredentialRepo credentialRepo;
 
+   @Inject
+   protected com.e2eq.framework.service.access.CreatedUserRealmAssignment createdUserRealmAssignment;
+
    protected UserProfileResource (UserProfileRepo repo ) {
       super(repo);
    }
@@ -133,11 +136,33 @@ public class UserProfileResource extends BaseResource<UserProfile, UserProfileRe
                  .defaultTimezone(createUserRequest.getDefaultTimezone()!= null? createUserRequest.getDefaultTimezone() : "EST")
                  .build();
          up = repo.save(up);
+
+         // A user that can sign in but has no assignment in its realm is refused on every later
+         // request in a multi-tenant realm, so creating the user writes the assignment as well.
+         ensureRealmAssignment(createUserRequest, ocred.get());
       }
 
 
 
       return Response.ok(up).build();
 
+   }
+
+   private void ensureRealmAssignment(CreateUserRequest request, CredentialUserIdPassword credential) {
+      com.e2eq.framework.model.securityrules.PrincipalContext creator =
+            com.e2eq.framework.model.securityrules.SecurityContext.getPrincipalContext().orElse(null);
+      if (creator == null) {
+         return;
+      }
+      boolean creatorIsSystem = creator.getRoles() != null
+            && java.util.Arrays.stream(creator.getRoles()).anyMatch("system"::equalsIgnoreCase);
+      createdUserRealmAssignment.ensure(
+            request.getUserId(),
+            credential.getSubject(),
+            repo.getSecurityContextRealmId(),
+            request.getRoles(),
+            creator.getDataDomain(),
+            request.getDomainContext(),
+            creatorIsSystem);
    }
 }
