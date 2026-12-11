@@ -213,7 +213,7 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
 
         boolean isAuthenticatedEndPoint = isAuthenticatedEndpoint();
         if (isAuthenticatedEndPoint && Log.isDebugEnabled()) {
-            Log.debugf("@Authenticated endpoint detected: %s - setting contexts but bypassing policy checks",
+            Log.debugf("@Authenticated endpoint detected: %s - requiring sign-in; unmatched policy defaults to ALLOW",
                 requestContext.getUriInfo().getPath());
         }
 
@@ -243,12 +243,15 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
         SecurityContext.setResourceContext(resourceContext);
 
         // Pre-authorization check: enforce policy rules before endpoint execution
-        boolean skipPreAuth = isPermitAllEndPoint || isAuthenticatedEndPoint;
+        boolean skipPreAuth = isPermitAllEndPoint;
 
         // For system-level endpoints with bypassDataScoping=true, we trust Jakarta Security's
         // @RolesAllowed check and skip the policy rule evaluation entirely.
         // This avoids issues where rule matching depends on complex role resolution that may
         // differ between the permission check API and the actual request flow.
+        // Preserve this full bypass for @Authenticated too: these operations already
+        // admitted signed-in callers without policy checks; evaluating rules here would
+        // newly refuse them. Quarkus authentication and existing admission still apply.
         if (!skipPreAuth && isBypassDataScoping()) {
             if (Log.isInfoEnabled()) {
                 Log.infof("Bypassing policy rules for system operation: user=%s, area=%s, domain=%s, action=%s, " +
@@ -263,7 +266,9 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
         }
 
         if (!skipPreAuth && enforcePreAuth) {
-            enforcePreAuthorization(principalContext, resourceContext, requestContext);
+            enforcePreAuthorization(principalContext, resourceContext, requestContext,
+                    isAuthenticatedEndPoint ? com.e2eq.framework.model.securityrules.RuleEffect.ALLOW
+                            : com.e2eq.framework.model.securityrules.RuleEffect.DENY);
         }
 
         // Note: @PermitAll endpoints bypass policy checks at the Jakarta Security level,
@@ -1931,13 +1936,12 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
      * Enforces pre-authorization by checking security rules before endpoint execution.
      * Prevents unauthorized access when endpoints bypass Morphia repo filtering.
      *
-     * <p>When the endpoint is annotated with {@code @FunctionalAction(bypassDataScoping=true)},
-     * SCOPED constraints (data-level filters like {@code dataDomain.tenantId:${pTenantId}}) are
-     * ignored. This is intended for system-level operations that don't operate on tenant-scoped
-     * data entities.</p>
+     * <p>The caller selects ALLOW as the no-match default for {@code @Authenticated},
+     * DENY otherwise. PermitAll and bypassDataScoping endpoints skip this check.</p>
      */
     private void enforcePreAuthorization(PrincipalContext principalContext, ResourceContext resourceContext,
-                                         ContainerRequestContext requestContext) {
+                                         ContainerRequestContext requestContext,
+                                         com.e2eq.framework.model.securityrules.RuleEffect defaultEffect) {
         try {
             // Log principal and resource context for debugging
             if (Log.isDebugEnabled()) {
@@ -1953,7 +1957,7 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
             }
 
             com.e2eq.framework.model.securityrules.SecurityCheckResponse response =
-                ruleContext.checkRules(principalContext, resourceContext, com.e2eq.framework.model.securityrules.RuleEffect.DENY);
+                ruleContext.checkRules(principalContext, resourceContext, defaultEffect);
 
             boolean bypassDataScoping = isBypassDataScoping();
 
@@ -2090,10 +2094,10 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
     }
 
     /**
-     * Checks if the current endpoint is annotated with @PermitAll.
-     * @Authenticated endpoints bypass all policy checks and are handled entirely by Jakarta Security.
+     * Checks for Quarkus's signed-in-principal requirement. Matching policies still apply;
+     * only the no-match default changes to ALLOW.
      *
-     * @return true if the method or class is annotated with @PermitAll, false otherwise
+     * @return true if the method or class is annotated with @Authenticated, false otherwise
      */
     private boolean isAuthenticatedEndpoint() {
         if (resourceInfo == null) {

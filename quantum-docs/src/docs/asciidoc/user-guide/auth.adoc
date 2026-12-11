@@ -1005,6 +1005,26 @@ See xref:{doc-root}/user-guide/multiple-auth-providers.adoc#per-tenant-key-pairs
 |===
 
 
+== Endpoint authentication and policy defaults
+
+`io.quarkus.security.Authenticated` on an endpoint's method or class requires a
+signed-in principal (401 without one). It does not bypass policy: when no rule
+matches, the call is allowed; when rules match, they are enforced, so a winning
+DENY returns 403. `@PermitAll` still skips policy evaluation, and an unannotated
+mapped endpoint still defaults to DENY. See
+xref:{doc-root}/user-guide/permissions.adoc#endpoint-authentication-and-policy-defaults[Endpoint
+authentication and policy defaults] for the full rules, including
+`bypassDataScoping`.
+
+=== Release note: 1.4.3-SNAPSHOT: @Authenticated enforces matching policies
+
+Since 2025-12-17, `@Authenticated` endpoints skipped policy pre-authorization.
+They now evaluate policy with an ALLOW default: matching rules are enforced,
+and no match admits the signed-in caller. Before upgrading, review installed
+DENY rules (especially wildcard DENYs) that match `@Authenticated` endpoints:
+callers they used to let through will now get 403. `@PermitAll`,
+`bypassDataScoping` and unannotated endpoints are unchanged.
+
 [[request-authorization-lifecycle]]
 == Request authorization lifecycle
 
@@ -1119,7 +1139,7 @@ features are not prerequisites for ordinary JWT authentication.
 | Workspace choice beyond configuration | `SessionSelectionPolicy` | Proposal only; core membership/admission checks remain mandatory
 | Embedded role derivation | `IdentityRoleResolver` | Roles retain authority and application/realm scope
 | Delegated grants and membership | Existing directory/membership providers | No per-app credential store or authorization inferred from a selection callback
-| Resource, action and data access | Existing `RuleContext` and policy records | Authentication alone never grants access
+| Resource, action and data access | Existing `RuleContext` and policy records | Endpoint annotation selects the no-match default; applicable policies and repository scoping still govern access
 |===
 
 Change the owning seam only when an agreed application behavior cannot be

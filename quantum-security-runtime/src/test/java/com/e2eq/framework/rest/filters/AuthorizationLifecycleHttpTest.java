@@ -65,6 +65,14 @@ class AuthorizationLifecycleHttpTest {
                     : com.e2eq.framework.model.securityrules.RuleEffect.DENY);
             return result;
         });
+        // Authenticated self-service now evaluates policy with an ALLOW default.
+        when(rules.checkRules(any(com.e2eq.framework.model.securityrules.PrincipalContext.class),
+                any(com.e2eq.framework.model.securityrules.ResourceContext.class),
+                eq(com.e2eq.framework.model.securityrules.RuleEffect.ALLOW))).thenAnswer(call -> {
+            var result = new com.e2eq.framework.model.securityrules.SecurityCheckResponse();
+            result.setFinalEffect(com.e2eq.framework.model.securityrules.RuleEffect.ALLOW);
+            return result;
+        });
         when(credentials.findBySubject(anyString(), anyString(), anyBoolean()))
                 .thenThrow(new AssertionError("Delegated mode must not read local credentials"));
         when(directory.findCredentialBySubject(anyString()))
