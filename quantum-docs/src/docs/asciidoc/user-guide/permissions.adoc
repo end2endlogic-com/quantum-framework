@@ -18,6 +18,36 @@ tenants in pooled realms). Unauthorized requests receive the same typed `403`
 regardless of target existence, before target credential/profile/group reads.
 See xref:permission-resource.adoc[Permission Resource] for scope requirements.
 
+[[endpoint-authentication-and-policy-defaults]]
+== Endpoint authentication and policy defaults
+
+With policy pre-authorization enabled, `io.quarkus.security.Authenticated` on
+an endpoint's method or class requires a signed-in principal (Quarkus returns
+401 without identity). It does not bypass policy: no matching rule defaults to
+ALLOW; a winning DENY returns 403, and a winning ALLOW admits the request.
+Existing rule priority and `finalRule` ordering still apply; this is not a new
+DENY-overrides combining algorithm. Filter-producing ALLOW rules retain their
+SCOPED constraints, enforced by governed repositories.
+
+`@PermitAll` retains the full endpoint policy bypass, including when a DENY
+would match. An unannotated mapped endpoint retains the DENY default when no
+rule matches. Provider validation, realm/application/tenant admission and
+repository authorization retain their existing behavior.
+
+`@FunctionalAction(bypassDataScoping=true)` retains its existing full
+pre-authorization bypass, including on `@Authenticated` endpoints. Those
+endpoints already admitted signed-in callers without policy evaluation;
+evaluating DENY rules there would newly refuse previously admitted calls.
+Quarkus authentication/role checks and the existing external-principal refusal
+still apply. Ordinary `@Authenticated` endpoints evaluate policy.
+
+Permission inspection (`/system/permissions/check`, `check-with-index` and
+`fd/evaluate`) evaluates capability tuples and optional model/resource data,
+not a target HTTP method's annotations. Its default remains DENY, as do
+repository checks and permission action dependencies. A permission-check DENY
+for a tuple with no matching rule therefore does not predict a 403 from an
+`@Authenticated` endpoint mapped to that tuple.
+
 == Introduction: Layered Enforcement Overview
 
 Quantum evaluates "can this identity do X?" through three complementary layers. Understanding them in order helps you pick the right tool for the job and combine them safely:
