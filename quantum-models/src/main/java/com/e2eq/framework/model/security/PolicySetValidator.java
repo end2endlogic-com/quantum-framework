@@ -71,7 +71,12 @@ public final class PolicySetValidator {
                 // An intervening final rule can stop evaluation before r2; do not claim an unconditional override.
                 boolean stopped = rules.stream().anyMatch(o -> o.rule() != r2 && o.rule().isFinalRule()
                     && o.rule().getPriority() >= r1.getPriority() && o.rule().getPriority() <= r2.getPriority()
-                    && BaselineResolver.same(o.rule().getSecurityURI().getHeader().getIdentity(), r1.getSecurityURI().getHeader().getIdentity()));
+                    && BaselineResolver.same(o.rule().getSecurityURI().getHeader().getIdentity(), r1.getSecurityURI().getHeader().getIdentity())
+                    && covers(o.policy().getApplicationId(), first.policy().getApplicationId())
+                    && covers(o.policy().getRealmRefName(), first.policy().getRealmRefName())
+                    && blank(o.rule().getPreconditionScript()) && blank(o.rule().getPostconditionScript())
+                    && blank(o.rule().getAndFilterString()) && blank(o.rule().getOrFilterString())
+                    && WildcardSubsumption.includes(o.rule().getSecurityURI().uriString(), r1.getSecurityURI().uriString()));
                 if (!stopped && WildcardSubsumption.includes(r2.getSecurityURI().uriString(), r1.getSecurityURI().uriString())) {
                     add(out, SHADOWED_RULE, WARNING, first.policy(), r1, r2,
                         "Rule " + r1.getName() + " is overridden by later opposite-effect rule " + r2.getName() + ".",
