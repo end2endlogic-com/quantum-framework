@@ -1,0 +1,19 @@
+[
+  {
+    "refName": "app.rules",
+    "applicationId": "app",
+    "realmRefName": "*",
+    "principalId": "user",
+    "rules": []
+  },
+  {
+    "refName": "app.baseline",
+    "applicationId": "app",
+    "realmRefName": "*",
+    "principalId": "*",
+    "kind": "BASELINE",
+    "baseline": {
+      "effect": "DENY"
+    }
+  }
+]

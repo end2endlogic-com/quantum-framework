@@ -47,6 +47,9 @@ public class SeedLoaderService {
     @Inject
     SeedDatasetValidator seedDatasetValidator;
 
+    @Inject
+    PolicyBaselineSeedGate policyBaselineSeedGate;
+
     @ConfigProperty(name = "quantum.seed.conflict-policy", defaultValue = "SEED_WINS")
     SeedConflictPolicy conflictPolicy;
 
@@ -91,6 +94,8 @@ public class SeedLoaderService {
                 .seedMetrics(seedMetrics)
                 .seedDatasetValidator(seedDatasetValidator)
                 .addPackGate(applicationDeclarationGate());
+
+        if (policyBaselineSeedGate != null) builder.addPackGate(policyBaselineSeedGate);
 
         // Add auto-discovered CDI-managed seed sources
         // FileSeedSource and ClasspathSeedSource are now @ApplicationScoped beans

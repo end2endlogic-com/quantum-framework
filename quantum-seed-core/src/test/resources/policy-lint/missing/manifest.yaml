@@ -1,0 +1,6 @@
+seedPack: missing
+version: 1.0.0
+datasets:
+  - collection: policy
+    file: policies.json
+    naturalKey: [refName]

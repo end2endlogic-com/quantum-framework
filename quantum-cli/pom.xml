@@ -16,8 +16,15 @@
     <dependencies>
         <dependency>
             <groupId>com.end2endlogic</groupId>
-            <artifactId>quantum-framework</artifactId>
+            <artifactId>quantum-seed-core</artifactId>
             <version>${quantum.version}</version>
+            <!-- The CLI does not use the server's Morphia runtime extension. -->
+            <exclusions>
+                <exclusion>
+                    <groupId>com.end2endlogic</groupId>
+                    <artifactId>quantum-extension</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>com.end2endlogic</groupId>

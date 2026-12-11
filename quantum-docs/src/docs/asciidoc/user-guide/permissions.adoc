@@ -174,24 +174,6 @@ end note
   priority: 300
   finalRule: false
 
-- name: default-deny
-  description: Fallback deny when nothing else matches
-  securityURI:
-    header:
-      identity: '*'
-      area: '*'
-      functionalDomain: '*'
-      action: '*'
-    body:
-      realm: '*'
-      accountNumber: '*'
-      tenantId: '*'
-      dataSegment: '*'
-      ownerId: '*'
-      resourceId: '*'
-  effect: DENY
-  priority: 10000
-  finalRule: true
 ----
 
 - The securityURI.header section corresponds to SecurityURIHeader: identity (userId or role name), area, functionalDomain, and action. Functional area, domain and action come from `@FunctionalMapping` / `@FunctionalAction` (see xref:{doc-root}/user-guide/security-annotations.adoc[Security Annotations]).
@@ -253,13 +235,13 @@ The engine evaluates permission rules using SecurityURI wildcard matching. At a 
 
 == Priorities
 
-- Lower integer = higher priority. Example: priority 1 overrides priority 10.
+- Lower integers run first. The LAST matching rule wins unless an earlier matching `finalRule: true` stops evaluation. Priority 1 alone does not override priority 10.
 - Use tight scopes with low priority for critical protections (e.g., denies), and broader ALLOWs with higher numeric priority.
 - Recommended ranges:
   - 1–99: global deny rules and emergency blocks
   - 100–499: domain/area-specific critical rules
   - 500–999: standard ALLOW policies
-  - 1000+: defaults and catch-alls
+  - 1000+: broad, explicitly scoped rules (not a substitute for a baseline)
 
 == Grant-based vs Deny-based Rule Sets
 
@@ -273,35 +255,79 @@ Practical implications:
 - Auditability: Grant-based policies make it easy to enumerate what is permitted; Deny-based requires proving the absence of permissive gaps.
 - Safety: In merge conflicts or partial deployments, Grant-based tends to fail closed (DENY), which is usually safer.
 
-Example defaults:
+=== Declared baseline (opt-in reporting, F1)
 
-- Grant-based (recommended):
+A baseline is a separate policy document, not a priority-10000 final catch-all.
+A late catch-all overrides earlier non-final rules; it is not a no-match default.
+Declare the application's starting posture explicitly:
 
-[source,yaml]
+[source,json]
 ----
-- name: default-deny
-  priority: 10000
-  securityURI:
-    header: { identity: '*', area: '*', functionalDomain: '*', action: '*' }
-    body:   { realm: '*', accountNumber: '*', tenantId: '*', dataSegment: '*', ownerId: '*', resourceId: '*'}
-  effect: DENY
-  finalRule: true
-----
-
-- Deny-based (use with caution):
-
-[source,yaml]
-----
-- name: default-allow
-  priority: 10000
-  securityURI:
-    header: { identity: '*', area: '*', functionalDomain: '*', action: '*' }
-    body:   { realm: '*', accountNumber: '*', tenantId: '*', dataSegment: '*', ownerId: '*', resourceId: '*'}
-  effect: ALLOW
-  finalRule: true
+{
+  "refName": "my-app.baseline",
+  "applicationId": "my-app",
+  "realmRefName": "*",
+  "principalId": "*",
+  "kind": "BASELINE",
+  "baseline": { "effect": "DENY" },
+  "rules": []
+}
 ----
 
-Tip: Even in a deny-based set, author low‑number DENY rules for critical protections. In most production systems, prefer the grant-based model and layer specific ALLOWs for each capability.
+`kind` absent or null means `RULES`, preserving existing documents. A BASELINE
+has no rules and must declare an effect. An ALLOW baseline must also declare a
+nonblank `baseline.scope` in `andFilterString` syntax, for example
+`dataDomain.tenantId:${pTenantId}`. DENY is recommended for multi-tenant systems.
+Resolution prefers `(applicationId, realm)` over `(applicationId, "*")`.
+A `("*", "*")` baseline never satisfies an application's own declaration.
+
+IMPORTANT: F1 records and validates the declaration only. The engine still starts
+from each call site's default: unannotated HTTP resources, repository operations,
+UI actions and permission checks use DENY; `@Authenticated` HTTP resources use
+ALLOW. BASELINE policies are excluded from rule collection even if malformed
+and carrying rules. Baseline-driven evaluation and strict refusals are later work.
+
+[source,properties]
+----
+# Default: no baseline checks, queries, metrics or logs.
+quantum.security.baseline.enforcement=off
+# Applications opt in explicitly:
+# quantum.security.baseline.enforcement=warn
+----
+
+Values are `off`, `warn`, `strict`. WARN reports at startup after default rules
+are initialized, before seed packs are applied (combined with stored policies),
+and on policy create/update. Policy responses expose findings in `warnings`.
+Findings are logged once per distinct finding per process and increment
+`quantum.security.baseline.findings`, tagged by `code`. STRICT currently behaves
+like WARN and logs that strict refusal arrives later. Reporting failures are
+logged and do not refuse the operation. No baseline is seeded automatically.
+Explain responses add `decidedBy: RULE | DEFAULT`, describing what set
+`finalEffect`; a merely scoped candidate in LEGACY mode leaves `decidedBy=DEFAULT`.
+
+=== Writing a policy set
+
+. Declare the application's baseline first; use DENY for multi-tenant systems.
+. A DENY that must hold must use `finalRule: true`.
+. Stay within the documented priority bands; zero and negatives produce warnings.
+. Scope rules explicitly; avoid an all-wildcard header as a hidden baseline.
+. Run `policy lint <dir>` over the seed packs, or call
+  `PolicySeedAssertions.assertValid(Path)` in your application's tests.
+
+Lint reports `BASELINE_MISSING`, `BASELINE_DUPLICATE`, `BASELINE_SHAPE`, and
+`HIDDEN_BASELINE` as errors; `SHADOWED_RULE` and `PRIORITY_BAND` as warnings.
+Shadow checks use case-insensitive SecurityURI wildcard subsumption and the same
+identity; conditional scripts/row filters and intervening final rules prevent a
+claim of unconditional shadowing. Findings are deterministic. Lint fails on any
+ERROR and prints all findings; it is never invoked automatically by startup or
+by the framework build.
+
+The helper is published in `com.end2endlogic:quantum-seed-core:tests` (type
+`test-jar`, test scope); include the regular `quantum-seed-core` artifact at test
+scope as well. It reads policy datasets declared by seed-pack `manifest.yaml`
+files, supporting JSON arrays, JSONL and NDJSON. It is a static authoring check;
+seed-time reporting additionally sees transformed records and stored policies.
+See `quantum-cli/README.adoc` for the standalone CLI invocation.
 
 == Row Filter Computation (Data Scoping)
 

@@ -478,6 +478,9 @@ public class RuleContext {
 
 
 
+    @Inject
+    PolicyBaselineReporter baselineReporter;
+
     /**
      * this is called only by Quarkus upon startup if you create a rule context outside of injection
      * this will not be called
@@ -495,6 +498,9 @@ public class RuleContext {
             }
         } finally {
             bootstrapping = false;
+        }
+        if (baselineReporter != null && baselineReporter.enabled()) {
+            baselineReporter.report(() -> policyRepo.getAllListIgnoreRules(policyDatastoreRealm(defaultRealm)));
         }
     }
 
@@ -1389,6 +1395,7 @@ public class RuleContext {
         // typically this will be DENY unless we have rules that allow it.
         // the rule base will have a default set in it.
         response.setFinalEffect(defaultFinalEffect);
+        response.setDecidedBy(SecurityCheckResponse.DecidedBy.DEFAULT);
 
         // Get the applicable rules for this pcontext and rcontext this will include
         // the roles associated with the pcontext
@@ -1698,6 +1705,7 @@ public class RuleContext {
                         if (scriptResult) {
                             result.setDeterminedEffect(RuleDeterminedEffect.valueOf(r.getEffect()));
                             response.setFinalEffect(r.getEffect());
+                            response.setDecidedBy(SecurityCheckResponse.DecidedBy.RULE);
                             // EXACT: record winning rule metadata
                             response.setWinningRuleName(r.getName());
                             response.setWinningRulePriority(r.getPriority());
@@ -1711,6 +1719,7 @@ public class RuleContext {
                     } else {
                         result.setDeterminedEffect(RuleDeterminedEffect.valueOf(r.getEffect()));
                         response.setFinalEffect(r.getEffect());
+                        response.setDecidedBy(SecurityCheckResponse.DecidedBy.RULE);
                         // EXACT (no post script): record winning rule
                         response.setWinningRuleName(r.getName());
                         response.setWinningRulePriority(r.getPriority());
@@ -1801,6 +1810,7 @@ public class RuleContext {
                 // In AUTO/STRICT modes, promote SCOPED effect to finalEffect so callers relying only on finalEffect see it.
                 if (mode != com.e2eq.framework.model.securityrules.EvalMode.LEGACY) {
                     response.setFinalEffect(scopedCandidateEffect);
+                    response.setDecidedBy(SecurityCheckResponse.DecidedBy.RULE);
                 }
             }
         } catch (Throwable ignored) { }
