@@ -99,6 +99,17 @@ public class RuleContext {
      */
     private final java.util.concurrent.ConcurrentHashMap<String, List<Rule>> defaultSystemRules = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /**
+     * Rules that modules registered through {@link #addRule} (their access-policy beans do this once,
+     * at startup). They live only in memory, so a reload must put them back; without this a single
+     * policy save or delete silently dropped every one of them until the process restarted.
+     */
+    private final java.util.concurrent.CopyOnWriteArrayList<Map.Entry<String, Rule>> contributedRules =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** True on the thread that is rebuilding the built-in system rules, which are never "contributed". */
+    private final ThreadLocal<Boolean> loadingSystemRules = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
     // Optional compiled discrimination index (off by default)
     // When enabled, uses RuleIndex trie for faster rule lookups
     // When disabled, uses cachedEffectiveRules map for simple list-based lookups
@@ -494,7 +505,7 @@ public class RuleContext {
             // Fallback to system rules only if repo hydration fails
             Log.warn("Policy hydration failed during startup; using system rules only", e);
             if (securityUtils != null && (defaultSystemRules.isEmpty() || rulesForIdentity(securityUtils.getSystemSecurityHeader().getIdentity()).isEmpty())) {
-                addSystemRules();
+                loadSystemRules();
             }
         } finally {
             bootstrapping = false;
@@ -512,7 +523,7 @@ public class RuleContext {
 
         // Ensure default system rules are initialized
         if (defaultSystemRules.isEmpty() && securityUtils != null) {
-            addSystemRules();
+            loadSystemRules();
         }
 
         // Extract system rules grouped by identity
@@ -545,6 +556,16 @@ public class RuleContext {
     /**
      * Adds in the system rules regardless of any configuration that may be present and later added in
      */
+    /** Rebuilds the built-in system rules without recording them as module contributions. */
+    private void loadSystemRules() {
+        loadingSystemRules.set(Boolean.TRUE);
+        try {
+            addSystemRules();
+        } finally {
+            loadingSystemRules.remove();
+        }
+    }
+
     protected void addSystemRules() {
         // add default rules for the system USERID
         // first explicitly add the "root" for the configured system USERID only no role
@@ -805,6 +826,7 @@ public class RuleContext {
      */
     public void clear() {
         defaultSystemRules.clear();
+        contributedRules.clear();
         // Clear all per-realm caches
         compiledIndexes.clear();
         cachedEffectiveRules.clear();
@@ -867,7 +889,12 @@ public class RuleContext {
         // Reset and reload default system rules only (these are shared across realms)
         // ConcurrentHashMap.clear() is atomic, safe for concurrent readers
         defaultSystemRules.clear();
-        addSystemRules();
+        loadSystemRules();
+        // Put back what modules registered at startup; the built-in rules alone are not the full set.
+        for (Map.Entry<String, Rule> contributed : contributedRules) {
+            defaultSystemRules.computeIfAbsent(contributed.getKey(), identity -> new ArrayList<>())
+                    .add(contributed.getValue());
+        }
 
         // Invalidate ONLY the specified realm's cache since only that realm's
         // database policies may have changed. Other realms keep their cache.
@@ -1021,6 +1048,9 @@ public class RuleContext {
         }
 
         list.add(rule);
+        if (!loadingSystemRules.get()) {
+            contributedRules.add(Map.entry(key.getIdentity(), rule));
+        }
 
     }
 
