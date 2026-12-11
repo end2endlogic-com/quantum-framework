@@ -529,7 +529,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h1>Multiple Authentication Providers</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-11-15T13:28:44Z</span>
+<span id="revdate">2026-12-11T15:52:14Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -543,8 +543,8 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_configuring_application_properties">2. Configuring <code>application.properties</code></a>
 <ul class="sectlevel2">
 <li><a href="#_minimal_custom_jwt_provider">2.1. Minimal Custom JWT Provider</a></li>
-<li><a href="#_adding_an_oidc_provider_e_g_aws_cognito">2.2. Adding an OIDC Provider (e.g., AWS Cognito)</a></li>
-<li><a href="#_using_keycloak_or_auth0">2.3. Using Keycloak or Auth0</a></li>
+<li><a href="#_adding_an_oidc_provider">2.2. Adding an OIDC Provider</a></li>
+<li><a href="#_using_another_oidc_provider">2.3. Using Another OIDC Provider</a></li>
 </ul>
 </li>
 <li><a href="#_issuer_resolution_in_detail">3. Issuer Resolution in Detail</a>
@@ -571,8 +571,11 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div id="preamble">
 <div class="sectionbody">
 <div class="paragraph">
-<p>Quantum supports running multiple authentication providers simultaneously, enabling scenarios such as an internal JWT provider alongside an external OIDC provider (for example Cognito, Keycloak, or Auth0).
-Providers are registered via a single configuration property, and the framework automatically routes token validation to the correct provider based on the JWT <code>iss</code> (issuer) claim.</p>
+<p>Quantum supports running multiple authentication providers simultaneously, enabling scenarios such as an internal JWT provider alongside an external OIDC provider.
+Providers are registered via a single configuration property. Sign-in tries them in order, and a refresh token is routed to the provider whose issuer matches its <code>iss</code> (issuer) claim.</p>
+</div>
+<div class="paragraph">
+<p>A provider authenticates: it proves who the caller is. It does not decide what the caller may do. Roles, realm and tenant are resolved afterwards from the application&#8217;s own records (see <a href="../user-guide/auth.html#authn-authz-separation">Authentication and Authorization Are Separate</a>).</p>
 </div>
 </div>
 </div>
@@ -595,31 +598,61 @@ auth.provider=custom,oidc</code></pre>
 <div class="sect2">
 <h3 id="_provider_resolution">1.1. Provider Resolution</h3>
 <div class="paragraph">
-<p>When a request arrives with a JWT, the framework resolves which provider should validate it:</p>
+<p><code>AuthProviderFactory</code> offers three lookups:</p>
 </div>
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p><strong>By issuer</strong>&#8201;&#8212;&#8201;<code>AuthProviderFactory.getProviderForIssuer(String issuer)</code> iterates through all configured providers and calls <code>getIssuer()</code> on each.
-The first provider whose issuer matches the JWT <code>iss</code> claim wins.</p>
+<p><strong>By issuer</strong>&#8201;&#8212;&#8201;<code>AuthProviderFactory.getProviderForIssuer(String issuer)</code> iterates through the configured providers and calls <code>getIssuer()</code> on each.
+The first provider whose issuer equals the given issuer wins. A missing issuer, or one no configured provider matches, throws: routing by issuer fails closed and never falls back to the default provider.</p>
 </li>
 <li>
 <p><strong>By name</strong>&#8201;&#8212;&#8201;<code>AuthProviderFactory.getProviderByName(String name)</code> performs a case-insensitive lookup (for example <code>"custom"</code> or <code>"oidc"</code>).</p>
 </li>
 <li>
 <p><strong>Default</strong>&#8201;&#8212;&#8201;<code>AuthProviderFactory.getAuthProvider()</code> returns the first configured provider.
-Unknown or missing issuer routing fails closed; callers that intentionally want the default provider must request it explicitly.</p>
+Callers that intentionally want the default provider must request it explicitly.</p>
 </li>
 </ol>
 </div>
 <div class="paragraph">
-<p>For user-facing login, an explicit <code>provider</code> request may contain a comma-separated ordered list. When omitted, the ordered <code>auth.provider</code> configuration is used. Every provider named by either list must be available; configuration errors are not silently skipped.</p>
+<p>Where each lookup is used:</p>
 </div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 40%;">
+<col style="width: 60%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Operation</th>
+<th class="tableblock halign-left valign-top">Provider used</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Sign-in (<code>POST /security/login</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The ordered chain from <code>AuthProviderFactory.getLoginProviders</code>: the request&#8217;s <code>provider</code> query parameter (a comma-separated ordered list) when present, otherwise the <code>auth.provider</code> configuration. Every named provider must be available; configuration errors are not silently skipped. The chain stops at the first provider that authenticates, and also at a definitive application or realm answer (selection required, not authorized, authorization missing), which is not retried against the next provider.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Refresh (<code>POST /security/refresh</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The provider whose <code>getIssuer()</code> equals the refresh token&#8217;s <code>iss</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Password and user management</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The provider named in the request; otherwise the provider matching the credential&#8217;s <code>issuer</code>; otherwise the default provider. The credential type is checked first (see the authentication guide), so a provider override cannot give a service credential a password.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Incoming API requests</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Quarkus security verifies the bearer token (signature, issuer, audience, expiry) from the configured <code>mp.jwt.<strong></code> or <code>quarkus.oidc.</strong></code> settings. <code>SecurityFilter</code> then builds the principal. With <code>quantum.auth.trust-token-claims=true</code> it asks the default provider, which must implement <code>ClaimsAuthProvider</code>, for the token&#8217;s claims.</p></td>
+</tr>
+</tbody>
+</table>
 </div>
 <div class="sect2">
 <h3 id="_canonical_identity_service">1.2. Canonical Identity Service</h3>
 <div class="paragraph">
-<p><code>CanonicalIdentityService</code> is the single entry point for token validation across all providers.
+<p><code>CanonicalIdentityService</code> (<code>quantum-framework</code>) is an injectable helper for application code that must validate a token itself and wants one identity shape whichever provider issued it. <code>SecurityFilter</code> does not call it; request-time verification is described in the table above.
 It has two signatures:</p>
 </div>
 <div class="listingblock">
@@ -638,7 +671,7 @@ SecurityIdentity validateAccessTokenCanonical(<span class="predefined-type">Stri
 <ul>
 <li>
 <p><strong><code>ClaimsAuthProvider</code></strong>&#8201;&#8212;&#8201;a modern SPI where the provider returns a <code>ProviderClaims</code> object (subject, roles, attributes).
-The service then passes those claims to <code>IdentityAssembler</code>, which resolves the userId from the credential store, merges roles from the token, credential, and user groups, and builds a canonical <code>QuarkusSecurityIdentity</code>.</p>
+The service then passes those claims to <code>IdentityAssembler</code>, which resolves the userId from the credential store (by subject, then by userId), merges roles from the token, the credential and the user&#8217;s groups, and builds a canonical <code>QuarkusSecurityIdentity</code>. It does not apply realm assignments or application bindings; the principal a request runs as is always the one <code>SecurityFilter</code> builds.</p>
 </li>
 <li>
 <p><strong>Legacy <code>AuthProvider</code></strong>&#8201;&#8212;&#8201;the provider returns a <code>SecurityIdentity</code> directly, and the service normalizes it via <code>SecurityIdentityNormalizer</code> (ensuring the principal is always the userId, not the IdP subject).</p>
@@ -673,19 +706,23 @@ mp.jwt.verify.issuer=https://myapp.example.com/issuer
 # Audiences the token must target
 mp.jwt.verify.audiences=my-api-client,my-api-client-refresh
 
-# Signing secret for the custom provider (used for HMAC-based flows)
-auth.jwt.secret=${JWT_SECRET:change-me-in-production}
+# Access-token lifetime in seconds (required by the custom provider)
+com.b2bi.jwt.duration=3600
 
-# Token lifetimes (minutes)
-auth.jwt.expiration=15
-auth.jwt.refresh-expiration=30</code></pre>
+# Optional: refresh-token lifetime and the longest refreshable session, in seconds
+# (defaults: 7 days and 30 days)
+quantum.auth.refresh-token.duration=604800
+quantum.auth.session.max-duration=2592000</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>Tokens are RS256-signed with the key pair described under <a href="#per-tenant-key-pairs">Key Pair Management</a>. The <code>auth.jwt.secret</code>, <code>auth.jwt.expiration</code> and <code>auth.jwt.refresh-expiration</code> properties found in older sample configurations are not read by any module in this repository.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_adding_an_oidc_provider_e_g_aws_cognito">2.2. Adding an OIDC Provider (e.g., AWS Cognito)</h3>
+<h3 id="_adding_an_oidc_provider">2.2. Adding an OIDC Provider</h3>
 <div class="paragraph">
-<p>To add an external OIDC provider alongside the custom provider:</p>
+<p>To add an external OIDC provider alongside the custom provider you need an <code>AuthProvider</code> bean for it (named <code>oidc</code> in the example) on the classpath. This repository ships the custom JWT provider only; an OIDC provider comes from your application or another module. The <code>auth.oidc.<strong></code> and <code>aws.cognito.</strong></code> keys below belong to that provider and are shown as an example of its configuration, using a hosted OIDC user pool:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -697,9 +734,7 @@ quarkus.smallrye-jwt.enabled=true
 mp.jwt.verify.publickey.location=publicKey.pem
 mp.jwt.verify.issuer=https://myapp.example.com/issuer
 mp.jwt.verify.audiences=my-api-client
-auth.jwt.secret=${JWT_SECRET}
-auth.jwt.expiration=15
-auth.jwt.refresh-expiration=30
+com.b2bi.jwt.duration=3600
 
 # --- OIDC provider ---
 quarkus.oidc.enabled=true
@@ -720,23 +755,16 @@ aws.cognito.jwks.url=https://cognito-idp.${aws.cognito.region}.amazonaws.com/${a
 </div>
 </div>
 <div class="sect2">
-<h3 id="_using_keycloak_or_auth0">2.3. Using Keycloak or Auth0</h3>
+<h3 id="_using_another_oidc_provider">2.3. Using Another OIDC Provider</h3>
 <div class="paragraph">
-<p>The pattern is the same&#8201;&#8212;&#8201;configure <code>quarkus.oidc.*</code> to point at the provider&#8217;s OIDC discovery endpoint:</p>
+<p>The pattern is the same for any provider that publishes OIDC discovery&#8201;&#8212;&#8201;configure <code>quarkus.oidc.*</code> to point at its discovery endpoint:</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="properties"># Keycloak
-quarkus.oidc.auth-server-url=https://keycloak.example.com/realms/my-realm
+<pre class="CodeRay highlight"><code data-lang="properties">quarkus.oidc.auth-server-url=https://idp.example.com/realms/my-realm
 quarkus.oidc.client-id=my-client
-quarkus.oidc.credentials.secret=${KEYCLOAK_CLIENT_SECRET}
-quarkus.oidc.roles.role-claim-path=realm_access/roles
-
-# Auth0
-quarkus.oidc.auth-server-url=https://my-tenant.auth0.com
-quarkus.oidc.client-id=my-client-id
-quarkus.oidc.credentials.secret=${AUTH0_CLIENT_SECRET}
-quarkus.oidc.roles.role-claim-path=https://my-app.example.com/roles</code></pre>
+quarkus.oidc.credentials.secret=${OIDC_CLIENT_SECRET}
+quarkus.oidc.roles.role-claim-path=realm_access/roles</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -749,42 +777,24 @@ quarkus.oidc.roles.role-claim-path=https://my-app.example.com/roles</code></pre>
 <h2 id="_issuer_resolution_in_detail">3. Issuer Resolution in Detail</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>When a JWT arrives at the <code>SecurityFilter</code>, the following resolution path executes:</p>
+<p>This is the path <code>CanonicalIdentityService.validateAccessTokenCanonical(token, issuer)</code> and the refresh flow take when they route by issuer:</p>
 </div>
 <div class="literalblock">
 <div class="content">
-<pre>Incoming request with Authorization: Bearer &lt;token&gt;
-    |
-    v
-SecurityFilter extracts JWT
-    |
-    v
-Parse the "iss" claim from the token
-    |
-    v
-CanonicalIdentityService.validateAccessTokenCanonical(token, issuer)
+<pre>Token with an "iss" claim
     |
     v
 AuthProviderFactory.getProviderForIssuer(issuer)
     |
     +-- Iterate configured providers:
-    |     provider.getIssuer().equals(issuer) ?
+    |     issuer.equals(provider.getIssuer()) ?
     |       -&gt; yes: use this provider
     |       -&gt; no: try next
     |
-    +-- No match: fail provider resolution
+    +-- No match, or no issuer: fail (IllegalArgumentException); no default is used
     |
     v
-Provider validates token and returns ProviderClaims or SecurityIdentity
-    |
-    v
-IdentityAssembler merges roles from:
-    - TOKEN (from JWT claims)
-    - CREDENTIAL (from credential store)
-    - USERGROUP (from UserProfile -&gt; UserGroup membership)
-    |
-    v
-Canonical SecurityIdentity with userId as principal</pre>
+Provider validates the token (CanonicalIdentityService) or refreshes it (refresh flow)</pre>
 </div>
 </div>
 <div class="paragraph">
@@ -795,7 +805,7 @@ For an OIDC provider, it is typically the <code>auth-server-url</code> (for exam
 <div class="sect2">
 <h3 id="_role_provenance_tracking">3.1. Role Provenance Tracking</h3>
 <div class="paragraph">
-<p>After token validation, the framework tracks the source of every role via <code>RoleAssignment</code>:</p>
+<p>The framework tracks the source of every role via <code>RoleAssignment</code> (a role plus a set of <code>RoleSource</code> values):</p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -811,11 +821,15 @@ For an OIDC provider, it is typically the <code>auth-server-url</code> (for exam
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>TOKEN</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Role came from the JWT claims (e.g., Cognito <code>cognito:groups</code> or Keycloak <code>realm_access/roles</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Role came from the verified token&#8217;s claims. Honored only in the realm the token was issued for.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>CREDENTIAL</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Role stored in the credential record in MongoDB</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Flat role stored on the credential record. Applies in every realm the credential can enter.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REALM</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Role granted by the user&#8217;s <code>UserRealmRole</code> assignment for the realm.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>USERGROUP</code></p></td>
@@ -824,8 +838,8 @@ For an OIDC provider, it is typically the <code>auth-server-url</code> (for exam
 </tbody>
 </table>
 <div class="paragraph">
-<p>The final <code>SecurityIdentity</code> contains the union of all three sources.
-Login and token-refresh responses include a <code>List&lt;RoleAssignment&gt;</code> so clients and audit logs can trace exactly where each role originated.</p>
+<p>The effective roles are the union of the sources that apply.
+<code>LoginPositiveResponse</code> carries a <code>List&lt;RoleAssignment&gt;</code> for sign-in and refresh, and <code>POST /system/permissions/role-provenance</code> reports the breakdown for a user, so audit tooling can trace where each role originated.</p>
 </div>
 </div>
 </div>
@@ -851,7 +865,7 @@ Login and token-refresh responses include a <code>List&lt;RoleAssignment&gt;</co
 <p>Implement <code>validateAccessToken(token)</code> to parse, verify, and build a <code>SecurityIdentity</code>.</p>
 </li>
 <li>
-<p>Optionally implement <code>ClaimsAuthProvider.validateTokenToClaims(token)</code> for the modern claims-based flow.</p>
+<p>Optionally implement <code>ClaimsAuthProvider.validateTokenToClaims(token)</code> for the claims-based flow. It is required when the provider is the default one and the service runs with <code>quantum.auth.trust-token-claims=true</code>.</p>
 </li>
 <li>
 <p>Add your provider name to <code>auth.provider</code> in <code>application.properties</code>.</p>
@@ -924,17 +938,7 @@ This module is declared as an <code>&lt;optional&gt;true&lt;/optional&gt;</code>
 </div>
 </div>
 <div class="paragraph">
-<p>In production, either:</p>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p><strong>Remove</strong> the <code>quantum-default-keys</code> dependency from your POM and supply your own keys externally, or</p>
-</li>
-<li>
-<p><strong>Override</strong> the key locations via <code>application.properties</code> (see below) — the configured paths take precedence over any classpath defaults.</p>
-</li>
-</ul>
+<p>In production, remove the <code>quantum-default-keys</code> dependency from your POM and set the key locations explicitly (see below). The configured paths take precedence over any classpath defaults, and a production start without them fails.</p>
 </div>
 <div class="admonitionblock warning">
 <table>
@@ -998,6 +1002,25 @@ quantum.jwt.public-key-location=file:/opt/keys/verify.pem</code></pre>
 <div class="paragraph">
 <p>When these properties are set, <code>TokenUtilsConfigurer</code> applies them at application startup and invalidates any previously cached keys.</p>
 </div>
+<div class="paragraph">
+<p><code>TokenUtilsConfigurer</code> also enforces three rules at startup:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Outside the <code>dev</code> and <code>test</code> profiles both properties must be set explicitly. If either is missing, startup fails with "Production JWT startup requires &#8230;&#8203; to be explicitly configured; default JWT key fallback is not allowed".</p>
+</li>
+<li>
+<p><code>quantum.jwt.signing-enabled=false</code> (default <code>true</code>) is for a service that only verifies tokens. It loads no signing key, and the two location properties are not required.</p>
+</li>
+<li>
+<p><code>auth.jwt.key-id</code>, when set, is stamped on every signed token as the <code>kid</code> header. Set it to the same value the JWKS endpoint advertises so other services can resolve the signing key.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Key material is opened through the <code>JwtKeyResolver</code> SPI. The default bean, <code>DefaultJwtKeyResolver</code>, handles the <code>file:</code> and <code>classpath:</code> prefixes above; provide your own <code>JwtKeyResolver</code> bean to read keys from another source.</p>
+</div>
 <div class="sect3">
 <h4 id="_typical_production_setup">5.2.1. Typical Production Setup</h4>
 <div class="listingblock">
@@ -1038,7 +1061,7 @@ When you move to external keys, update both the <code>quantum.jwt.*</code> prope
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

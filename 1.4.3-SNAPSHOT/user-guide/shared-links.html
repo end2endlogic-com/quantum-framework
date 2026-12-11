@@ -608,6 +608,11 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <td class="tableblock halign-left valign-top"><p class="tableblock">External-facing identifier used in URLs. Not the MongoDB <code>_id</code>.</p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>mediaReference</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">EntityReference</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The governed <code>MediaReference</code> the link targets. Used for newly created links; the <code>bucket</code>, <code>region</code> and <code>objectKey</code> fields below are deprecated and kept so stored links still load.</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>bucket</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">String</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">S3 bucket name</p></td>
@@ -799,12 +804,10 @@ share.link.signing.secret=${SHARE_LINK_SECRET}</code></pre>
 <h5 id="_signing">Signing</h5>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="java"><span class="annotation">@Inject</span>
-LinkSigner linkSigner;
-
-<span class="keyword">if</span> (linkSigner.isEnabled()) {
+<pre class="CodeRay highlight"><code data-lang="java"><span class="comment">// LinkSigner is a utility class with static methods; it is not injected.</span>
+<span class="keyword">if</span> (LinkSigner.isEnabled()) {
     <span class="type">long</span> now = Instant.now().getEpochSecond();
-    <span class="predefined-type">String</span> signature = linkSigner.sign(shareLink.getPublicId(), now);
+    <span class="predefined-type">String</span> signature = LinkSigner.sign(shareLink.getPublicId(), now);
     <span class="comment">// Include signature and timestamp in the shareable URL</span>
 }</code></pre>
 </div>
@@ -815,10 +818,10 @@ LinkSigner linkSigner;
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="java"><span class="comment">// Verify with default 24-hour clock skew tolerance</span>
-<span class="type">boolean</span> valid = linkSigner.verify(publicId, timestamp, signature);
+<span class="type">boolean</span> valid = LinkSigner.verify(publicId, timestamp, signature);
 
 <span class="comment">// Verify with custom skew tolerance (e.g., 1 hour)</span>
-<span class="type">boolean</span> valid = linkSigner.verify(publicId, timestamp, signature, <span class="integer">3600</span>);</code></pre>
+<span class="type">boolean</span> validWithinHour = LinkSigner.verify(publicId, timestamp, signature, <span class="integer">3600</span>);</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -882,7 +885,7 @@ LinkSigner linkSigner;
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

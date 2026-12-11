@@ -440,7 +440,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <h1>Comment Chains and Media References</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-11-15T13:28:44Z</span>
+<span id="revdate">2026-12-11T15:52:14Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -489,7 +489,10 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </ol>
 </div>
 <div class="paragraph">
-<p>Deployments must provide exactly one CDI <code>MediaStorageGateway</code> bean for the selected object store. Quantum fails closed when no unique gateway is configured, when uploaded length/type/checksum differs from the prepared reference, or when the object is not available for download. Configure <code>quantum.media.grant-lifetime</code> and <code>quantum.media.max-content-length</code> for deployment policy.</p>
+<p>Deployments must provide exactly one CDI <code>MediaStorageGateway</code> bean for the selected object store. Quantum fails closed when no unique gateway is configured, when uploaded length/type/checksum differs from the prepared reference, or when the object is not available for download. Configure <code>quantum.media.grant-lifetime</code> (default <code>PT15M</code>) and <code>quantum.media.max-content-length</code> (default <code>104857600</code> bytes) for deployment policy. An upload whose declared length is zero or exceeds the maximum is refused.</p>
+</div>
+<div class="paragraph">
+<p>Both resources require the <code>user</code>, <code>admin</code> or <code>system</code> role.</p>
 </div>
 </div>
 </div>
@@ -497,7 +500,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:52 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

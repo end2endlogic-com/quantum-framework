@@ -546,7 +546,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </ul>
 </li>
 <li><a href="#_choosing_a_tenancy_model_three_options">1.5. Choosing a Tenancy Model: Three Options</a></li>
-<li><a href="#_the_github_like_identity_model_mapped">1.6. The GitHub-Like Identity Model, Mapped</a></li>
+<li><a href="#_the_multi_realm_identity_model_mapped">1.6. The Multi-Realm Identity Model, Mapped</a></li>
 <li><a href="#application-bindings">1.7. Application Bindings, Installs and the Public Catalog</a>
 <ul class="sectlevel3">
 <li><a href="#_who_may_write">1.7.1. Who may write</a></li>
@@ -1229,15 +1229,21 @@ DataDomain operation and must never drop its shared realm/database.</p>
 <li>
 <p><code>POST /access/invites/accept</code></p>
 </li>
+<li>
+<p><code>GET /access/members?tenantId=&#8230;&#8203;</code> (the members of one tenant; see <a href="#membership-administrators">[membership-administrators]</a>)</p>
+</li>
 </ul>
 </div>
 <div class="paragraph">
 <p>All but <code>accept</code> require an authenticated caller in the target tenant. Invite acceptance is <code>@PermitAll</code> because the recipient may not yet have tenant access.</p>
 </div>
+<div class="paragraph">
+<p>The invite service, its acceptance policies and both resources are part of <code>quantum-system-management</code> (<code>AccessInviteService</code>) and <code>quantum-system-rest</code> (<code>AccessInviteResource</code>, <code>AccessMemberResource</code>), so a service that includes those modules, such as a central auth service, serves <code>/access/invites</code> and <code>/access/members</code>. They are not in <code>quantum-framework</code>; the Java packages are unchanged.</p>
+</div>
 <div class="sect4">
 <h5 id="_realm_scoped_invites">Realm-scoped invites</h5>
 <div class="paragraph">
-<p><strong>One realm per invite.</strong> An invite is for exactly one realm: the realm of the request context (<code>realm</code> / <code>X-Realm</code>). Granting access to five realms takes five invites. A request whose optional <code>realm</code> names a different realm, whose <code>realms</code> names more than one realm, or that uses a wildcard or pattern is refused with <code>400 INVITE_SINGLE_REALM_REQUIRED</code>.</p>
+<p><strong>One realm per invite.</strong> An invite is for exactly one realm: the realm the request runs in, as resolved for the signed-in caller. A caller whose own realm is the target sends no <code>X-Realm</code>; an operator acting in another realm uses the explicit override and needs the authority for it. Granting access to five realms takes five invites. A request whose optional <code>realm</code> names a different realm, whose <code>realms</code> names more than one realm, or that uses a wildcard or pattern is refused with <code>400 INVITE_SINGLE_REALM_REQUIRED</code>.</p>
 </div>
 <div class="paragraph">
 <p><strong>The inviter must be able to access that realm.</strong> The request header is not trusted on its own; the realm must be registered, and the service checks it against the inviter&#8217;s own credential, with the same precedence as sign-in. The realm is accessible when it is:</p>
@@ -1261,11 +1267,79 @@ DataDomain operation and must never drop its shared realm/database.</p>
 <div class="paragraph">
 <p><strong>Realm administrator.</strong> The framework system principal, or a caller that can access the realm and holds <code>admin</code> there (as a flat credential role or in its <code>UserRealmRole</code> for the realm). Listing returns every invite to a realm administrator and only the caller&#8217;s own invites to anyone else. Reading, revoking, and resending an invite require the inviter or a realm administrator.</p>
 </div>
+<div id="membership-administrators" class="paragraph">
+<p><strong>Tenant-scoped membership administrators.</strong> Realm <code>admin</code> reaches every tenant&#8217;s data in a pooled realm, so it is the wrong grant for someone who only manages one organization&#8217;s people. Two settings, both unset by default, add narrower authority. With both unset, behaviour is as described above.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>quantum.access-invites.membership-admin-roles</code>: a comma-separated list of roles. A caller that holds one of them in its active <code>UserRealmRole</code> for the realm is a membership administrator of the tenant of its request. It may list, read, resend and revoke that tenant&#8217;s invites and list its members. A flat credential role never counts (flat roles reach every realm), and an <code>invited</code> or <code>suspended</code> assignment grants nothing. In a pooled realm the role counts only when the assignment authorizes exactly that one tenant by id (<code>authorizedTenantIds</code> with one entry and no <code>authorizedTenantRegEx</code>): realm roles apply in every tenant an assignment authorizes, so a role held across several tenants cannot say which one it was granted for.</p>
+</li>
+<li>
+<p><code>quantum.access-invites.create-roles</code>: when set, creating an invite needs one of these roles in the caller&#8217;s active realm assignment, or realm administrator or the system principal; otherwise <code>403 INVITE_NOT_AUTHORIZED</code>. In a pooled realm the role counts only for the one tenant the assignment authorizes, and only in a request for it. When unset, any caller that can access the realm may invite (subject to the role and application rules below).</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p><code>GET /access/members</code> lists the realm assignments of one tenant, whatever their status (<code>tenantId</code> defaults to the tenant of the request; <code>400 INVALID_REQUEST</code> when there is none). In a dedicated realm that is every assignment; in a pooled realm only assignments that name the tenant in <code>authorizedTenantIds</code>, so operator grants that reach it through <code>authorizedTenantRegEx</code> are not exposed. It is open to the system principal, a realm administrator (in a pooled realm only for tenants its assignment authorizes) and a membership administrator of that tenant. Credentials and tokens are never returned.</p>
+</div>
+<div class="paragraph">
+<p><strong>One pending invite per identity.</strong> Creating an invite while an unexpired pending invite already exists in the realm for the same email or target user is refused with <code>409 INVITE_ALREADY_PENDING</code>; resend or revoke the existing invite instead.</p>
+</div>
 <div class="paragraph">
 <p><strong>Grantable roles and applications.</strong> An inviter can grant only roles it holds in that same realm: its flat credential roles plus the roles of its <code>UserRealmRole</code> for the realm (<code>403 INVITE_ROLE_NOT_GRANTABLE</code>). Only the framework system user can grant <code>system</code>. Applications named in <code>authorizedApplications</code> must be registered; a realm administrator may grant any of them (and the admin-only <code>*</code>), anyone else only applications its own <code>UserRealmRole</code> grant for the realm already includes (<code>403 INVITE_APPLICATION_NOT_GRANTABLE</code>). The inviter&#8217;s realm access, roles, and applications are checked again when the invite is accepted, so an inviter that has since lost them can no longer hand them out (invites created by the framework system principal are exempt). Because flat roles apply in every realm a user can access, inviting an existing account that cannot yet access the realm also brings its flat roles into the realm; the inviter must hold those roles in the realm too (other than the baseline <code>user</code>), otherwise acceptance is refused with <code>403 INVITE_ROLE_NOT_GRANTABLE</code>.</p>
 </div>
 <div class="paragraph">
 <p><strong>Roles apply only in the invited realm.</strong> Flat credential roles apply in every realm the user can access, by design. Invited roles are therefore never written to the credential: on acceptance they go to the invitee&#8217;s <code>UserRealmRole</code> for (userId, invited realm), unioned with any existing assignment for that realm. Named applications are unioned into <code>UserRealmRole.authorizedApplications</code>; when the invite names none, that field is left as it is. There is one <code>UserRealmRole</code> per (userId, realm), so accepting again merges instead of duplicating. In embedded mode the unique index <code>uidx_user_realm_role_realm_user</code> (realmRefName, userId) is created by the first invite acceptance rather than at datastore start-up; if existing duplicate assignments prevent it, acceptance fails closed until they are merged. A new assignment takes the data domain and tenant the realm&#8217;s acceptance policy decides: the realm&#8217;s own under <code>dedicated-realm</code>, the inviter&#8217;s partition under <code>pooled-realm-tenant</code>. A concurrent change to the same assignment between read and write is refused (optimistic version check) and the acceptance can be retried.</p>
+</div>
+</div>
+<div class="sect4">
+<h5 id="_external_members_1_4_3_snapshot">External members (1.4.3-SNAPSHOT)</h5>
+<div class="paragraph">
+<p>An external member is associated with a tenant but receives no ordinary member
+roles there. <code>UserRealmRole.externalTenantIds</code> identifies those tenants within
+<code>authorizedTenantIds</code>; absent or empty retains ordinary membership behavior.
+The same person can be a member of one tenant and external in another pooled tenant.</p>
+</div>
+<div class="paragraph">
+<p>Create an invite with optional <code>kind: "external"</code> and empty <code>grantedRoles</code>.
+The caller must have the functional permission <code>SECURITY:ACCESS_INVITE:inviteExternal</code>
+in the selected tenant. The rule engine decides this permission; there is no
+special inviting role or new configuration key. The invite is restricted to the
+inviter&#8217;s one tenant. Acceptance adds that tenant to both lists. It never changes
+flat credential roles. External invites cannot convert existing members, and
+ordinary invites cannot convert existing external memberships; both return
+<code>INVITE_MEMBERSHIP_KIND_CONFLICT</code>. An intentional membership kind edit requires
+<code>inviteExternal</code>, in addition to the existing membership-write authorization.
+Read and save the full membership to edit its kind; partial updates to
+<code>externalTenantIds</code> are refused. <code>GET /access/members</code> includes <code>kind</code> (<code>member</code>
+or <code>external</code>) and <code>sponsoringOrgRefName</code>.</p>
+</div>
+<div class="paragraph">
+<p>On the receiver, principal finalization reads the membership in every realm type.
+For an external tenant, rule identities receive only <code>external</code> plus the caller&#8217;s
+own user application-binding roles where bindings are already resolved. Token,
+credential, realm, group and group-binding roles do not carry into that request.
+<code>external</code> is reserved and cannot be granted on a record or declared by an application.
+Applications must explicitly authorize it through policy. The coarse Jakarta role
+augmentor remains unchanged; the security filter separately refuses data-scoping
+bypass operations and service-token minting for external principals.
+<code>@Authenticated</code> self-service endpoints remain reachable.</p>
+</div>
+<div class="paragraph">
+<p>Suspend the membership or remove the tenant from <code>authorizedTenantIds</code> to revoke
+access on the next request. Do not merely clear <code>externalTenantIds</code>: that changes
+the kind to ordinary membership, rather than revoking access. The marker is needed
+to enforce revocation in dedicated realms whose legacy members need no assignment.
+Deleting the entire assignment in such a legacy realm does not preserve that marker;
+use suspension or tenant removal. Existing named application grants do not override
+an inactive external membership.</p>
+</div>
+<div class="paragraph">
+<p>Roll out the new framework to <strong>every service of a realm before enabling external
+invites</strong>. An old receiver ignores the new field and can treat the person as a
+member. This is deployment ordering, not a feature flag. Local tests do not establish
+deployment or activation; HTTP verification is required before rollout.</p>
 </div>
 </div>
 <div class="sect4">
@@ -1298,8 +1372,8 @@ DataDomain operation and must never drop its shared realm/database.</p>
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>dedicated-realm</code> (every realm that is not pooled)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Refuses a pooled realm.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Today&#8217;s placement: a new account&#8217;s home context is the realm; a new <code>UserRealmRole</code> takes the realm&#8217;s registered data domain and tenant.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Refuses a pooled realm. The invite record itself is stored in the inviter&#8217;s partition (the scope snapshot), as under <code>pooled-realm-tenant</code>, never in the process-wide default domain (<code>quantum.realmConfig.default*</code>): one Auth serves many dedicated realms, and a realm administrator&#8217;s write rule admits only records of its own tenant, which in a dedicated realm is the realm&#8217;s customer.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Today&#8217;s placement: a new account&#8217;s home context is the realm; a new <code>UserRealmRole</code> takes the realm&#8217;s registered data domain and tenant; the <code>UserProfile</code> is created in the realm&#8217;s registered data domain, owned by the invitee.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>pooled-realm-tenant</code> (every pooled realm)</p></td>
@@ -1668,7 +1742,7 @@ where carrier, supplier, and customer orgs collaborate on the same sales
 orders and fulfillment plans, each seeing their own slice.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock">GitHub-like multi-realm identity</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Multi-realm identity</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Users hold ONE global identity and N per-realm role assignments
 (<code>UserRealmRole</code>): ADMIN in realm A, VIEWER in realm B.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Consultants, partners, and platform operators who work across several
@@ -1678,7 +1752,7 @@ tenants without duplicate accounts.</p></td>
 </table>
 </div>
 <div class="sect2">
-<h3 id="_the_github_like_identity_model_mapped">1.6. The GitHub-Like Identity Model, Mapped</h3>
+<h3 id="_the_multi_realm_identity_model_mapped">1.6. The Multi-Realm Identity Model, Mapped</h3>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 25%;">
@@ -1687,7 +1761,7 @@ tenants without duplicate accounts.</p></td>
 </colgroup>
 <thead>
 <tr>
-<th class="tableblock halign-left valign-top">GitHub concept</th>
+<th class="tableblock halign-left valign-top">Concept</th>
 <th class="tableblock halign-left valign-top">Quantum primitive</th>
 <th class="tableblock halign-left valign-top">Notes</th>
 </tr>
@@ -1704,48 +1778,69 @@ tenants without duplicate accounts.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Carry DataDomain identity inside realms.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Org membership + role</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Membership of a realm, with roles</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>UserRealmRole</code> (userId, realmRefName, roles[], sponsoringOrgRefName)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">ADMIN in A / VIEWER in B = two documents. <code>status</code>: active/invited/suspended.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Repository</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unit of placement</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Realm</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The unit of placement and lifecycle (own database, migrations, seeds).</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Repo transfer / ownership</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ownership of a realm</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>RealmTenantMembership.membershipRole = owner</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Exactly one owner per realm; owner holds lifecycle and billing authority.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Invitation</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">AccessInvite (<code>/access-invites</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">AccessInvite (<code>/access/invites</code>)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Existing invite flow grants a user into a realm; on acceptance a
 <code>UserRealmRole</code> records the granted roles.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Token scopes</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">JWT per-realm role claims</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">At issuance the IdP resolves <code>RealmMembershipService.rolesForUser(user,
-realm)</code>; the tenant plane validates via JWKS and routes by claims — no
-callback to the control plane per request.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Roles in an application</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>UserAppRole</code> (application binding)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Roles a user or group holds in one application in one realm, for named
+tenants. See <a href="#application-bindings">Application Bindings, Installs and the Public Catalog</a>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">What a request may do</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Resolved per request from these records</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The token proves identity only. On the default path the sign-in still copies
+the realm assignment&#8217;s roles into the token, and they are honored only in
+that realm. With the remote principal source the
+receiving application asks Auth on each request and reads no role, realm or
+tenant claim. See
+<a href="../user-guide/auth.html#authn-authz-separation">Authentication and Authorization Are Separate</a>.</p></td>
 </tr>
 </tbody>
 </table>
 <div class="paragraph">
 <p>Resolution APIs live in <code>RealmMembershipService</code> (quantum-system):
 <code>membershipsForOrg</code>, <code>membersOfRealm</code>, <code>ownerOfRealm</code>, <code>realmsForUser</code>,
-<code>rolesForUser</code>. Embedded deployments resolve locally; remote (tier-2)
-deployments get the same surface backed by the control-plane client (Phase C).</p>
+<code>rolesForUser</code>. Where they read from follows directory routing
+(<code>quantum.directory.mode</code>, see the control-plane architecture guide): a local
+directory resolves from the system realm; a remote one calls the directory
+owner through the generated control-plane client and never falls back to local
+storage. <code>membershipsForOrg</code> is not available remotely and fails explicitly.</p>
 </div>
 </div>
 <div class="sect2">
 <h3 id="application-bindings">1.7. Application Bindings, Installs and the Public Catalog</h3>
 <div class="paragraph">
 <p>An <code>Application</code> declares its roles (<code>roles[].grantableBy</code>), owner and member
-roles, tenancy and vocabulary. Three framework records, all in the system
-realm, say who may use it where:</p>
+roles, tenancy and vocabulary. Applications form one global registry in the
+system realm&#8217;s system data domain, and a <code>refName</code> names exactly one
+application. Calls to <code>/api/security/application</code> without <code>X-Realm</code> (list, read
+by refName, create, delete by refName) and the permission vocabulary&#8217;s
+registration check all read that registry under the caller&#8217;s own rules,
+whatever the caller&#8217;s own data domain is. A create is placed in the system data
+domain, and a create naming a registered <code>refName</code> is refused with
+<code>409 {"code":"APPLICATION_ALREADY_REGISTERED"}</code>; change an application by id.</p>
+</div>
+<div class="paragraph">
+<p>Three framework records, all in the system realm, say who may use it where:</p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -1799,12 +1894,24 @@ persisted field is server-owned, so field-pair and bulk updates refuse, and
 <code>TENANTS_REQUIRED</code>, <code>TENANT_DEFAULT_REQUIRED</code>, <code>APPLICATION_NOT_INSTALLED</code>,
 <code>APPLICATION_UNKNOWN</code>, <code>BINDING_SUBJECT_INVALID</code>, <code>BINDING_INVALID</code>,
 <code>ROLE_NOT_GRANTABLE</code>, <code>INSTALL_NOT_AUTHORIZED</code>, <code>REALM_MISMATCH</code>,
-<code>INSTALL_INVALID</code>, <code>NOT_FOUND</code>, <code>DIRECTORY_REMOTE</code>.</p>
+<code>INSTALL_INVALID</code>, <code>NOT_FOUND</code>, <code>DIRECTORY_REMOTE</code>, <code>APPLICATION_SCOPE_REQUIRED</code>,
+<code>APPLICATION_SCOPE_MISMATCH</code>. REST callers receive them as a <code>RestError</code> whose
+<code>errorCode</code> is the code (400, 403, 404 or 409 by code).</p>
+</div>
+<div class="paragraph">
+<p>Binding and install writes run their repository work as the system principal
+after the service has decided the caller&#8217;s authority, and that scope keeps the
+application of the request. Where application-scoped policy evaluation is
+required (<code>quantum.security.policy-scope.require-application=true</code>, default
+<code>false</code>), a request that names no application is refused with
+<code>400 APPLICATION_SCOPE_REQUIRED</code> rather than running without one, and a request
+whose principal and resource name different applications is refused with
+<code>400 APPLICATION_SCOPE_MISMATCH</code>.</p>
 </div>
 <div class="sect3">
 <h4 id="_who_may_write">1.7.1. Who may write</h4>
 <div class="paragraph">
-<p><code>/api/security/userAppRole</code> (<code>GET list</code>, <code>PUT</code>, <code>DELETE id/{id}</code>) and
+<p><code>/api/security/userAppRole</code> (<code>GET list</code>, <code>GET user/{userId}</code>, <code>PUT</code>, <code>DELETE id/{id}</code>) and
 <code>/api/security/applicationInstall</code> (<code>GET list</code>, <code>POST</code>, <code>POST id/{id}/uninstall</code>)
 work in the caller&#8217;s resolved realm; only the platform may name another realm.
 The caller&#8217;s authority comes from the administrator definitions access invites
@@ -1817,6 +1924,16 @@ must cover every tenant of the binding (and of the binding it replaces), and
 each role&#8217;s <code>grantableBy</code> decides: the platform grants any declared role, a
 realm administrator roles grantable by <code>realm-admin</code> or <code>tenant-admin</code>, a
 tenant administrator roles grantable by <code>tenant-admin</code>.</p>
+</div>
+<div class="paragraph">
+<p><code>GET list</code> shows each binding trimmed to the tenants the caller administers, so
+a binding that covers only other tenants is not in a tenant&#8217;s list. Before
+writing one person&#8217;s roles, read their whole binding with
+<code>GET user/{userId}?applicationId=</code>: there is one binding per (user,
+application, realm), so a <code>PUT</code> replaces what it holds for its other tenants.
+The read needs the request&#8217;s tenant and the authority replacing the binding
+needs (every tenant of it, and each of its roles grantable by the caller);
+<code>404 NOT_FOUND</code> means the person holds none.</p>
 </div>
 <div class="paragraph">
 <p>Binding roles join the principal&#8217;s global roles, so a role name that a
@@ -1874,6 +1991,65 @@ tenant. An install that names a stored install id must be in the caller&#8217;s 
 (any realm for the platform), needs authority over the stored tenant as well,
 and never changes its realm, tenant or application. Uninstall answers the same
 <code>NOT_FOUND</code> for an install of another realm as for a missing id.</p>
+</div>
+<div id="application-self-install" class="paragraph">
+<p><strong>An application&#8217;s own service identity.</strong> One more caller may install and
+uninstall: the application&#8217;s own service identity, for that application only.
+The caller is a service identity when its principal scope is
+<code>PrincipalContext.SCOPE_SERVICE</code> (a signed <code>token_type=service</code> token, or a
+service credential resolved identity-only), and its application is the token&#8217;s
+<code>azp</code>. It may install exactly <code>applicationId == azp</code>, into a realm the
+application declares by name: <code>tenancy.placement</code> <code>REALMS</code> and the realm in
+<code>tenancy.realms</code> (never the system realm). The request names that realm in
+<code>realmRefName</code>; no <code>X-Realm</code> is sent or needed. Uninstall is allowed for an
+install of that application in such a realm. Everything else is refused with a
+typed code:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 66.6666%;">
+<col style="width: 33.3334%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Request from a service identity</th>
+<th class="tableblock halign-left valign-top">Refusal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Another application, a wildcard (<code>*</code>), or a token without an application</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>INSTALL_NOT_AUTHORIZED</code> (no application under required application scope: <code>APPLICATION_SCOPE_REQUIRED</code>)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A realm the application does not declare, the system realm, or none</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REALM_MISMATCH</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A request made for someone else (acting on behalf, impersonation)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>INSTALL_NOT_AUTHORIZED</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">An install with an id (a service identity installs without one; the active
+install is returned when there is one)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>INSTALL_NOT_AUTHORIZED</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">An uninstall of another application&#8217;s install, or of one in an undeclared realm</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>NOT_FOUND</code></p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>Pre-authorization admits the request through one default rule per action
+(<code>RuleContext.addSystemRules</code>): role <code>system</code>, <code>SECURITY/APPLICATION_INSTALL</code>,
+actions <code>install</code> and <code>uninstall</code>, with the precondition
+<code>RuleContext.SERVICE_IDENTITY_PRECONDITION</code> (<code>pctx.scope === 'SERVICE'</code>). A
+user principal holding the <code>system</code> role is not a service identity, so the
+rule does not apply to it; <code>list</code> is not admitted. The rule only lets the
+request reach <code>ApplicationAccessService</code>, which decides as above. Pooled and
+dedicated placements declare no realm by name, so their service identities
+cannot install themselves.</p>
 </div>
 <div class="paragraph">
 <p>Uninstalling suspends the application&#8217;s active group bindings for that tenant
@@ -2152,7 +2328,7 @@ never returned.</p>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-11-14 21:39:38 -0500
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

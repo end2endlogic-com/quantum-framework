@@ -529,7 +529,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h1>Per-Tenant Key Pairs — Design</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-11-15T13:28:44Z</span>
+<span id="revdate">2026-12-11T15:52:14Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -565,20 +565,48 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div id="preamble">
 <div class="sectionbody">
 <div class="paragraph">
-<p><strong>Implementation status:</strong> Phase 1 (configurable key paths) and Phase 2 (extractable default keys) are implemented.
-<code>TokenUtils</code> reads <code>quantum.jwt.private-key-location</code> and <code>quantum.jwt.public-key-location</code> from config,
-falling back to the classpath defaults (<code>privateKey.pem</code> / <code>publicKey.pem</code>).
+<p><strong>Implementation status (checked against <code>1.4.3-SNAPSHOT</code>):</strong> Phase 1 (configurable key paths) and Phase 2 (extractable default keys) are implemented. Phase 3 (per-tenant keys) is design only: there is no <code>TenantKeyPair</code> entity, <code>TenantKeyResolver</code> or per-realm JWKS endpoint in the code.
+<code>TokenUtils</code> reads <code>quantum.jwt.private-key-location</code> and <code>quantum.jwt.public-key-location</code> from config.
+In the <code>dev</code> and <code>test</code> profiles they fall back to the classpath defaults (<code>privateKey.pem</code> / <code>publicKey.pem</code>); in any other profile <code>TokenUtilsConfigurer</code> fails startup unless both are set explicitly.
 Supports both classpath (<code>classpath:</code>) and filesystem (<code>file:</code>) paths.
 The default keys are shipped in the optional <code>quantum-default-keys</code> JAR (included as an <code>&lt;optional&gt;true&lt;/optional&gt;</code> dependency);
 remove this JAR in production and configure external key locations.</p>
+</div>
+<div class="paragraph">
+<p>Three additions since Phase 2 are implemented and are still global (one key pair per service), not per tenant:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>JwtKeyResolver</code> is the SPI that opens key material for a location. <code>DefaultJwtKeyResolver</code> handles <code>file:</code> and classpath locations; a deployment can supply its own bean to read keys from another store.</p>
+</li>
+<li>
+<p><code>auth.jwt.key-id</code> sets the <code>kid</code> header on signed tokens (<code>TokenUtils.configureSigningKeyId</code>). The <code>quantum-oauth-server</code> JWKS endpoint (<code>GET /oauth/jwks</code>) advertises the same property, defaulting to <code>quantum-auth</code>.</p>
+</li>
+<li>
+<p><code>quantum.jwt.signing-enabled=false</code> lets a service that only verifies tokens start without a signing key.</p>
+</li>
+</ul>
 </div>
 </div>
 </div>
 <div class="sect1">
 <h2 id="_problem_statement">1. Problem Statement</h2>
 <div class="sectionbody">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+This section records the situation before Phase 1. Items 1 to 3 are resolved by Phases 1 and 2; one key pair per service is still shared by all tenants.
+</td>
+</tr>
+</table>
+</div>
 <div class="paragraph">
-<p>Today, all tenants share a single RSA key pair (<code>privateKey.pem</code> / <code>publicKey.pem</code>) that is:</p>
+<p>Before Phase 1, all tenants shared a single RSA key pair (<code>privateKey.pem</code> / <code>publicKey.pem</code>) that is:</p>
 </div>
 <div class="olist arabic">
 <ol class="arabic">
@@ -656,13 +684,13 @@ quantum.jwt.public-key-location=file:/opt/keys/verify.pem</code></pre>
 <p><code>TokenUtils</code> gains a static <code>configure(String privateKeyLocation, String publicKeyLocation)</code> method.</p>
 </li>
 <li>
-<p>A new CDI bean <code>TokenUtilsConfigurer</code> (<code>@ApplicationScoped</code>, <code>@Startup</code>) reads the config properties and calls <code>TokenUtils.configure()</code> at application startup.</p>
+<p>A new CDI bean <code>TokenUtilsConfigurer</code> (<code>@ApplicationScoped</code>, <code>@Startup</code>) reads the config properties and calls <code>TokenUtils.configure()</code> at application startup. It also refuses a non-dev, non-test start without explicit key locations.</p>
 </li>
 <li>
 <p><code>generateUserToken()</code> and <code>generateRefreshToken()</code> use the configured location instead of the hardcoded <code>"privateKey.pem"</code>.</p>
 </li>
 <li>
-<p><code>readPrivateKey()</code> and <code>readPublicKey()</code> detect the <code>file:</code> prefix and use <code>FileInputStream</code> when present; otherwise fall back to classpath loading.</p>
+<p><code>readPrivateKey()</code> and <code>readPublicKey()</code> open the location through the configured <code>JwtKeyResolver</code> (<code>file:</code> uses <code>FileInputStream</code>; otherwise the classpath).</p>
 </li>
 <li>
 <p>Cache is invalidated when <code>configure()</code> is called with different paths.</p>
@@ -858,7 +886,17 @@ The <code>privateKeyPemOrVaultRef</code> field holds a vault reference; <code>Te
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Configurable global key paths</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Implemented (Phase 1)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum.jwt.private-key-location</code> / <code>quantum.jwt.public-key-location</code>; supports classpath + filesystem</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum.jwt.private-key-location</code> / <code>quantum.jwt.public-key-location</code>; supports classpath + filesystem; required outside the dev and test profiles</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Key resolver SPI, signing key id, verify-only mode</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implemented</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>JwtKeyResolver</code> / <code>DefaultJwtKeyResolver</code>; <code>auth.jwt.key-id</code>; <code>quantum.jwt.signing-enabled</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Global JWKS endpoint</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implemented (<code>quantum-oauth-server</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>GET /oauth/jwks</code> serves the one configured public key; not per tenant</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Default keys in optional JAR</p></td>
@@ -907,7 +945,11 @@ The <code>privateKeyPemOrVaultRef</code> field holds a vault reference; <code>Te
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>TokenUtilsConfigurer.java</code> (new)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">CDI <code>@Startup</code> bean that reads config properties and configures <code>TokenUtils</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">CDI <code>@Startup</code> bean that reads config properties and configures <code>TokenUtils</code>; enforces explicit key locations outside dev and test</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>JwtKeyResolver.java</code>, <code>DefaultJwtKeyResolver.java</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">SPI and default bean that open key material for a configured location</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>TestTokenUtilsCache.java</code></p></td>
@@ -955,7 +997,7 @@ The <code>privateKeyPemOrVaultRef</code> field holds a vault reference; <code>Te
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

@@ -440,7 +440,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <h1>Quantum Reference Guide</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-11-15T13:28:44Z</span>
+<span id="revdate">2026-12-11T15:52:14Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -453,7 +453,8 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <li><a href="#_email_and_notifications">6. Email and Notifications</a></li>
 <li><a href="#_operations">7. Operations</a></li>
 <li><a href="#_samples">8. Samples</a></li>
-<li><a href="#_appendix">9. Appendix</a></li>
+<li><a href="#_design_notes">9. Design notes</a></li>
+<li><a href="#_appendix">10. Appendix</a></li>
 </ul>
 </div>
 </div>
@@ -476,6 +477,15 @@ Use it to jump directly to a subject and then explore details in context.</p>
 </li>
 <li>
 <p>Project setup: <a href="../tutorials/quantum-tutorial.html#sec-setup">Project setup</a></p>
+</li>
+<li>
+<p>Getting started and module list: <a href="../user-guide/getting-started.html#getting-started-modules">Dependencies, modules, and a first resource</a></p>
+</li>
+<li>
+<p>Control-plane architecture: <a href="../user-guide/control-plane-architecture.html">Embedded and remote deployment modes, system realm ownership</a></p>
+</li>
+<li>
+<p>Application registration: <a href="../user-guide/application-registration.html">Optional SPI for an application to register with its environment at startup</a></p>
 </li>
 </ul>
 </div>
@@ -516,6 +526,15 @@ Use it to jump directly to a subject and then explore details in context.</p>
 <li>
 <p>Domain rule context: <a href="../tutorials/quantum-tutorial.html#sec-domain-rule-context">Domain rule context</a></p>
 </li>
+<li>
+<p>Canonical refNames: <a href="../user-guide/modeling.html">Modeling</a> (the refName rule for user groups and policies, and migrating stored names)</p>
+</li>
+<li>
+<p>Stable relations: <a href="../user-guide/ontology.html#stable-relations">A relation contract consumers can bind to, successors, and the admission diff</a></p>
+</li>
+<li>
+<p>Chain propagation and reindex: <a href="../user-guide/ontology.html#chain-propagation">How derived edges stay current when a later hop changes</a></p>
+</li>
 </ul>
 </div>
 </div>
@@ -527,6 +546,9 @@ Use it to jump directly to a subject and then explore details in context.</p>
 <ul>
 <li>
 <p>REST CRUD: <a href="../tutorials/quantum-tutorial.html#sec-rest-crud">Building RESTful CRUD APIs</a></p>
+</li>
+<li>
+<p>Write rules: <a href="../user-guide/rest-crud.html#rest-crud-write-rules">What the server decides on save and update</a> (DataDomain, refName, strict update pairs)</p>
 </li>
 <li>
 <p>Query language: <a href="../tutorials/quantum-tutorial.html#sec-query-language">Query language and filtering</a></p>
@@ -557,6 +579,12 @@ Use it to jump directly to a subject and then explore details in context.</p>
 <ul>
 <li>
 <p>Authentication: <a href="../tutorials/quantum-tutorial.html#sec-security">Authentication, permissions, and annotations</a></p>
+</li>
+<li>
+<p>Identity and membership: <a href="../user-guide/identity-and-membership.html">Identity, organizations and realm access</a></p>
+</li>
+<li>
+<p>Security annotations: <a href="../user-guide/security-annotations.html">Functional mapping, functional actions, and vocabulary from code</a></p>
 </li>
 <li>
 <p>JWT tokens for API access: <a href="../user-guide/auth.html#jwt-tokens-for-api-access">Generating JWT Tokens</a> (login, service tokens, key pair generation)</p>
@@ -593,6 +621,9 @@ Use it to jump directly to a subject and then explore details in context.</p>
 </li>
 <li>
 <p>Secrets and vault (global vs tenant-level): <a href="../user-guide/secrets-and-vault.html">Secrets and Vault Configuration</a></p>
+</li>
+<li>
+<p>Managed secrets: <a href="../user-guide/secrets-and-vault.html#managed-secrets">Encrypted tenant-level secrets, key rotation, and SecretResolver</a></p>
 </li>
 </ul>
 </div>
@@ -637,6 +668,9 @@ Use it to jump directly to a subject and then explore details in context.</p>
 <p>Migrations: <a href="../tutorials/quantum-tutorial.html#sec-migrations">Migrations</a></p>
 </li>
 <li>
+<p>Canonical refName migration: <a href="../user-guide/migrations.html#migrations-canonical-refnames">Report, review, and explicit apply</a></p>
+</li>
+<li>
 <p>Testing: <a href="../tutorials/quantum-tutorial.html#sec-testing">Testing</a></p>
 </li>
 <li>
@@ -659,10 +693,50 @@ Use it to jump directly to a subject and then explore details in context.</p>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_appendix">9. Appendix</h2>
+<h2 id="_design_notes">9. Design notes</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>For configuration, Quarkus integration details, and glossary, see the Appendix in the main index.</p>
+<p>These pages record designs and decisions. They describe intent at the time of writing; the user-guide pages above describe current behaviour.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Realm membership: <a href="../design/realm-membership-adr.html">Realm membership decision record</a></p>
+</li>
+<li>
+<p>Per-tenant key pairs: <a href="../design/per-tenant-key-pairs.html">Per-tenant key pairs</a></p>
+</li>
+<li>
+<p>Calculated relations: <a href="../design/calculated-relations-roadmap.html">Calculated relations roadmap</a></p>
+</li>
+<li>
+<p>Query Gateway and ontology: <a href="../design/query-gateway-ontology-support.html">Query Gateway ontology support</a></p>
+</li>
+<li>
+<p>CSV import: <a href="../design/csv-import-enhancements.html">CSV import enhancements</a> and <a href="../design/csv-dynamic-attributes-design.html">CSV dynamic attributes</a></p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_appendix">10. Appendix</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p>Configuration: <a href="../appendix/configuration.html">Configuration Reference</a></p>
+</li>
+<li>
+<p>Quarkus: <a href="../appendix/quarkus-foundation.html">Quarkus Foundation</a></p>
+</li>
+<li>
+<p>Glossary: <a href="../appendix/glossary.html">Glossary</a></p>
+</li>
+<li>
+<p>Pre-release notes: <a href="../prerelease-defect-remediation.html">Pre-release correctness and security fixes</a></p>
+</li>
+</ul>
 </div>
 </div>
 </div>
@@ -670,7 +744,7 @@ Use it to jump directly to a subject and then explore details in context.</p>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

@@ -554,7 +554,13 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div class="sect2">
 <h3 id="_running_the_repository_suites">1.1. Running the repository suites</h3>
 <div class="paragraph">
-<p>Use a disposable single-node Mongo replica set. The framework test resource may drop databases whose names begin with <code>test-</code>; do not reuse a shared Mongo instance. In one terminal:</p>
+<p>Use a disposable single-node Mongo replica set. A standalone <code>mongod</code> is not enough: the repositories use transactions. Test Dev Services are disabled, so start Mongo yourself and set <code>MONGODB_CONNECTION_STRING</code>. Never point the suite at a shared development or production database: the test resources create, migrate and delete test databases.</p>
+</div>
+<div class="paragraph">
+<p>At teardown a suite drops only the databases it owns: its configured realms plus databases whose names match a prefix the module declares in <code>quantum.test.cleanup.owned-database-prefixes</code> in its test <code>application.properties</code>. A bare <code>test-</code> prefix is refused, so one suite cannot drop another suite&#8217;s databases.</p>
+</div>
+<div class="paragraph">
+<p>In one terminal:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -600,6 +606,22 @@ mvn -B clean package -Dquarkus.mongodb.devservices.enabled=false \
 </div>
 <div class="paragraph">
 <p>Direct Mongo integration tests accept <code>-Dquantum.test.mongo-uri=&#8230;&#8203;</code>, then <code>MONGODB_CONNECTION_STRING</code>, then their documented localhost default. Use the same URI for setup and teardown. The focused release regression tests also accept <code>-Dquantum.review.mongo-uri=&#8230;&#8203;</code>.</p>
+</div>
+<div class="paragraph">
+<p>The snapshot CI workflow (<code>.github/workflows/publish-snapshot.yml</code>) runs the default Surefire tests with the <code>oss-release</code> profile and without the docs module. To run the same check locally without uploading artifacts:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="bash">mvn -B -ntp -Poss-release -pl '!quantum-docs' verify -Dgpg.skip=true \
+  -Dquarkus.mongodb.devservices.enabled=false \
+  -Dquarkus.http.test-port=0 -Dquarkus.http.test-ssl-port=0 \
+  -Dquarkus.mongodb.connection-string=&quot;$MONGODB_CONNECTION_STRING&quot; \
+  -Dquantum.test.mongo-uri=&quot;$MONGODB_CONNECTION_STRING&quot; \
+  -Dquantum.review.mongo-uri=&quot;$MONGODB_CONNECTION_STRING&quot;</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>That run does not select the <code>*IT</code> classes or the native and provider compatibility suites.</p>
 </div>
 <div class="paragraph">
 <p>A full release check additionally renders HTML/PDF, checks local documentation links, and verifies live issuer/provider and published SDK compatibility in the selected environment. Local tests do not establish those deployment gates.</p>
@@ -870,7 +892,7 @@ void cleanup() { com.e2eq.framework.model.securityrules.SecurityContext.clear();
 ----</p>
 </li>
 <li>
-<p>Realm routing: pass X-Realm in REST tests to select the target realm. SecurityFilter also validates realm access against user credentials when present.</p>
+<p>Realm routing: pass X-Realm in REST tests to select the target realm. SecurityFilter also validates realm access against user credentials when present. X-Realm is an explicit override; a request that does not send it runs in the realm the caller&#8217;s identity resolves to.</p>
 </li>
 <li>
 <p>Data prep: If your test needs specific users/roles, create them under a SecuritySession beforehand (see SecurityTest.ensureTestUserExists()).</p>
@@ -906,7 +928,7 @@ void cleanup() { com.e2eq.framework.model.securityrules.SecurityContext.clear();
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

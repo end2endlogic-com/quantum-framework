@@ -543,6 +543,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_requestresponse_apiqueryplan">1.6.3. Request/Response: /api/query/plan</a></li>
 <li><a href="#_requestresponse_apiqueryfind_multi_hop_aggregation">1.6.4. Request/Response: /api/query/find (Multi-Hop Aggregation)</a></li>
 <li><a href="#_curl_examples">1.6.5. cURL Examples</a></li>
+<li><a href="#_errors">1.6.6. Errors</a></li>
 </ul>
 </li>
 </ul>
@@ -558,7 +559,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p>The planner decides whether a query runs as a simple single-collection filter (FILTER mode) or as a MongoDB aggregation (AGGREGATION mode). This is transparent to callers.</p>
 </div>
 <div class="paragraph">
-<p>In v1 the planner recognizes expand(path) and selects AGGREGATION mode when present. Otherwise, FILTER mode is used and the existing Morphia path is taken.</p>
+<p>The planner (<code>QueryPlanner</code>) recognizes two expand directives and selects AGGREGATION mode when either is present: <code>expand(path)</code>, which follows a reference field, and <code>expand(@relation)</code>, which follows a named ontology relation. Otherwise, FILTER mode is used and the existing Morphia path is taken.</p>
 </div>
 <div class="sect2">
 <h3 id="_planner_decisions">1.1. Planner decisions</h3>
@@ -568,15 +569,18 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p>FILTER mode: No expand(&#8230;&#8203;) in the query. The system generates a Morphia Filter and queries a single collection.</p>
 </li>
 <li>
-<p>AGGREGATION mode: One or more expand(&#8230;&#8203;) directives are present. The system will build an aggregation pipeline (with $lookup, etc.). The aggregation compiler builds the executable pipeline; execution is controlled by <code>feature.queryGateway.execution.enabled</code>.</p>
+<p>AGGREGATION mode: One or more expand(&#8230;&#8203;) directives are present. For each <code>expand(path)</code> the aggregation compiler (<code>MongoAggregationCompiler</code>) adds a <code>$lookup</code> to the pipeline. An <code>expand(@relation)</code> adds no pipeline stage: its targets are read after the root page has been fetched (see <a href="../user-guide/query-expansion.html#expand-relation">Expanding a named relation</a>). Execution through the REST gateway is controlled by <code>feature.queryGateway.execution.enabled</code>, which is <code>false</code> by default.</p>
 </li>
 </ul>
+</div>
+<div class="paragraph">
+<p>The planner reports the two kinds separately: <code>PlannerResult.getExpandPaths()</code> lists the field paths and <code>PlannerResult.getRelationExpands()</code> lists the relation names without the <code>@</code>.</p>
 </div>
 </div>
 <div class="sect2">
 <h3 id="_public_facade_querygateway">1.2. Public facade: QueryGateway</h3>
 <div class="paragraph">
-<p>A new collection-agnostic facade exposes plan/inspect capabilities and will later execute aggregation pipelines when enabled.</p>
+<p>The collection-agnostic <code>QueryGateway</code> facade exposes the planner&#8217;s decision. It only plans and inspects; execution is done by the REST resource (<a href="#query-gateway-rest">REST endpoints (v1)</a>) and by the repositories.</p>
 </div>
 <div class="listingblock">
 <div class="title">Java</div>
@@ -592,6 +596,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
     PlannerResult pr = gateway.plan(<span class="string"><span class="delimiter">&quot;</span><span class="content">expand(customer) &amp;&amp; status:active</span><span class="delimiter">&quot;</span></span>, Order.class);
     <span class="predefined-type">System</span>.out.println(pr.getMode());        <span class="comment">// AGGREGATION</span>
     <span class="predefined-type">System</span>.out.println(pr.getExpandPaths()); <span class="comment">// [customer]</span>
+    <span class="predefined-type">System</span>.out.println(pr.getRelationExpands()); <span class="comment">// [] (names from expand(@relation))</span>
   }
 }</code></pre>
 </div>
@@ -615,10 +620,13 @@ switch (planned.getMode()) {
     // Use planned.getFilter() with Morphia datastore
     break;
   case AGGREGATION:
-    // Use planned.getAggregation() to inspect the pipeline (placeholder in v1)
+    // planned.getAggregation() is the compiled pipeline (List&lt;Bson&gt;)
     break;
 }</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p><code>convertToPlannedQuery</code> resolves each expand path against the model class. The path must end at an <code>EntityReference</code> field annotated with <code>@ReferenceTarget(target = &#8230;&#8203;)</code>; otherwise it throws <code>IllegalArgumentException</code> ("Cannot resolve governed expand path &#8230;&#8203;"). This two-argument form compiles the pipeline without row or field policies, so do not run its output against tenant data yourself: use the REST gateway or the repository&#8217;s secured aggregation methods, which supply a policy for every <code>$lookup</code>. The first element of the returned pipeline is a <code>$plannedExpandPaths</code> marker document that the caller must remove before execution, as the gateway does.</p>
 </div>
 </div>
 <div class="sect2">
@@ -632,20 +640,35 @@ switch (planned.getMode()) {
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code>q = &quot;realm:acme &amp;&amp; status:active &amp;&amp; fields:[+_id,+total]&quot;</code></pre>
+<pre class="CodeRay highlight"><code>q = &quot;status:active &amp;&amp; total:&gt;##100&quot;</code></pre>
 </div>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p>With expansion (AGGREGATION mode):</p>
+<p>With expansion (AGGREGATION mode), with a root projection:</p>
 </li>
 </ul>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code>q = &quot;expand(customer, fields:[+name,+tier]) &amp;&amp; status:active &amp;&amp; fields:[+_id,+customer.name]&quot;</code></pre>
+<pre class="CodeRay highlight"><code>q = &quot;expand(customer) &amp;&amp; status:active &amp;&amp; fields:[+_id,+total,+customer]&quot;</code></pre>
 </div>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>With a field-path expansion and a relation expansion together (AGGREGATION mode):</p>
+</li>
+</ul>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code>q = &quot;expand(@hasShipment) &amp;&amp; expand(customer) &amp;&amp; status:active&quot;</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The root projection <code>fields:[&#8230;&#8203;]</code> is handled by the planner, not by the query grammar, and only in AGGREGATION mode. A FILTER-mode query that contains <code>fields:[&#8230;&#8203;]</code> is rejected as a syntax error (HTTP 400 <code>InvalidQuery</code> from <code>find</code>). Projections and filters inside <code>expand(&#8230;&#8203;)</code> are not supported.</p>
 </div>
 <div class="paragraph">
 <p>See also: <a href="../user-guide/query-expansion.html">Relationship hydration with expand(path)</a>. For concrete pipelines, see <a href="../user-guide/query-expansion.html#aggregation-examples">Aggregation examples: what expand(&#8230;&#8203;) compiles to</a>.</p>
@@ -661,7 +684,10 @@ plus generic governed query operations:</p>
 <div class="ulist">
 <ul>
 <li>
-<p><code>POST /api/query/plan</code>&#8201;&#8212;&#8201;returns planner mode (<code>FILTER</code> vs <code>AGGREGATION</code>) and expand paths detected</p>
+<p><code>GET /api/query/rootTypes</code>&#8201;&#8212;&#8201;lists the entity types that can be used as <code>rootType</code> (<code>className</code>, <code>simpleName</code>, <code>collectionName</code>)</p>
+</li>
+<li>
+<p><code>POST /api/query/plan</code>&#8201;&#8212;&#8201;returns planner mode (<code>FILTER</code> vs <code>AGGREGATION</code>), the expand paths detected (<code>expandPaths</code>) and the relations named by <code>expand(@relation)</code> (<code>relationExpands</code>)</p>
 </li>
 <li>
 <p><code>POST /api/query/find</code>&#8201;&#8212;&#8201;executes governed <code>FILTER</code> and <code>AGGREGATION</code> queries, returning the standard <code>Collection&lt;T&gt;</code> envelope</p>
@@ -670,15 +696,27 @@ plus generic governed query operations:</p>
 <p><code>POST /api/query/count</code>&#8201;&#8212;&#8201;returns the governed count for a <code>FILTER</code>-mode query</p>
 </li>
 <li>
+<p><code>POST /api/query/save</code>&#8201;&#8212;&#8201;inserts an entity (no id) or updates one (with id) through the type&#8217;s registered repository</p>
+</li>
+<li>
 <p><code>POST /api/query/delete</code>&#8201;&#8212;&#8201;deletes a single entity by id (governed; 404 across DataDomain boundaries)</p>
 </li>
 <li>
-<p><code>POST /api/query/deleteMany</code>&#8201;&#8212;&#8201;deletes the matching <code>FILTER</code>-mode set</p>
+<p><code>POST /api/query/deleteMany</code>&#8201;&#8212;&#8201;deletes the matching <code>FILTER</code>-mode set, up to <code>quantum.queryGateway.deleteMany.maxMatches</code> entities</p>
 </li>
 <li>
-<p><code>POST /api/query/export</code>&#8201;&#8212;&#8201;streams a governed CSV export</p>
+<p><code>POST /api/query/export</code>&#8201;&#8212;&#8201;returns a governed CSV export, inline or as a server-side temporary file</p>
+</li>
+<li>
+<p><code>POST /api/query/import/analyze</code>, <code>/import/rows</code>, <code>/import/commit</code>, <code>/import/cancel</code>&#8201;&#8212;&#8201;the CSV import session lifecycle</p>
 </li>
 </ul>
+</div>
+<div class="paragraph">
+<p><code>rootType</code> is a simple class name (when unique among the mapped entities) or a fully qualified class name. An unknown or ambiguous name returns HTTP 400.</p>
+</div>
+<div class="paragraph">
+<p>Every request body accepts an optional <code>realm</code>. For an authenticated caller the gateway runs in the caller&#8217;s effective realm (the principal&#8217;s default realm, or the principal&#8217;s realm override for the <code>integration</code> area when one is set); a <code>realm</code> that differs from it is refused with HTTP 403. The request value selects the realm only when no principal is present or rules are explicitly ignored (bootstrap and migration code).</p>
 </div>
 </div>
 <div class="sect2">
@@ -694,6 +732,12 @@ plus generic governed query operations:</p>
 <ul>
 <li>
 <p><code>securedFilterArray(&#8230;&#8203;)</code> ANDs the query filter with the caller&#8217;s active DataDomain scope and rule <code>filterConstraints</code> resolved from <code>RuleContext</code>.</p>
+</li>
+<li>
+<p>The rule filters and the caller&#8217;s filter are combined under one explicit <code>$and</code> (<code>RuleFilterComposition.conjoin</code>), each as its own clause. A caller filter on a field that a rule also constrains, for example <code>dataDomain.tenantId:other-tenant</code>, therefore narrows the result and can never replace the rule. (Passed side by side as top-level filters, a later filter on the same field would overwrite the earlier one.)</p>
+</li>
+<li>
+<p>A matched ALLOW rule whose filter references a variable that is missing, null, or whose resolver failed is not dropped: it contributes a match-nothing filter, so the rule grants no rows, and a warning names the rule and the variables.</p>
 </li>
 <li>
 <p>Field-level exclusions (<code>applyExcludedFieldProjection(&#8230;&#8203;)</code>) exclude sensitive fields at the MongoDB datastore level, preventing them from leaving MongoDB.</p>
@@ -721,6 +765,22 @@ plus generic governed query operations:</p>
 </ul>
 </div>
 </li>
+<li>
+<p><strong>Governed Writes</strong>:</p>
+<div class="ulist">
+<ul>
+<li>
+<p><code>save</code> without an id places the new entity in the DataDomain the caller resolves to (principal plus DataDomain policy). A request body that names a different <code>dataDomain</code> is rejected with HTTP 403 rather than rewritten; omit <code>dataDomain</code> on create.</p>
+</li>
+<li>
+<p><code>save</code> with an id first reads the stored row through the secured filter. A row the caller cannot see, or an unknown id, returns HTTP 404; an id is never used to insert a new row. The stored <code>dataDomain</code> is kept (a different one in the body is rejected), and fields excluded by field policy are restored from the stored row before the update, then masked in the response.</p>
+</li>
+<li>
+<p>A policy denial raised by the repository returns HTTP 403.</p>
+</li>
+</ul>
+</div>
+</li>
 </ol>
 </div>
 </div>
@@ -732,26 +792,28 @@ plus generic governed query operations:</p>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="mermaid">flowchart TD
-    subgraph Root [&quot;Root Document Stage&quot;]
+    subgraph Root [&quot;Root Document Stages&quot;]
         RMatch[&quot;$match: dataDomain + Root Rule Constraints&quot;]
         RFilter[&quot;$match: User Root Filter&quot;]
+        RPage[&quot;$sort / $skip / $limit&quot;]
     end
 
     subgraph Hop1 [&quot;Hop 1: $lookup inner pipeline (e.g. orderRef)&quot;]
-        H1Match[&quot;$match: $expr eq [_id, $$ref_id]&quot;]
-        H1Sec[&quot;$match: Order DataDomain + Order Rule Constraints&quot;]
+        H1Match[&quot;$match: $expr _id eq $$id and tenant eq $$tenant&quot;]
+        H1Sec[&quot;$match: Order Row Policy&quot;]
         H1Proj[&quot;$project: Exclude Order Sensitive Fields&quot;]
     end
 
-    subgraph Hop2 [&quot;Hop 2: $lookup inner pipeline (e.g. supplierRef)&quot;]
-        H2Match[&quot;$match: $expr eq [_id, $$ref_id]&quot;]
-        H2Sec[&quot;$match: Supplier DataDomain + Supplier Rule Constraints (Accumulated)&quot;]
+    subgraph Hop2 [&quot;Hop 2: $lookup inner pipeline (e.g. orderRef.supplierRef)&quot;]
+        H2Match[&quot;$match: $expr _id eq $$id and tenant eq $$tenant&quot;]
+        H2Sec[&quot;$match: Supplier Row Policy&quot;]
         H2Proj[&quot;$project: Exclude Supplier Sensitive Fields&quot;]
     end
 
     Root --&gt; Hop1
     Hop1 --&gt; Hop2
-    Hop2 --&gt; FinalProj[&quot;Final $project / field filtering&quot;]</code></pre>
+    Hop2 --&gt; FinalProj[&quot;Root $project: fields:[...], then policy-excluded fields&quot;]
+    FinalProj --&gt; Rel[&quot;expand(@relation): targets read after the page, under the target policy&quot;]</code></pre>
 </div>
 </div>
 <div class="sect3">
@@ -759,21 +821,30 @@ plus generic governed query operations:</p>
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p><strong>Root Pre-Filtering</strong>: The root collection pipeline begins with a leading <code>$match</code> enforcing the root model&#8217;s <code>DataDomain</code> policy and security rules.</p>
+<p><strong>Root Pre-Filtering</strong>: The root collection pipeline begins with a leading <code>$match</code> enforcing the root model&#8217;s <code>DataDomain</code> policy and security rules, followed by the caller&#8217;s root filter and the <code>$sort</code>, <code>$skip</code> and <code>$limit</code> stages. Paging is applied to the root rows before any lookup.</p>
 </li>
 <li>
-<p><strong>Inner Pipeline <code>$lookup</code> Security</strong>: For each expansion hop, target entity row-level constraints are pushed directly into the inner <code>pipeline: [ &#8230;&#8203; ]</code> of MongoDB&#8217;s <code>$lookup</code> stage.</p>
+<p><strong>Root Security</strong>: The root&#8217;s rows answer to both the gateway&#8217;s rules and the rules of the root&#8217;s own functional area and domain (for the same action), as an expand target&#8217;s do. A DENY in either refuses the request; see <a href="../user-guide/permissions.html">Permissions</a>.</p>
 </li>
 <li>
-<p><strong>Monotonic Restriction Accumulation</strong>: Security restrictions accumulate along multi-hop paths (e.g. Customer &#8594; Order &#8594; Supplier). Downstream hops inherit and compound upstream access constraints, ensuring that traversal can never be exploited to elevate privileges or bypass intermediate isolation boundaries.</p>
+<p><strong>Inner Pipeline <code>$lookup</code> Security</strong>: For each expansion hop, the target entity&#8217;s row policy is pushed into the inner <code>pipeline: [ &#8230;&#8203; ]</code> of MongoDB&#8217;s <code>$lookup</code> stage. The policy is the conjunction of the gateway&#8217;s rules (as for the root) and the rules of the target&#8217;s own functional area, so the lookup is never wider than either.</p>
+</li>
+<li>
+<p><strong>Tenant Correlation</strong>: Every lookup also requires the target&#8217;s <code>dataDomain.tenantId</code> to equal the root document&#8217;s, in the same <code>$expr</code> that matches the referenced id.</p>
 </li>
 <li>
 <p><strong>Target Field Exclusion Pushdown</strong>: Target entity field exclusions (<code>excludedFieldPaths</code>) are pushed into the inner pipeline as a <code>$project</code> stage, redacting sensitive fields directly within the MongoDB engine.</p>
 </li>
 <li>
-<p><strong>Cross-Tenant Reference Pruning</strong>: If a foreign reference points to an entity in a different tenant or an entity that fails target row security, the inner <code>$match</code> stage filters it out. The populated property resolves to an empty array or <code>null</code>, completely preventing cross-tenant data leakage.</p>
+<p><strong>Reference Pruning</strong>: If a reference points to an entity in a different tenant or to one that fails the target row policy, the inner pipeline matches nothing and the expanded property is <code>null</code>. A later hop under a pruned property has no id to look up, so it is <code>null</code> too.</p>
+</li>
+<li>
+<p><strong>Fail Closed</strong>: A hop whose target is not a governable model collection, or whose row or field policy cannot be resolved, is refused with HTTP 403 <code>ExpandPolicyUnresolved</code> before any query runs. Before execution the gateway also checks the compiled pipeline: every <code>$lookup</code> must target a collection with a resolved policy and must carry that policy&#8217;s row filter, or the request is refused with the same error.</p>
 </li>
 </ol>
+</div>
+<div class="paragraph">
+<p>For <code>expand(@relation)</code> the root pipeline runs as above; the relation&#8217;s targets are then read under the target type&#8217;s own row and field policy. Its refusals are typed (<code>RelationExpandRefused</code>); see <a href="../user-guide/query-expansion.html#expand-relation">Expanding a named relation</a>.</p>
 </div>
 </div>
 <div class="sect3">
@@ -798,13 +869,31 @@ plus generic governed query operations:</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>feature.queryGateway.execution.enabled</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Guards execution of <code>POST /api/query/find</code> for aggregation queries. When <code>false</code>, aggregation queries return HTTP 501 (<code>ExecutionDisabled</code>). Must be set to <code>true</code> to enable governed aggregation pipeline execution.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Guards execution of <code>POST /api/query/find</code> for aggregation queries (any query with <code>expand(&#8230;&#8203;)</code>). When <code>false</code>, aggregation queries return HTTP 501 (<code>{"error":"NotImplemented"}</code>). Must be set to <code>true</code> to enable governed aggregation pipeline execution.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>feature.queryGateway.maxPageSize</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum.queryGateway.deleteMany.maxMatches</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">integer</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>2000</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Maximum number of entities one <code>deleteMany</code> request may match. A query that matches more returns HTTP 400 (<code>TooManyMatches</code>) and deletes nothing.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum.queryGateway.export.inlineThreshold</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">integer</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>10000</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>export</code> returns the CSV in the response (<code>mode</code> <code>inline</code>, <code>csvContent</code>) when the governed row count is at or below this value; above it the CSV is written to a temporary file on the server (<code>mode</code> <code>file</code>, <code>csvFilePath</code>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum.ontology.expand.max-targets</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">integer</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>1000</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Maximum allowed page size (<code>limit</code>) for <code>/api/query/find</code> requests. Requests exceeding this limit are capped.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Maximum distinct targets one page may reach through <code>expand(@relation)</code>; beyond it the query is refused with HTTP 422 (<code>expand_too_many_targets</code>). Read by the ontology module (<code>quantum-ontology-mongo</code>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum.ontology.expand.max-edges</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">integer</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>10000</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Maximum edges read per page and relation for <code>expand(@relation)</code>; the edge read stops there and the query is refused with HTTP 422 (<code>expand_too_many_targets</code>).</p></td>
 </tr>
 </tbody>
 </table>
@@ -816,7 +905,13 @@ plus generic governed query operations:</p>
 </td>
 <td class="content">
 <div class="paragraph">
-<p><code>find</code> rejects unknown relationship paths with HTTP 400 (<code>InvalidQuery</code>).</p>
+<p>Paging: <code>page.limit</code> defaults to 50 and <code>page.skip</code> to 0 in FILTER mode. The gateway has no maximum page size setting. In AGGREGATION mode a <code>$limit</code> stage is added only when <code>page.limit</code> is given, so always send a limit with an <code>expand(&#8230;&#8203;)</code> query.</p>
+</div>
+<div class="paragraph">
+<p><code>sort</code> (<code>[{ "field": &#8230;&#8203;, "dir": "ASC" | "DESC" }]</code>) is applied as the root <code>$sort</code> stage of AGGREGATION-mode queries. The FILTER-mode path does not apply it in this release.</p>
+</div>
+<div class="paragraph">
+<p><code>find</code> rejects an <code>expand(path)</code> that is not an <code>EntityReference</code> field with a <code>@ReferenceTarget</code> with HTTP 400 (<code>InvalidQuery</code>).</p>
 </div>
 <div class="paragraph">
 <p><code>count</code> and <code>deleteMany</code> explicitly reject <code>expand(&#8230;&#8203;)</code> queries with HTTP 400 (<code>InvalidQuery</code>) because relational hydration is invalid for scalar counting and bulk document deletion.</p>
@@ -845,9 +940,13 @@ plus generic governed query operations:</p>
   <span class="key"><span class="delimiter">&quot;</span><span class="content">expandPaths</span><span class="delimiter">&quot;</span></span>: [
     <span class="string"><span class="delimiter">&quot;</span><span class="content">orderRef</span><span class="delimiter">&quot;</span></span>,
     <span class="string"><span class="delimiter">&quot;</span><span class="content">orderRef.supplierRef</span><span class="delimiter">&quot;</span></span>
-  ]
+  ],
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">relationExpands</span><span class="delimiter">&quot;</span></span>: []
 }</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>A query that also names a relation, such as <code>expand(@hasCredential) &amp;&amp; expand(credentialUserIdPasswordRef) &amp;&amp; email:x</code> on <code>UserProfile</code>, returns <code>"expandPaths": ["credentialUserIdPasswordRef"]</code> and <code>"relationExpands": ["hasCredential"]</code>. <code>plan</code> only parses the query: it does not check that the paths or relations exist and needs no ontology module.</p>
 </div>
 </div>
 <div class="sect3">
@@ -859,26 +958,22 @@ plus generic governed query operations:</p>
   <span class="key"><span class="delimiter">&quot;</span><span class="content">rootType</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">com.e2eq.framework.api.query.MultiHopCustomer</span><span class="delimiter">&quot;</span></span>,
   <span class="key"><span class="delimiter">&quot;</span><span class="content">query</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">expand(orderRef) &amp;&amp; expand(orderRef.supplierRef) &amp;&amp; customerName:Cust-1</span><span class="delimiter">&quot;</span></span>,
   <span class="key"><span class="delimiter">&quot;</span><span class="content">page</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">limit</span><span class="delimiter">&quot;</span></span>: <span class="integer">10</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">skip</span><span class="delimiter">&quot;</span></span>: <span class="integer">0</span> },
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">sort</span><span class="delimiter">&quot;</span></span>: [ { <span class="key"><span class="delimiter">&quot;</span><span class="content">field</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">createdDate</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">dir</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">DESC</span><span class="delimiter">&quot;</span></span> } ],
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">realm</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">acme</span><span class="delimiter">&quot;</span></span>
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">sort</span><span class="delimiter">&quot;</span></span>: [ { <span class="key"><span class="delimiter">&quot;</span><span class="content">field</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">customerName</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">dir</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ASC</span><span class="delimiter">&quot;</span></span> } ]
 }</code></pre>
 </div>
 </div>
 <div class="listingblock">
-<div class="title">Response body (Collection envelope with hydrated nested entities)</div>
+<div class="title">Response body (Collection envelope with hydrated nested entities; abridged)</div>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="json">{
   <span class="key"><span class="delimiter">&quot;</span><span class="content">offset</span><span class="delimiter">&quot;</span></span>: <span class="integer">0</span>,
   <span class="key"><span class="delimiter">&quot;</span><span class="content">limit</span><span class="delimiter">&quot;</span></span>: <span class="integer">10</span>,
   <span class="key"><span class="delimiter">&quot;</span><span class="content">rows</span><span class="delimiter">&quot;</span></span>: [
     {
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">id</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">607f1f77bcf86cd799439001</span><span class="delimiter">&quot;</span></span>,
       <span class="key"><span class="delimiter">&quot;</span><span class="content">customerName</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">Cust-1</span><span class="delimiter">&quot;</span></span>,
       <span class="key"><span class="delimiter">&quot;</span><span class="content">orderRef</span><span class="delimiter">&quot;</span></span>: {
-        <span class="key"><span class="delimiter">&quot;</span><span class="content">id</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">607f1f77bcf86cd799439002</span><span class="delimiter">&quot;</span></span>,
         <span class="key"><span class="delimiter">&quot;</span><span class="content">orderNumber</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ORD-1001</span><span class="delimiter">&quot;</span></span>,
         <span class="key"><span class="delimiter">&quot;</span><span class="content">supplierRef</span><span class="delimiter">&quot;</span></span>: {
-          <span class="key"><span class="delimiter">&quot;</span><span class="content">id</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">607f1f77bcf86cd799439003</span><span class="delimiter">&quot;</span></span>,
           <span class="key"><span class="delimiter">&quot;</span><span class="content">supplierName</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">Acme Industrial Supplies</span><span class="delimiter">&quot;</span></span>
         }
       }
@@ -888,6 +983,9 @@ plus generic governed query operations:</p>
   <span class="key"><span class="delimiter">&quot;</span><span class="content">filter</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">expand(orderRef) &amp;&amp; expand(orderRef.supplierRef) &amp;&amp; customerName:Cust-1</span><span class="delimiter">&quot;</span></span>
 }</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>In AGGREGATION mode the rows are the MongoDB documents produced by the pipeline, so they carry the stored field names (for example <code>_id</code> and <code>dataDomain</code>), and each expanded reference field holds the target document in place of the stored reference. In FILTER mode the rows are the mapped entities.</p>
 </div>
 </div>
 <div class="sect3">
@@ -915,11 +1013,97 @@ plus generic governed query operations:</p>
   -d '{
     &quot;rootType&quot;: &quot;com.e2eq.framework.api.query.MultiHopCustomer&quot;,
     &quot;query&quot;: &quot;expand(orderRef) &amp;&amp; expand(orderRef.supplierRef) &amp;&amp; customerName:Cust-1&quot;,
-    &quot;page&quot;: { &quot;limit&quot;: 10, &quot;skip&quot;: 0 },
-    &quot;realm&quot;: &quot;acme&quot;
+    &quot;page&quot;: { &quot;limit&quot;: 10, &quot;skip&quot;: 0 }
   }'</code></pre>
 </div>
 </div>
+</div>
+<div class="sect3">
+<h4 id="_errors">1.6.6. Errors</h4>
+<div class="paragraph">
+<p>Gateway errors are JSON bodies with an <code>error</code> field and a <code>message</code>:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 16.6666%;">
+<col style="width: 50.0001%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top"><code>error</code></th>
+<th class="tableblock halign-left valign-top">Status</th>
+<th class="tableblock halign-left valign-top">When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>InvalidQuery</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">400</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>find</code>: an expand path cannot be resolved, <code>expand(@)</code> names no relation, or a FILTER-mode query contains <code>fields:[&#8230;&#8203;]</code>. <code>count</code>, <code>deleteMany</code>: the query contains <code>expand(&#8230;&#8203;)</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>TooManyMatches</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">400</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>deleteMany</code> matches more than <code>quantum.queryGateway.deleteMany.maxMatches</code> entities.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>InvalidId</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">400</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>delete</code>: the id is not an ObjectId hex string.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>InvalidEntity</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">400</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>save</code>: the entity cannot be converted to the root type.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ExpandPolicyUnresolved</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">403</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">An expand target&#8217;s row or field policy cannot be resolved, or a <code>$lookup</code> does not carry it.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RootPolicyUnresolved</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">403</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The root&#8217;s functional area and domain cannot be determined, so its own rules cannot be applied.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RootPolicyDenied</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">403</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The root&#8217;s own functional area denies the action (plan, create, import).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>GatewayScopeNotCovered</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">403</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Export or import would run under the root&#8217;s own area, which does not include every row filter or field exclusion the gateway&#8217;s rules add.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RelationExpandRefused</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">400, 403, 422, 501, 503</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>expand(@relation)</code> was refused; the body&#8217;s <code>code</code> says why.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ReferentialIntegrity</code>, <code>DeleteBlocked</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">409</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>delete</code>, <code>deleteMany</code>: delete validation refused the delete.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>UnresolvedCollection</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">422</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A compiled <code>$lookup</code> has no resolved target collection.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>NotImplemented</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">501</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A query with <code>expand(&#8230;&#8203;)</code> while <code>feature.queryGateway.execution.enabled</code> is <code>false</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>SecurityContextMissing</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">500</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">No <code>PrincipalContext</code> or <code>ResourceContext</code> is established; the request is refused and no query runs.</p></td>
+</tr>
+</tbody>
+</table>
 <div class="paragraph">
 <p>See also: <a href="../user-guide/query-expansion.html">Relationship hydration with expand(path)</a> and <a href="../user-guide/query-language.html">Query Language Reference</a>.</p>
 </div>
@@ -931,7 +1115,7 @@ plus generic governed query operations:</p>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

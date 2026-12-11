@@ -529,7 +529,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h1>Ontology Modeling</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-11-15T13:28:44Z</span>
+<span id="revdate">2026-12-11T15:52:14Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -641,23 +641,24 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_example_orders_placed_in_an_organization_e_commerce">7.3. Example: Orders placed in an Organization (e-commerce)</a></li>
 <li><a href="#_how_the_registry_is_produced_quarkus_cdi">7.4. How the registry is produced (Quarkus CDI)</a></li>
 <li><a href="#_defining_an_ontology_with_yaml_yamlontologyloader">7.5. Defining an ontology with YAML (YamlOntologyLoader)</a></li>
-<li><a href="#stable-relations">7.6. Stable relations: a contract consumers can bind to</a>
+<li><a href="#realm-tbox-key">7.6. Where a realm&#8217;s TBox is stored</a></li>
+<li><a href="#stable-relations">7.7. Stable relations: a contract consumers can bind to</a>
 <ul class="sectlevel3">
-<li><a href="#_fields">7.6.1. Fields</a></li>
-<li><a href="#_example_rewriting_the_chain_beneath_hasshipment">7.6.2. Example: rewriting the chain beneath <code>hasShipment</code></a></li>
-<li><a href="#_validation_rules">7.6.3. Validation rules</a></li>
-<li><a href="#_explicit_edges_are_rejected">7.6.4. Explicit edges are rejected</a></li>
-<li><a href="#_admission_diff">7.6.5. Admission diff</a></li>
-<li><a href="#_when_the_tbox_is_built_from_sources">7.6.6. When the TBox is built from sources</a></li>
-<li><a href="#_consumer_binding_guard">7.6.7. Consumer binding guard</a></li>
+<li><a href="#_fields">7.7.1. Fields</a></li>
+<li><a href="#_example_rewriting_the_chain_beneath_hasshipment">7.7.2. Example: rewriting the chain beneath <code>hasShipment</code></a></li>
+<li><a href="#_validation_rules">7.7.3. Validation rules</a></li>
+<li><a href="#_explicit_edges_are_rejected">7.7.4. Explicit edges are rejected</a></li>
+<li><a href="#_admission_diff">7.7.5. Admission diff</a></li>
+<li><a href="#_when_the_tbox_is_built_from_sources">7.7.6. When the TBox is built from sources</a></li>
+<li><a href="#_consumer_binding_guard">7.7.7. Consumer binding guard</a></li>
 </ul>
 </li>
-<li><a href="#_materializing_inferences_from_annotated_models">7.7. Materializing inferences from annotated models</a></li>
-<li><a href="#_querying_using_listqueryrewriter_unchanged">7.8. Querying using ListQueryRewriter (unchanged)</a></li>
-<li><a href="#_business_case_recipes_with_annotations">7.9. Business case recipes with annotations</a></li>
-<li><a href="#_troubleshooting">7.10. Troubleshooting</a></li>
-<li><a href="#_migration_strategy">7.11. Migration strategy</a></li>
-<li><a href="#_modeling_guidance_annotate_existing_idreference_getters_keep_api_and_db_clean">7.12. Modeling guidance: annotate existing id/reference getters (keep API and DB clean)</a></li>
+<li><a href="#_materializing_inferences_from_annotated_models">7.8. Materializing inferences from annotated models</a></li>
+<li><a href="#_querying_using_listqueryrewriter_unchanged">7.9. Querying using ListQueryRewriter (unchanged)</a></li>
+<li><a href="#_business_case_recipes_with_annotations">7.10. Business case recipes with annotations</a></li>
+<li><a href="#_troubleshooting">7.11. Troubleshooting</a></li>
+<li><a href="#_migration_strategy">7.12. Migration strategy</a></li>
+<li><a href="#_modeling_guidance_annotate_existing_idreference_getters_keep_api_and_db_clean">7.13. Modeling guidance: annotate existing id/reference getters (keep API and DB clean)</a></li>
 </ul>
 </li>
 <li><a href="#ontology-rest-api">8. Exploring the ontology via REST and JointJS</a>
@@ -673,7 +674,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <ul class="sectlevel2">
 <li><a href="#_declare_properties_and_chains_in_yaml">9.1. Declare properties and chains in YAML</a></li>
 <li><a href="#_write_time_materialization_what_runs_and_how_to_toggle">9.2. Write-time materialization: what runs and how to toggle</a></li>
-<li><a href="#_reindex_after_yaml_changes">9.3. Reindex after YAML changes</a></li>
+<li><a href="#reindex-after-yaml-changes">9.3. Reindex after YAML changes</a></li>
 <li><a href="#_edge_provenance_format_and_deletions">9.4. Edge provenance format and deletions</a></li>
 </ul>
 </li>
@@ -867,7 +868,7 @@ Looking for the short implementation plan? See PROPOSAL.md at the repository roo
 <p>quantum-ontology-mongo (package com.e2eq.ontology.mongo)</p>
 </li>
 <li>
-<p>EdgeDao: A thin DAO around an edges collection in Mongo. Each edge contains tenantId, src, predicate p, dst, inferred flag, provenance, and timestamp.</p>
+<p>OntologyEdgeRepo: The repository over the <code>edges</code> collection in Mongo. Each edge carries the DataDomain of the entity it belongs to, src, predicate p, dst, an inferred flag, provenance, and a timestamp.</p>
 </li>
 <li>
 <p>OntologyMaterializer: Runs the Reasoner for an entity snapshot and upserts the inferred edges, so queries can be rewritten to simple in/in eq filters.</p>
@@ -876,7 +877,7 @@ Looking for the short implementation plan? See PROPOSAL.md at the repository roo
 <p>quantum-ontology-policy-bridge (package com.e2eq.ontology.policy)</p>
 </li>
 <li>
-<p>ListQueryRewriter: Takes a base query and rewrites it using the EdgeDao to filter by the set of source entity ids that have a specific predicate to a given destination.</p>
+<p>ListQueryRewriter: Takes a base query and rewrites it using the OntologyEdgeRepo to filter by the set of source entity ids that have a specific predicate to a given destination.</p>
 </li>
 <li>
 <p>This integrates ontology edges with RuleContext or policy decisions: policy asks for entities related by a predicate; the rewriter converts that into an efficient Mongo query.</p>
@@ -899,7 +900,7 @@ Looking for the short implementation plan? See PROPOSAL.md at the repository roo
 <i class="fa icon-note" title="Note"></i>
 </td>
 <td class="content">
-In Quarkus, all ontology components are CDI-managed. Inject EdgeDao and services via @Inject; indexes are ensured automatically at startup by OntologyMongoProducers. Configure collection/database with properties ontology.mongo.database and ontology.mongo.collection.edges.
+In Quarkus, all ontology components are CDI-managed. Inject <code>OntologyEdgeRepo</code> and the services with <code>@Inject</code>. Edges are stored in the <code>edges</code> collection of the realm&#8217;s database; the indexes are declared on the <code>OntologyEdge</code> entity.
 </td>
 </tr>
 </table>
@@ -971,7 +972,7 @@ In Quarkus, all ontology components are CDI-managed. Inject EdgeDao and services
 <p>Materialize edges: (order --placedInOrg-&#8594; org). Each org stores its ancestor closure as orgAncestor edges (non-transitive; see <a href="#regular-chains-and-hierarchies">Regular chains and hierarchies</a>).</p>
 </li>
 <li>
-<p>Query becomes: where order._id in EdgeDao.srcIdsByDst(tenantId, "placedInOrg", orgX).</p>
+<p>Query becomes: where order._id in OntologyEdgeRepo.srcIdsByDst(dataDomain, "placedInOrg", orgX).</p>
 </li>
 <li>
 <p>To include parents, add the chain placedBy ∘ memberOf ∘ orgAncestor ⇒ placedUnderOrg and declare placedInOrg a subPropertyOf placedUnderOrg; then query placedUnderOrg.</p>
@@ -990,7 +991,7 @@ In Quarkus, all ontology components are CDI-managed. Inject EdgeDao and services
 <p>Materialize edges for hot read paths; keep provenance so you can reconstruct.</p>
 </li>
 <li>
-<p>Gradually update queries (list screens, policy filters) to use ListQueryRewriter with EdgeDao instead of deep traversals or $lookup.</p>
+<p>Gradually update queries (list screens, policy filters) to use ListQueryRewriter with OntologyEdgeRepo instead of deep traversals or $lookup.</p>
 </li>
 <li>
 <p>Once stable, you can simplify models by removing rigid reference fields where unnecessary and rely on edges for read-side composition.</p>
@@ -1003,7 +1004,7 @@ In Quarkus, all ontology components are CDI-managed. Inject EdgeDao and services
 <div class="ulist">
 <ul>
 <li>
-<p>Indexing: Create compound indexes on edges: (tenantId, p, dst) and (tenantId, src, p) to support both reverse and forward lookups.</p>
+<p>Indexing: The <code>OntologyEdge</code> entity declares DataDomain-scoped compound indexes for both directions: <code>idx_domain_p_dst</code> (DataDomain, p, dst) for reverse lookups and <code>idx_domain_src_p</code> (DataDomain, src, p) for forward lookups. You do not create them yourself.</p>
 </li>
 <li>
 <p>Write amplification vs read wins: Materialization adds write work, but dramatically improves read latency and simplifies queries.</p>
@@ -1012,7 +1013,7 @@ In Quarkus, all ontology components are CDI-managed. Inject EdgeDao and services
 <p>Consistency: Re-materialize edges on relevant entity changes (source, destination, or intermediate) using OntologyMaterializer.</p>
 </li>
 <li>
-<p>Multi-tenancy: Keep tenantId in the edge key and filters; the provided EdgeDao methods include tenant scoping.</p>
+<p>Multi-tenancy: every edge is keyed and filtered by its DataDomain (organisation, account, tenant, data segment); the OntologyEdgeRepo methods take the DataDomain and scope every read and write to it.</p>
 </li>
 </ul>
 </div>
@@ -1145,9 +1146,35 @@ In Quarkus, all ontology components are CDI-managed. Inject EdgeDao and services
 <div class="paragraph">
 <p>Diagram of the core classes and predicates for this example:</p>
 </div>
-<div class="imageblock">
+<div class="listingblock">
 <div class="content">
-<img src="diag-graphviz-md5-91165a10446a34b9c51aaddd283e3a64.svg" alt="Diagram" width="885" height="406">
+<pre>Failed to generate image: Could not find the 'dot' executable in PATH; add it to the PATH or specify its location using the 'graphvizdot' document attribute
+digraph Ontology {
+  rankdir=LR;
+  node [shape=box];
+
+  // Classes
+  Order [label="Order"];
+  Customer [label="Customer"];
+  Organization [label="Organization"];
+  Shipment [label="Shipment"];
+  Address [label="Address"];
+  Region [label="Region"];
+
+  // Explicit predicates (solid)
+  Order -&gt; Customer    [label="placedBy"];
+  Customer -&gt; Organization [label="memberOf"];
+  Order -&gt; Shipment    [label="orderHasShipment"];
+  Shipment -&gt; Address  [label="shipsTo"];
+  Address -&gt; Region    [label="locatedIn"];
+  Organization -&gt; Organization [label="orgAncestor"];
+
+  // Implied predicates (dashed)
+  Order -&gt; Organization [label="placedInOrg", style=dashed, color=gray40];
+  Order -&gt; Organization [label="placedUnderOrg", style=dashed, color=gray40];
+  Order -&gt; Address      [label="orderShipsTo", style=dashed, color=gray40];
+  Order -&gt; Region       [label="orderShipsToRegion", style=dashed, color=gray40];
+}</pre>
 </div>
 </div>
 <div class="paragraph">
@@ -1434,7 +1461,7 @@ Bson rewritten = rewriter.rewriteForHasEdge(base, tenantId, <span class="string"
 <div class="ulist">
 <ul>
 <li>
-<p>Ensure EdgeDao has indexes on (tenantId, p, dst) and (tenantId, src, p).</p>
+<p>The <code>OntologyEdge</code> entity declares its indexes (for example <code>idx_domain_p_dst</code> and <code>idx_domain_src_p</code>); Morphia creates them with the collection.</p>
 </li>
 <li>
 <p>Use OntologyMaterializer when Order, Shipment, Customer, Address, or org hierarchy changes to keep edges fresh.</p>
@@ -1457,9 +1484,27 @@ Bson rewritten = rewriter.rewriteForHasEdge(base, tenantId, <span class="string"
 <div class="paragraph">
 <p>We start from the running example introduced above. The following diagram shows explicit edges in solid lines and inferred edges as dotted lines.</p>
 </div>
-<div class="imageblock">
+<div class="listingblock">
 <div class="content">
-<img src="diag-graphviz-md5-6894fb97738c29473d5a97ac213cc95a.svg" alt="Diagram" width="993" height="168">
+<pre>Failed to generate image: Could not find the 'dot' executable in PATH; add it to the PATH or specify its location using the 'graphvizdot' document attribute
+digraph G {
+  rankdir=LR;
+  node [shape=box];
+
+  O1 [label="Order O1"];
+  C9 [label="Customer C9"];
+  OrgA [label="Organization OrgA"];
+  OrgParent [label="Organization OrgParent"];
+
+  // Explicit facts (solid)
+  O1 -&gt; C9       [label="placedBy"];
+  C9 -&gt; OrgA     [label="memberOf"];
+  OrgA -&gt; OrgParent [label="orgAncestor"];
+
+  // Inferred edges (dashed)
+  O1 -&gt; OrgA       [label="placedInOrg", style=dashed, color=gray40];
+  O1 -&gt; OrgParent  [label="placedUnderOrg", style=dashed, color=gray40];
+}</pre>
 </div>
 </div>
 <div class="paragraph">
@@ -1468,9 +1513,27 @@ Bson rewritten = rewriter.rewriteForHasEdge(base, tenantId, <span class="string"
 </div>
 <div class="sect2">
 <h3 id="_example_graph_shipments_and_regions">3.2. Example graph: Shipments and Regions</h3>
-<div class="imageblock">
+<div class="listingblock">
 <div class="content">
-<img src="diag-graphviz-md5-d9ee623c7b9a9e666c8e0738da5e4364.svg" alt="Diagram" width="937" height="168">
+<pre>Failed to generate image: Could not find the 'dot' executable in PATH; add it to the PATH or specify its location using the 'graphvizdot' document attribute
+digraph G {
+  rankdir=LR;
+  node [shape=box];
+
+  O1 [label="Order O1"];
+  S17 [label="Shipment S17"];
+  A42 [label="Address 42"];
+  RW [label="Region West"];
+
+  // Explicit facts (solid)
+  O1  -&gt; S17 [label="orderHasShipment"];
+  S17 -&gt; A42 [label="shipsTo"];
+  A42 -&gt; RW  [label="locatedIn"];
+
+  // Inferred edges (dashed)
+  O1 -&gt; A42 [label="orderShipsTo", style=dashed, color=gray40];
+  O1 -&gt; RW  [label="orderShipsToRegion", style=dashed, color=gray40];
+}</pre>
 </div>
 </div>
 </div>
@@ -1581,6 +1644,19 @@ hasIncomingEdge(canAccessLocation, &quot;associate-123&quot;, { tier:^[#1, #2] }
 # Combine with root entity filters
 hasEdge(placedInOrg, &quot;OrgA&quot;, { department:&quot;FINANCE&quot; }) &amp;&amp; status:PENDING</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>Both functions resolve through the <code>OntologyEdgeLookup</code> SPI, implemented in <code>quantum-ontology-mongo</code>.
+A predicate matches whether or not its edges were ever written: stored (EAGER) edges are read from
+the edge store, and LAZY and ONDEMAND computed edges are computed. When the ontology module is not
+installed, a filter query that uses these functions fails instead of matching everything.</p>
+</div>
+<div class="paragraph">
+<p>In a permission rule, how far these lookups reach is set by <code>quantum.ontology.rule-edge-scope</code>.
+<code>DATA_DOMAIN</code> (the default) reads edges in the caller&#8217;s whole DataDomain. <code>ACCOUNT</code> reads edges in
+any tenant of the caller&#8217;s organisation, account and data segment, for an application whose tenants
+share one realm and whose relationships cross them. Only rule lookups are widened; chain derivation
+and every write keep the record&#8217;s own DataDomain.</p>
 </div>
 </div>
 <div class="sect3">
@@ -2166,7 +2242,7 @@ edgeRepo.bulkUpsertEdgeRecords(<span class="string"><span class="delimiter">&quo
 <p>The permission rule language evaluates the caller’s SecurityContext/RuleContext and produces logical filters.</p>
 </li>
 <li>
-<p>When a rule asks for a semantic relationship (hasEdge), we use ListQueryRewriter + EdgeDao to translate that into efficient Mongo filters over ids.</p>
+<p>When a rule asks for a semantic relationship (hasEdge), we use ListQueryRewriter + OntologyEdgeRepo to translate that into efficient Mongo filters over ids.</p>
 </li>
 <li>
 <p>Read path (queries):</p>
@@ -2229,19 +2305,19 @@ edgeRepo.bulkUpsertEdgeRecords(<span class="string"><span class="delimiter">&quo
 <div class="ulist">
 <ul>
 <li>
-<p>Always resolve tenantId from RuleContext/SecurityContext (the same source your repos use for realm/database selection).</p>
+<p>Always resolve the DataDomain from the caller&#8217;s SecurityContext (the same source your repos use for realm/database selection).</p>
 </li>
 <li>
-<p>EdgeDao and ListQueryRewriter already accept tenantId; never cross tenant boundaries when reading edges.</p>
+<p>OntologyEdgeRepo and ListQueryRewriter take the caller&#8217;s DataDomain; never cross tenant boundaries when reading edges.</p>
 </li>
 <li>
-<p>Index recommendation (per tenant):</p>
+<p>Indexes are declared on the <code>OntologyEdge</code> entity and are scoped by DataDomain (orgRefName, accountNum, tenantId, dataSegment):</p>
 </li>
 <li>
-<p>(tenantId, p, dst)</p>
+<p><code>idx_domain_p_dst</code>: DataDomain, p, dst</p>
 </li>
 <li>
-<p>(tenantId, src, p)</p>
+<p><code>idx_domain_src_p</code>: DataDomain, src, p</p>
 </li>
 </ul>
 </div>
@@ -2374,6 +2450,30 @@ at the document and derives <code>Document documentSupports Declaration</code> t
 edge belongs to the entity whose explicit edge produced it: that entity prunes it when the edge goes
 away, and re-saving the document keeps it.</p>
 </div>
+<div id="inverse-edge-ownership" class="paragraph">
+<p>The ownership rule has these consequences:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>An inferred edge is never written over an asserted (explicit) or computed edge, on the entity or
+on the other node. An inferred edge is blocked only by an asserted edge the same write writes,
+not by a stored one that write is about to prune.</p>
+</li>
+<li>
+<p>When an entity drops an explicit edge whose predicate has an inverse or is symmetric, the entity
+at the other end is re-derived, so that entity&#8217;s image of its own assertion comes back.</p>
+</li>
+<li>
+<p>Deleting an entity removes its own edges and the inverse and symmetric edges it owns on other
+nodes (<code>OntologyMaterializer.removeNode</code>), then propagates from those nodes.</p>
+</li>
+<li>
+<p>Propagation re-derives any other node whose edge changed when a rule reads the predicate: a
+chain step, a sub-property or a transitive property.</p>
+</li>
+</ul>
+</div>
 <div class="paragraph">
 <p>Recursive chains (an implied predicate that is also one of the chain&#8217;s steps) are retracted with
 delete-and-rederive (DRed). Under <code>[linkedTo, hasTag] &#8658; reaches</code> and
@@ -2387,8 +2487,14 @@ runs, and the ERROR names them.</p>
 </div>
 <div class="paragraph">
 <p>Not covered: reindex (<code>OntologyMaterializer.applyBulk</code>) and governed <code>ingestEdges</code> writes. A reindex
-re-derives every entity it touches anyway. After ingesting edges directly, run a reindex for the
-affected types.</p>
+re-derives every entity it touches anyway, and its result does not depend on the order of the
+entities in a batch (see <a href="#reindex-after-yaml-changes">Reindex after YAML changes</a>). After ingesting edges directly, run a
+reindex for the affected types.</p>
+</div>
+<div class="paragraph">
+<p>The write hook&#8217;s own edge reads and writes are not judged by the caller&#8217;s row filters: the hook runs
+after a save the caller was already allowed to make, and scopes every edge to that entity&#8217;s
+DataDomain. A direct <code>OntologyEdge</code> write by a caller is still checked.</p>
 </div>
 </div>
 </div>
@@ -3497,9 +3603,33 @@ data-plane split.
 <div class="paragraph">
 <p>A small TBox-level view of the classes and predicates we define:</p>
 </div>
-<div class="imageblock">
+<div class="listingblock">
 <div class="content">
-<img src="diag-graphviz-md5-7df7ed24a78f7ced81c975dcc1ec375c.svg" alt="Diagram" width="533" height="242">
+<pre>Failed to generate image: Could not find the 'dot' executable in PATH; add it to the PATH or specify its location using the 'graphvizdot' document attribute
+digraph TBox {
+  rankdir=LR;
+  node [shape=box];
+
+  // Classes
+  Order [label="Order"];
+  Customer [label="Customer"];
+  Organization [label="Organization"];
+
+  // Explicit predicates (solid)
+  Order -&gt; Customer     [label="placedBy"];
+  Customer -&gt; Organization [label="memberOf"];
+  Organization -&gt; Organization [label="orgAncestor"];
+
+  // Implied predicate via chain (dashed)
+  Order -&gt; Organization [label="placedInOrg", style=dashed, color=gray40];
+
+  // Inverse pair (shown separately)
+  Organization -&gt; Organization [label="parentOf"];
+  Organization -&gt; Organization [label="childOf"];
+
+  // Symmetric relation (bidirectional arrows)
+  Organization -&gt; Organization [label="peerOf", dir=both, arrowhead=normal, arrowtail=normal, color=gray50];
+}</pre>
 </div>
 </div>
 <div class="paragraph">
@@ -4253,20 +4383,50 @@ built without it. Check the startup log after changing annotations or <code>onto
 </div>
 </div>
 <div class="sect2">
-<h3 id="stable-relations">7.6. Stable relations: a contract consumers can bind to</h3>
+<h3 id="realm-tbox-key">7.6. Where a realm&#8217;s TBox is stored</h3>
+<div class="paragraph">
+<p>A realm&#8217;s TBox is stored and looked up under one DataDomain, the same for every caller. It is the
+realm&#8217;s registered domain: the <code>domainContext</code> of the realm record (tenant, organisation, account
+and data segment), read through <code>SystemDirectory</code> (the local repositories in embedded mode, the
+control plane in remote mode). A tenant administrator who publishes a model therefore writes it
+into their own tenant, and that write is checked like any other. The key never depends on who is
+calling: an HTTP request, the reindexer and a startup thread all derive the same key from the
+realm registry (<code>RealmOntologyKeys</code>).</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A realm that is not registered keeps the legacy key, in which every DataDomain field is the realm
+name.</p>
+</li>
+<li>
+<p>The first time a realm&#8217;s registered key is used, TBoxes stored under the legacy key are moved to
+it, so a realm that published before keeps its active model.</p>
+</li>
+<li>
+<p>A registry or migration failure is not treated as "unregistered" or as an empty TBox. The lookup
+fails with <code>RealmOntologyKeys.ResolutionException</code> (<code>REGISTRY_UNAVAILABLE</code>, <code>INCOMPLETE_DOMAIN</code>
+or <code>MIGRATION_FAILED</code>) and is retried on the realm&#8217;s next lookup.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="stable-relations">7.7. Stable relations: a contract consumers can bind to</h3>
 <div class="paragraph">
 <p>A view, rule or integration that queries <code>Customer hasShipment Shipment</code> should keep working when the
 modelling underneath changes, for example when purchase orders gain lines and the path becomes
 PO &#8594; line &#8594; shipment. Declaring the relation <strong>stable</strong> makes that a contract: the pack may rewrite
-how the relation is derived, but it may not remove it, narrow it or change whether it is derived
-without bumping the pack version.</p>
+how the relation is derived, but it may not change whether it is derived without bumping the pack
+version, and it may not remove or narrow it without first publishing a stable successor
+(<a href="#stable-relation-successors">Successors for breaking migrations</a>) and then bumping the pack version.</p>
 </div>
 <div class="paragraph">
 <p>Every rule in this section is opt-in. A property that does not declare <code>stability: stable</code> is
 <code>internal</code> and behaves exactly as before, and existing pack hashes are unchanged.</p>
 </div>
 <div class="sect3">
-<h4 id="_fields">7.6.1. Fields</h4>
+<h4 id="_fields">7.7.1. Fields</h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 20%;">
@@ -4318,7 +4478,7 @@ Property 'hasShipment' declares derivation 'derived' but inferred is false</pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_example_rewriting_the_chain_beneath_hasshipment">7.6.2. Example: rewriting the chain beneath <code>hasShipment</code></h4>
+<h4 id="_example_rewriting_the_chain_beneath_hasshipment">7.7.2. Example: rewriting the chain beneath <code>hasShipment</code></h4>
 <div class="paragraph">
 <p>Version 1 of the pack derives <code>hasShipment</code> from <code>[hasPO, poShipment]</code>. Version 2 introduces
 purchase-order lines and derives it from <code>[hasPO, hasLine, lineShipment]</code> instead. The relation
@@ -4356,7 +4516,7 @@ a version bump:</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_validation_rules">7.6.3. Validation rules</h4>
+<h4 id="_validation_rules">7.7.3. Validation rules</h4>
 <div class="paragraph">
 <p><code>OntologyValidator</code> applies two rules to every stable property, in name order:</p>
 </div>
@@ -4387,7 +4547,7 @@ sub-property (another property listing it in <code>subPropertyOf</code>):</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_explicit_edges_are_rejected">7.6.4. Explicit edges are rejected</h4>
+<h4 id="_explicit_edges_are_rejected">7.7.4. Explicit edges are rejected</h4>
 <div class="paragraph">
 <p>A stable derived relation gets its edges only from its derivation. Every edge passed as explicit
 input naming it is refused, whatever its <code>inferred</code> flag; only edges from a <code>ComputedEdgeProvider</code>
@@ -4412,7 +4572,7 @@ materializes the rest of the batch; the reindexer lists them in <code>failures()
 </div>
 </div>
 <div class="sect3">
-<h4 id="_admission_diff">7.6.5. Admission diff</h4>
+<h4 id="_admission_diff">7.7.5. Admission diff</h4>
 <div class="paragraph">
 <p><code>StableRelationDiff</code> compares the active TBox with a candidate for every relation that is stable in
 the active TBox. It is a pure function; refusing a non-admissible candidate is done by Quantum
@@ -4459,12 +4619,17 @@ Enterprise TBox admission, not by the framework.</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The derived/asserted bit changed, in either direction.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>Stable relation 'hasShipment' derivation changed from 'derived' to 'asserted'</code></p></td>
 </tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>stable_relation_replacement_required</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The pack version was raised, the relation was removed, demoted or narrowed, and it has no
+  published successor (see below). Appended after all other violations.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>Stable relation 'hasShipment' needs a previously published stable replacement in metadata.replacedBy covering its domain and range</code></p></td>
+</tr>
 </tbody>
 </table>
 <div class="paragraph">
 <p>Violations are listed in relation-name order, then in table order. A removed relation reports only
-its removal; otherwise every check runs. The candidate is <strong>admissible</strong> when there are no
-violations, or when its pack <code>version</code> is greater than the active <code>version</code>:</p>
+its removal; otherwise every check runs.</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -4474,14 +4639,93 @@ result.admissible();</code></pre>
 </div>
 </div>
 <div class="paragraph">
+<p>The candidate is <strong>admissible</strong> in three cases:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p>There are no violations.</p>
+</li>
+<li>
+<p>The only violations are <code>stable_relation_derivation_changed</code> and the candidate&#8217;s pack <code>version</code>
+is greater than the active <code>version</code>.</p>
+</li>
+<li>
+<p>A relation is removed, demoted or narrowed, the candidate&#8217;s pack <code>version</code> is greater than the
+active <code>version</code>, and every such relation has a published <strong>successor</strong>.</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p>A version bump alone no longer admits a removal, a demotion or a narrowing.</p>
+</div>
+<div class="sect4">
+<h5 id="stable-relation-successors">Successors for breaking migrations</h5>
+<div class="paragraph">
+<p>A successor is another stable relation that consumers move to before the old one goes away. The
+old relation names it in its metadata, under the key <code>replacedBy</code>. The diff accepts the successor
+only when all of these hold:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>The <strong>active</strong> TBox already declares <code>replacedBy</code> on the old relation, and already declares the
+successor as stable. The successor must be published in a release before the one that breaks
+the old relation; declaring both in the same release is refused.</p>
+</li>
+<li>
+<p>The candidate still declares the successor, and it is still stable.</p>
+</li>
+<li>
+<p>The successor is not the relation itself.</p>
+</li>
+<li>
+<p>The successor covers the old relation&#8217;s domain and range, in the active TBox and in the
+candidate: each is the same class or a superclass.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>So a breaking migration takes two releases:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="yaml"><span class="comment"># Release N: publish the successor and point the old relation at it. Non-breaking.</span>
+<span class="key">properties</span>:
+  - <span class="string"><span class="content">id: hasShipment</span></span>
+    <span class="key">domain</span>: <span class="string"><span class="content">Customer</span></span>
+    <span class="key">range</span>: <span class="string"><span class="content">Shipment</span></span>
+    <span class="key">stability</span>: <span class="string"><span class="content">stable</span></span>
+    <span class="key">derivation</span>: <span class="string"><span class="content">derived</span></span>
+    <span class="key">metadata</span>:
+      <span class="key">replacedBy</span>: <span class="string"><span class="content">hasDelivery</span></span>
+  - <span class="string"><span class="content">id: hasDelivery</span></span>
+    <span class="key">domain</span>: <span class="string"><span class="content">Customer</span></span>
+    <span class="key">range</span>: <span class="string"><span class="content">Shipment</span></span>
+    <span class="key">stability</span>: <span class="string"><span class="content">stable</span></span>
+    <span class="key">derivation</span>: <span class="string"><span class="content">derived</span></span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Release N+1 may then remove, demote or narrow <code>hasShipment</code>, with a higher pack <code>version:</code>.
+Each relation&#8217;s chains are omitted here for brevity. A <code>replacedBy</code> on a stable relation is part of
+the legacy <code>TBoxHasher</code> hash, so adding it persists a new TBox build.</p>
+</div>
+<div class="paragraph">
+<p><code>StableRelationDiff.admissible(violations, activeVersion, candidateVersion)</code> has no TBoxes to
+check a successor against, so it admits only derivation changes with a version bump. Use <code>diff</code>
+to validate a migration.</p>
+</div>
+<div class="paragraph">
 <p>Allowed without a version bump: adding, removing or rewriting the chains beneath a stable relation,
 adding stable relations, widening a domain or range (for example <code>Customer</code> to <code>Party</code>), and
 label, alias or metadata changes. The diff does not validate the candidate; validation runs
 separately.</p>
 </div>
 </div>
+</div>
 <div class="sect3">
-<h4 id="_when_the_tbox_is_built_from_sources">7.6.6. When the TBox is built from sources</h4>
+<h4 id="_when_the_tbox_is_built_from_sources">7.7.6. When the TBox is built from sources</h4>
 <div class="paragraph">
 <p>A realm with no admitted TBox builds its registry from its sources: <code>@OntologyProperty</code>
 annotations, the Morphia entities and the YAML pack. Each build is checked with the same rules
@@ -4489,13 +4733,15 @@ against the last TBox the same application built for the realm (the <code>ontolo
 so a refactor cannot silently drop a contract. The application is <code>quantum.ontology.tbox.builder</code>,
 else <code>quarkus.application.name</code>; applications that share a realm database are checked against
 their own builds, not each other&#8217;s. A build that breaks a stable relation is refused unless the
-pack <code>version:</code> is greater than the version recorded with the last build. The refused TBox is not
+pack <code>version:</code> is greater than the version recorded with the last build and, for a removal,
+demotion or narrowing, the last build already published a successor
+(<a href="#stable-relation-successors">Successors for breaking migrations</a>). The refused TBox is not
 persisted or cached, and loads of the realm&#8217;s registry fail with
 <code>SourceTBoxGate.StableContractException</code>:</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre>Ontology for realm 'acme' breaks stable relations without a pack version bump (pack version 3, last built 3): stable_relation_removed: Stable relation 'hasShipment' was removed. Restore the relations, or raise the pack version to publish the change.</pre>
+<pre>Ontology for realm 'acme' breaks the stable relation contract (pack version 3, last built 3): stable_relation_removed: Stable relation 'hasShipment' was removed. Restore the relations, or publish a stable successor in metadata.replacedBy before removal or narrowing and raise the pack version.</pre>
 </div>
 </div>
 <div class="paragraph">
@@ -4558,7 +4804,7 @@ declare or promote stable relations in the pack, where the contract is versioned
 </table>
 </div>
 <div class="sect3">
-<h4 id="_consumer_binding_guard">7.6.7. Consumer binding guard</h4>
+<h4 id="_consumer_binding_guard">7.7.7. Consumer binding guard</h4>
 <div class="paragraph">
 <p><code>StableRelationGuard.bindingViolations(tbox, predicates, consumer)</code> returns one violation per bound
 predicate that is not stable, de-duplicated and in first-occurrence order, with code
@@ -4572,12 +4818,17 @@ Consumer 'orders-view' binds internal relation 'hasPO': only stable relations ma
 </div>
 <div class="paragraph">
 <p><code>expand(@relation)</code> in queries enforces it (consumer <code>query:expand</code>): only stable relations can be
-expanded (see Query expansion, Expanding a named relation). Other consumers do not call it yet.</p>
+expanded (see <a href="../user-guide/query-expansion.html">Query expansion</a>, Expanding a named
+relation). The targets of one page of results are read from the edge store and from LAZY and
+ONDEMAND providers, and merged into each row under <code>_rel.&lt;relation&gt;</code>. An expansion that reaches more
+than <code>quantum.ontology.expand.max-targets</code> (default 1000) distinct targets, or reads more than
+<code>quantum.ontology.expand.max-edges</code> (default 10000) edges for a page, is refused. Other consumers do
+not call the guard yet.</p>
 </div>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_materializing_inferences_from_annotated_models">7.7. Materializing inferences from annotated models</h3>
+<h3 id="_materializing_inferences_from_annotated_models">7.8. Materializing inferences from annotated models</h3>
 <div class="paragraph">
 <p>Materialization is automatic on save/update through the repository hook; you do not need to assemble explicit edge lists or call OntologyMaterializer manually.</p>
 </div>
@@ -4622,7 +4873,7 @@ expanded (see Query expansion, Expanding a named relation). Other consumers do n
 </div>
 </div>
 <div class="sect2">
-<h3 id="_querying_using_listqueryrewriter_unchanged">7.8. Querying using ListQueryRewriter (unchanged)</h3>
+<h3 id="_querying_using_listqueryrewriter_unchanged">7.9. Querying using ListQueryRewriter (unchanged)</h3>
 <div class="paragraph">
 <p>Your query code does not change. It benefits from materialized edges that now carry richer semantics from annotations.</p>
 </div>
@@ -4644,7 +4895,7 @@ expanded (see Query expansion, Expanding a named relation). Other consumers do n
 </div>
 </div>
 <div class="sect2">
-<h3 id="_business_case_recipes_with_annotations">7.9. Business case recipes with annotations</h3>
+<h3 id="_business_case_recipes_with_annotations">7.10. Business case recipes with annotations</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -4669,7 +4920,7 @@ expanded (see Query expansion, Expanding a named relation). Other consumers do n
 </div>
 </div>
 <div class="sect2">
-<h3 id="_troubleshooting">7.10. Troubleshooting</h3>
+<h3 id="_troubleshooting">7.11. Troubleshooting</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -4694,7 +4945,7 @@ expanded (see Query expansion, Expanding a named relation). Other consumers do n
 </div>
 </div>
 <div class="sect2">
-<h3 id="_migration_strategy">7.11. Migration strategy</h3>
+<h3 id="_migration_strategy">7.12. Migration strategy</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -4710,7 +4961,7 @@ expanded (see Query expansion, Expanding a named relation). Other consumers do n
 </div>
 </div>
 <div class="sect2">
-<h3 id="_modeling_guidance_annotate_existing_idreference_getters_keep_api_and_db_clean">7.12. Modeling guidance: annotate existing id/reference getters (keep API and DB clean)</h3>
+<h3 id="_modeling_guidance_annotate_existing_idreference_getters_keep_api_and_db_clean">7.13. Modeling guidance: annotate existing id/reference getters (keep API and DB clean)</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -4825,7 +5076,7 @@ For a complete, copy‑paste friendly reference of every parameter and more exam
 <p>Security: Bearer JWT, roles user or admin</p>
 </li>
 <li>
-<p>Multi‑tenancy: pass X-Realm: &lt;tenant-id&gt; header for ABox queries (and for any repo‑backed calls). TBox demos may work without it if your deployment wires an in‑memory registry.</p>
+<p>Multi‑tenancy: the realm and tenant come from the caller&#8217;s identity; do not send <code>X-Realm</code> on ordinary calls. TBox demos may work without a resolved realm if your deployment wires an in‑memory registry.</p>
 </li>
 </ul>
 </div>
@@ -4835,7 +5086,6 @@ For a complete, copy‑paste friendly reference of every parameter and more exam
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="shell">curl -H &quot;Authorization: Bearer $TOKEN&quot; \
-     -H &quot;X-Realm: demo&quot; \
      http://localhost:8080/ontology/summary</code></pre>
 </div>
 </div>
@@ -4894,9 +5144,6 @@ For a complete, copy‑paste friendly reference of every parameter and more exam
 <p>GET /ontology/graph/instances/jointjs</p>
 </li>
 <li>
-<p>Headers: X-Realm: &lt;tenant-id&gt; (required)</p>
-</li>
-<li>
 <p>Query params:</p>
 </li>
 <li>
@@ -4922,7 +5169,6 @@ For a complete, copy‑paste friendly reference of every parameter and more exam
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="shell">curl -H &quot;Authorization: Bearer $TOKEN&quot; \
-     -H &quot;X-Realm: demo&quot; \
      &quot;http://localhost:8080/ontology/graph/instances/jointjs?src=O1&amp;type=Order&amp;direction=both&amp;limit=100&quot;</code></pre>
 </div>
 </div>
@@ -4956,7 +5202,7 @@ For a complete, copy‑paste friendly reference of every parameter and more exam
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="javascript">async <span class="keyword">function</span> <span class="function">renderJointJs</span>(divId, url) {
-  const res = await fetch(url, { <span class="key">headers</span>: { <span class="key"><span class="delimiter">'</span><span class="content">Authorization</span><span class="delimiter">'</span></span>: <span class="string"><span class="delimiter">'</span><span class="content">Bearer </span><span class="delimiter">'</span></span> + window.token, <span class="key"><span class="delimiter">'</span><span class="content">X-Realm</span><span class="delimiter">'</span></span>: <span class="string"><span class="delimiter">'</span><span class="content">demo</span><span class="delimiter">'</span></span> } });
+  const res = await fetch(url, { <span class="key">headers</span>: { <span class="key"><span class="delimiter">'</span><span class="content">Authorization</span><span class="delimiter">'</span></span>: <span class="string"><span class="delimiter">'</span><span class="content">Bearer </span><span class="delimiter">'</span></span> + window.token } });
   const { cells } = await res.json();
   const graph = <span class="keyword">new</span> joint.dia.Graph();
   graph.fromJSON({ cells });
@@ -5133,7 +5379,7 @@ ontology.auto-materialize=true</code></pre>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_reindex_after_yaml_changes">9.3. Reindex after YAML changes</h3>
+<h3 id="reindex-after-yaml-changes">9.3. Reindex after YAML changes</h3>
 <div class="paragraph">
 <p>If you change ontology.yaml (add properties, mark a property transitive, add chains), you should trigger a tenant-wide re-materialization so derived edges reflect the new rules.</p>
 </div>
@@ -5142,18 +5388,44 @@ ontology.auto-materialize=true</code></pre>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="shell"># Start reindex for a realm (tenant)
+<pre class="CodeRay highlight"><code data-lang="shell"># Start reindex for a realm (returns 202 at once)
 curl -X POST &quot;http://localhost:8080/ontology/admin/reindex?realm=default&quot;
 
 # Check status
-curl -s &quot;http://localhost:8080/ontology/admin/reindex/status&quot;</code></pre>
+curl -s &quot;http://localhost:8080/ontology/admin/reindex/status&quot;
+
+# Reindex with progress streamed as Server-Sent Events; force=true purges derived edges first
+curl -N -X POST &quot;http://localhost:8080/ontology/admin/reindex/stream?realm=default&amp;force=true&quot;</code></pre>
 </div>
 </div>
 <div class="paragraph">
 <p>Tips:
 - Reindex discovers all @OntologyClass entities via Morphia and re-applies write-time materialization to each instance.
 - For large tenants, consider running during off-hours. The service streams per class; status shows progress.
-- If you need to purge previously derived edges before recomputing, use a force mode if exposed by your deployment (some environments wire runAsync(realm, force=true)).</p>
+- To purge previously derived edges before recomputing, use <code>force=true</code> on the <code>/reindex/stream</code> endpoint.</p>
+</div>
+<div class="paragraph">
+<p>A reindex materializes entities in batches (<code>OntologyMaterializer.applyBulk</code>), and follows the same
+ownership rules as a single save (<a href="#inverse-edge-ownership">[inverse-edge-ownership]</a>):</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Inverse and symmetric edges that another entity owns join the entity&#8217;s chain snapshot and are
+kept; an entity&#8217;s own images on other nodes are pruned when it no longer justifies them.</p>
+</li>
+<li>
+<p>The result does not depend on the order of entities in a batch. After the batch is stored, nodes
+that received an image a rule reads (a chain step, a sub-property or a transitive property), and
+the far ends of dropped explicit edges with an inverse or symmetric predicate, are re-derived
+from what the batch stored.</p>
+</li>
+<li>
+<p>An entity whose explicit edges name a stable derived relation is left out; the rest of the batch
+is materialized. The reindexer lists such entities in <code>failures()</code> and ends with status
+<code>COMPLETED_WITH_ERRORS</code> (see <a href="#stable-relations">Stable relations: a contract consumers can bind to</a>).</p>
+</li>
+</ul>
 </div>
 <div class="paragraph">
 <p>Related: Drift-repair job</p>
@@ -5303,7 +5575,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-11-10 20:39:55 -0500
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

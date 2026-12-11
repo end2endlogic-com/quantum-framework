@@ -1060,14 +1060,14 @@ quarkus.jackson.serialization-inclusion=NON_NULL</code></pre>
 <div class="sectionbody">
 <div class="imageblock">
 <div class="content">
-<img src="diag-plantuml-md5-eb93a6a189c8f862001d90ef83301062.svg" alt="Diagram" width="1332" height="446">
+<img src="diag-plantuml-md5-eb93a6a189c8f862001d90ef83301062.svg" alt="Diagram" width="1380" height="444">
 </div>
 </div>
 <div class="paragraph">
 <p>Morphia interceptors enhance and enforce behavior during persistence. Quantum registers the following for each realm-specific datastore:</p>
 </div>
 <div class="paragraph">
-<p>Order of registration (see MorphiaDataStore):
+<p>Order of registration (see MorphiaDataStoreWrapper):
 1) ValidationInterceptor
 2) PermissionRuleInterceptor
 3) AuditInterceptor
@@ -1096,6 +1096,15 @@ quarkus.jackson.serialization-inclusion=NON_NULL</code></pre>
 </li>
 <li>
 <p>Throws SecurityCheckException if the rule decision is not ALLOW (enforcing write permissions for save/update/delete).</p>
+</li>
+<li>
+<p>Requires an explicit write action on the ResourceContext; a persist with no action is refused.</p>
+</li>
+<li>
+<p>After an ALLOW, checks the record being written against the filters of the matched ALLOW rules (<code>RuleContext.enforceWriteFilters</code>). The record, including its DataDomain, must satisfy them, so a rule that lets a caller write only their own tenant&#8217;s rows also stops a write placed in another tenant. A filter variable that cannot be resolved denies the write.</p>
+</li>
+<li>
+<p>Code running in an ignore-rules scope (<code>SecurityCallScope.openIgnoringRules()</code>) is not checked.</p>
 </li>
 <li>
 <p>AuditInterceptor (prePersist):</p>
@@ -1133,6 +1142,9 @@ quarkus.jackson.serialization-inclusion=NON_NULL</code></pre>
 <h2 id="_canonical_refnames">4. Canonical refNames</h2>
 <div class="sectionbody">
 <div class="paragraph">
+<p>Every model has a <code>refName</code>. When a record is saved without one, the repository sets it to the record&#8217;s ObjectId in hex (<code>MorphiaRepo.setDefaultValues</code>), and <code>displayName</code> defaults to the <code>refName</code>. A REST caller also cannot choose a record&#8217;s <code>dataDomain</code>; see <a href="../user-guide/rest-crud.html#rest-crud-write-rules">Write rules the server enforces</a>.</p>
+</div>
+<div class="paragraph">
 <p><code>refName</code> is the stable identifier other collections join on. Unlike <code>id</code>, it survives a delete and re-create,
 so it must be meaningful and spelled exactly one way. Entities annotated with <code>@CanonicalRefName</code>
 (currently <code>UserGroup</code> and <code>Policy</code>) are held to a canonical rule by <code>MorphiaRepo</code> on every write path,
@@ -1141,10 +1153,24 @@ including REST resources, <code>/api/query/save</code>, CSV import, and seed pac
 <div class="ulist">
 <ul>
 <li>
-<p>On create, a <code>refName</code> that is given must match <code>^[A-Z][A-Z0-9_]*$</code>, be 3-64 characters, and not look like a
-generated id (<code>^[0-9a-f]{16,}$</code>, case-insensitive). Values are judged as given; the server never trims or
-re-cases them. A <code>refName</code> that is not given defaults to the record&#8217;s ObjectId (hex), as for every other entity;
-sending the record&#8217;s own id as its <code>refName</code> is the same default.</p>
+<p>On create, <code>refName</code> takes one of exactly two forms:</p>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>The record&#8217;s ObjectId.</strong> Omit <code>refName</code> (or send the record&#8217;s own id) and the repository sets it to the
+ObjectId in hex, as for every other entity. Use this when the record has no meaningful name.</p>
+</li>
+<li>
+<p><strong>An upper snake case name.</strong> <code>^[A-Z][A-Z0-9_]*$</code>, 3-64 characters, for example <code>OPS_TEAM</code> or
+<code>TENANT_ADMIN</code>. Use this when other records or configuration join on the name.</p>
+<div class="paragraph">
+<p>Anything else is refused: lower case or dashes (<code>ops-team</code>, <code>REFNAME_INVALID_FORMAT</code>), or a hex id, UUID or hash
+that is not the record&#8217;s own id (<code>REFNAME_GENERATED_ID</code>). Do not invent an id-like value; omit <code>refName</code> instead.
+Values are judged as given; the server never trims or re-cases them.</p>
+</div>
+</li>
+</ul>
+</div>
 </li>
 <li>
 <p>After create, <code>refName</code> is immutable. Saving, merging, or field-updating a different value fails. A merge that
@@ -1197,7 +1223,7 @@ otherwise every re-apply would create another group or policy.</p>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>REFNAME_GENERATED_ID</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">400</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Looks like an ObjectId, dashless UUID, or hash</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Looks like an ObjectId, dashless UUID, or hash but is not the record&#8217;s own id; omit refName to get the ObjectId</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>REFNAME_RESERVED</code></p></td>
@@ -1328,7 +1354,7 @@ today, so none should exist; the report flags any that do.</p>
 <div class="sectionbody">
 <div class="imageblock">
 <div class="content">
-<img src="diag-plantuml-md5-d1b559d0b5553fa1f33a365251de99a5.svg" alt="Diagram" width="1049" height="350">
+<img src="diag-plantuml-md5-d1b559d0b5553fa1f33a365251de99a5.svg" alt="Diagram" width="1093" height="348">
 </div>
 </div>
 <div class="paragraph">
@@ -1495,9 +1521,33 @@ These can be used to author reusable filters or to record audit decisions by are
 <div class="sect1">
 <h2 id="_state_graph_dot">7. State Graph (DOT)</h2>
 <div class="sectionbody">
-<div class="imageblock">
+<div class="listingblock">
 <div class="content">
-<img src="state-graph.svg" alt="state graph" width="1006" height="353">
+<pre>Failed to generate image: Could not find the 'dot' executable in PATH; add it to the PATH or specify its location using the 'graphvizdot' document attribute
+digraph StateGraph {
+  rankdir=LR;
+  node [shape=circle, fontsize=12];
+
+  state
+  start [shape=point, label=""];
+  PENDING [label="PENDING"];
+  PROCESSING [label="PROCESSING"];
+  SHIPPED [label="SHIPPED"];
+  CANCELLED [label="CANCELLED"];
+  DELIVERED [label="DELIVERED", shape=doublecircle];
+
+
+  CANCELLED [shape=doublecircle];
+
+
+  start -&gt; PENDING [label="create"];
+  PENDING -&gt; PROCESSING [label="approve"];
+  PENDING -&gt; CANCELLED [label="cancel"];
+  PROCESSING -&gt; SHIPPED [label="ship"];
+  PROCESSING -&gt; CANCELLED [label="cancel"];
+  SHIPPED -&gt; DELIVERED [label="deliver"];
+  SHIPPED -&gt; CANCELLED [label="cancel"];
+}</pre>
 </div>
 </div>
 <div class="paragraph">
@@ -1519,7 +1569,7 @@ These can be used to author reusable filters or to record audit decisions by are
 </div>
 <div class="imageblock">
 <div class="content">
-<img src="state-lifecycle.svg" alt="state lifecycle" width="836" height="569">
+<img src="state-lifecycle.svg" alt="state lifecycle" width="859" height="568">
 </div>
 </div>
 <div class="paragraph">
@@ -1762,7 +1812,7 @@ These can be used to author reusable filters or to record audit decisions by are
 <h3 id="_state_model">8.4. State model</h3>
 <div class="imageblock">
 <div class="content">
-<img src="diag-plantuml-md5-30379fc09cdd4f4c644fc8bc9be541cb.svg" alt="Diagram" width="887" height="738">
+<img src="diag-plantuml-md5-30379fc09cdd4f4c644fc8bc9be541cb.svg" alt="Diagram" width="847" height="537">
 </div>
 </div>
 <div class="paragraph">
@@ -2384,7 +2434,7 @@ Looking for the short implementation plan? See PROPOSAL.md at the repository roo
 <p>quantum-ontology-mongo (package com.e2eq.ontology.mongo)</p>
 </li>
 <li>
-<p>EdgeDao: A thin DAO around an edges collection in Mongo. Each edge contains tenantId, src, predicate p, dst, inferred flag, provenance, and timestamp.</p>
+<p>OntologyEdgeRepo: The repository over the <code>edges</code> collection in Mongo. Each edge carries the DataDomain of the entity it belongs to, src, predicate p, dst, an inferred flag, provenance, and a timestamp.</p>
 </li>
 <li>
 <p>OntologyMaterializer: Runs the Reasoner for an entity snapshot and upserts the inferred edges, so queries can be rewritten to simple in/in eq filters.</p>
@@ -2393,7 +2443,7 @@ Looking for the short implementation plan? See PROPOSAL.md at the repository roo
 <p>quantum-ontology-policy-bridge (package com.e2eq.ontology.policy)</p>
 </li>
 <li>
-<p>ListQueryRewriter: Takes a base query and rewrites it using the EdgeDao to filter by the set of source entity ids that have a specific predicate to a given destination.</p>
+<p>ListQueryRewriter: Takes a base query and rewrites it using the OntologyEdgeRepo to filter by the set of source entity ids that have a specific predicate to a given destination.</p>
 </li>
 <li>
 <p>This integrates ontology edges with RuleContext or policy decisions: policy asks for entities related by a predicate; the rewriter converts that into an efficient Mongo query.</p>
@@ -2467,10 +2517,10 @@ Looking for the short implementation plan? See PROPOSAL.md at the repository roo
 <p>Define predicates: placedBy(order, user), memberOf(user, org), orgAncestor(org, org). Define chain placedBy ∘ memberOf ⇒ placedInOrg.</p>
 </li>
 <li>
-<p>Materialize edges: (order --placedInOrg-&#8594; org). Each org stores its ancestor closure as orgAncestor edges (non-transitive; see <a href="#regular-chains-and-hierarchies">Regular chains and hierarchies</a>).</p>
+<p>Materialize edges: (order --placedInOrg-&#8594; org). Each org stores its ancestor closure as orgAncestor edges (non-transitive; see <a href="#modeling-regular-chains-and-hierarchies">Regular chains and hierarchies</a>).</p>
 </li>
 <li>
-<p>Query becomes: where order._id in EdgeDao.srcIdsByDst(tenantId, "placedInOrg", orgX).</p>
+<p>Query becomes: where order._id in OntologyEdgeRepo.srcIdsByDst(dataDomain, "placedInOrg", orgX).</p>
 </li>
 <li>
 <p>To include parents, add the chain placedBy ∘ memberOf ∘ orgAncestor ⇒ placedUnderOrg and declare placedInOrg a subPropertyOf placedUnderOrg; then query placedUnderOrg.</p>
@@ -2489,7 +2539,7 @@ Looking for the short implementation plan? See PROPOSAL.md at the repository roo
 <p>Materialize edges for hot read paths; keep provenance so you can reconstruct.</p>
 </li>
 <li>
-<p>Gradually update queries (list screens, policy filters) to use ListQueryRewriter with EdgeDao instead of deep traversals or $lookup.</p>
+<p>Gradually update queries (list screens, policy filters) to use ListQueryRewriter with OntologyEdgeRepo instead of deep traversals or $lookup.</p>
 </li>
 <li>
 <p>Once stable, you can simplify models by removing rigid reference fields where unnecessary and rely on edges for read-side composition.</p>
@@ -2502,7 +2552,7 @@ Looking for the short implementation plan? See PROPOSAL.md at the repository roo
 <div class="ulist">
 <ul>
 <li>
-<p>Indexing: Create compound indexes on edges: (tenantId, p, dst) and (tenantId, src, p) to support both reverse and forward lookups.</p>
+<p>Indexing: The <code>OntologyEdge</code> entity declares DataDomain-scoped compound indexes for both directions: <code>idx_domain_p_dst</code> (DataDomain, p, dst) for reverse lookups and <code>idx_domain_src_p</code> (DataDomain, src, p) for forward lookups. You do not create them yourself.</p>
 </li>
 <li>
 <p>Write amplification vs read wins: Materialization adds write work, but dramatically improves read latency and simplifies queries.</p>
@@ -2511,7 +2561,7 @@ Looking for the short implementation plan? See PROPOSAL.md at the repository roo
 <p>Consistency: Re-materialize edges on relevant entity changes (source, destination, or intermediate) using OntologyMaterializer.</p>
 </li>
 <li>
-<p>Multi-tenancy: Keep tenantId in the edge key and filters; the provided EdgeDao methods include tenant scoping.</p>
+<p>Multi-tenancy: every edge is keyed and filtered by its DataDomain (organisation, account, tenant, data segment); the OntologyEdgeRepo methods take the DataDomain and scope every read and write to it.</p>
 </li>
 </ul>
 </div>
@@ -2635,7 +2685,7 @@ Looking for the short implementation plan? See PROPOSAL.md at the repository roo
 </li>
 </ul>
 </div>
-<div id="regular-chains-and-hierarchies" class="paragraph">
+<div id="modeling-regular-chains-and-hierarchies" class="paragraph">
 <p>Chains must be regular: a chain step cannot be a transitive property, and a chain cannot imply one (OntologyValidator rejects both). To roll up through a hierarchy, keep the closure on the hierarchy node as a non-transitive predicate, written explicitly or by a ComputedEdgeProvider that writes the node&#8217;s ancestors, and chain over it. Do not chain over a transitive ancestorOf, and do not re-imply placedInOrg from itself. Whatever writes orgAncestor must rewrite the closure of the moved org and of every descendant when the hierarchy changes: propagation starts only from orgAncestor edges that actually change.</p>
 </div>
 <div class="paragraph">
@@ -2921,7 +2971,7 @@ Bson rewritten = rewriter.rewriteForHasEdge(base, tenantId, <span class="string"
 <div class="ulist">
 <ul>
 <li>
-<p>Ensure EdgeDao has indexes on (tenantId, p, dst) and (tenantId, src, p).</p>
+<p>The <code>OntologyEdge</code> entity declares its indexes (for example <code>idx_domain_p_dst</code> and <code>idx_domain_src_p</code>); Morphia creates them with the collection.</p>
 </li>
 <li>
 <p>Use OntologyMaterializer when Order, Shipment, Customer, Address, or org hierarchy changes to keep edges fresh.</p>
@@ -2958,7 +3008,7 @@ Bson rewritten = rewriter.rewriteForHasEdge(base, tenantId, <span class="string"
 <p>The permission rule language evaluates the caller’s SecurityContext/RuleContext and produces logical filters.</p>
 </li>
 <li>
-<p>When a rule asks for a semantic relationship (hasEdge), we use ListQueryRewriter + EdgeDao to translate that into efficient Mongo filters over ids.</p>
+<p>When a rule asks for a semantic relationship (hasEdge), we use ListQueryRewriter + OntologyEdgeRepo to translate that into efficient Mongo filters over ids.</p>
 </li>
 <li>
 <p>Read path (queries):</p>
@@ -3021,19 +3071,19 @@ Bson rewritten = rewriter.rewriteForHasEdge(base, tenantId, <span class="string"
 <div class="ulist">
 <ul>
 <li>
-<p>Always resolve tenantId from RuleContext/SecurityContext (the same source your repos use for realm/database selection).</p>
+<p>Always resolve the DataDomain from the caller&#8217;s SecurityContext (the same source your repos use for realm/database selection).</p>
 </li>
 <li>
-<p>EdgeDao and ListQueryRewriter already accept tenantId; never cross tenant boundaries when reading edges.</p>
+<p>OntologyEdgeRepo and ListQueryRewriter take the caller&#8217;s DataDomain; never cross tenant boundaries when reading edges.</p>
 </li>
 <li>
-<p>Index recommendation (per tenant):</p>
+<p>Indexes are declared on the <code>OntologyEdge</code> entity and are scoped by DataDomain (orgRefName, accountNum, tenantId, dataSegment):</p>
 </li>
 <li>
-<p>(tenantId, p, dst)</p>
+<p><code>idx_domain_p_dst</code>: DataDomain, p, dst</p>
 </li>
 <li>
-<p>(tenantId, src, p)</p>
+<p><code>idx_domain_src_p</code>: DataDomain, src, p</p>
 </li>
 </ul>
 </div>
@@ -3208,7 +3258,7 @@ query.filter(Filters.in(<span class="string"><span class="delimiter">&quot;</spa
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-11-10 20:39:55 -0500
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

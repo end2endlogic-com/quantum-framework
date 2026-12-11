@@ -443,9 +443,12 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <li><a href="#identity-and-membership">1. Identity, Organizations and Realm Access</a>
 <ul class="sectlevel2">
 <li><a href="#_authorization_boundaries">1.1. Authorization boundaries</a></li>
-<li><a href="#_membership_writes_and_external_integrations">1.2. Membership writes and external integrations</a></li>
-<li><a href="#_revocation_and_verification">1.3. Revocation and verification</a></li>
-<li><a href="#_source_anchors">1.4. Source anchors</a></li>
+<li><a href="#application-declarations">1.2. Application declarations</a></li>
+<li><a href="#_application_bindings_and_installs">1.3. Application bindings and installs</a></li>
+<li><a href="#_membership_writes_and_external_integrations">1.4. Membership writes and external integrations</a></li>
+<li><a href="#_revocation_and_verification">1.5. Revocation and verification</a></li>
+<li><a href="#_source_anchors">1.6. Source anchors</a></li>
+<li><a href="#_external_tenant_membership">1.7. External tenant membership</a></li>
 </ul>
 </li>
 </ul>
@@ -456,7 +459,10 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <h2 id="identity-and-membership">1. Identity, Organizations and Realm Access</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>This reference describes the <code>1.4.2-SNAPSHOT</code> source reviewed on 2026-10-02. Deployment state must be checked separately. A directory organization, participation in a realm, and a user&#8217;s authorization are distinct concepts.</p>
+<p>This reference describes the <code>1.4.3-SNAPSHOT</code> source. Deployment state must be checked separately. A directory organization, participation in a realm, and a user&#8217;s authorization are distinct concepts.</p>
+</div>
+<div class="paragraph">
+<p>Identity is established by authentication: a verified token names a subject. Everything on this page is authorization: the records an application reads to map that identity to a realm, a tenant, roles and policies. None of it is carried in, or granted through, a token (see <a href="../user-guide/auth.html#authn-authz-separation">Authentication and Authorization Are Separate</a>).</p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -476,7 +482,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>CredentialUserIdPassword</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Identity subject and userId within the owning system authority; default DomainContext and the outer authorizedRealms/realmRegEx boundary.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Identity subject and userId within the owning system authority; home DomainContext; flat roles; the outer <code>authorizedRealms</code>/<code>realmRegEx</code> boundary and the <code>applicationRegEx</code> pattern.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>UserProfile</code></p></td>
@@ -488,29 +494,139 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>UserRealmRole</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">A user&#8217;s realm-specific roles, sponsoring organization, status, authorizedApplications/defaultApplication and authorizedTenantIds/authorizedTenantRegEx.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A user&#8217;s realm assignment: realm-wide roles, sponsoring organization, <code>status</code> (<code>active</code>, <code>invited</code>, <code>suspended</code>), <code>authorizedApplications</code>/<code>defaultApplication</code> and <code>authorizedTenantIds</code>/<code>authorizedTenantRegEx</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>UserGroup</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A named set of roles for the user profiles it lists, optionally scoped to one application (<code>applicationId</code>) and owned by one tenant (<code>ownerTenantId</code>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>Application</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">An application&#8217;s declaration: the roles it defines, its owner and member roles, where its tenants live, and the vocabulary it borrows. See <a href="#application-declarations">Application declarations</a>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ApplicationInstall</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">One row per (application, realm, tenant): the application is installed for that tenant.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>UserAppRole</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">An application binding: the roles a user or group holds in one application in one realm, for named tenants.</p></td>
 </tr>
 </tbody>
 </table>
 <div class="sect2">
 <h3 id="_authorization_boundaries">1.1. Authorization boundaries</h3>
 <div class="paragraph">
-<p>A realm selects placement and lifecycle; DataDomain and policy control visibility within it. A user-role assignment cannot authorize a realm excluded by the credential&#8217;s realm contract. Credential roles retain their default-realm meaning. Realm roles are realm-wide: different privileges for tenants sharing one realm require tenant-scoped policy, not merely adding a role.</p>
+<p>A realm selects placement and lifecycle; DataDomain and policy control visibility within it. A user-role assignment cannot authorize a realm excluded by the credential&#8217;s realm contract.</p>
 </div>
 <div class="paragraph">
-<p>The applications a login may select are the union of the credential&#8217;s <code>applicationRegEx</code> and the realm assignment&#8217;s <code>authorizedApplications</code>. A realm list adds applications for that realm; it never narrows the credential pattern, so a credential with <code>applicationRegEx</code> <code>*</code> is admitted to every application in every realm it may enter, whatever its realm lists contain. To restrict a user to specific applications, narrow the credential pattern itself.</p>
+<p>Roles have three scopes, from widest to narrowest:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Flat credential roles</strong> (<code>CredentialUserIdPassword.roles</code>) are global by design. Whenever the principal is resolved from the credential they apply in every realm the credential can enter. This is not a defect to work around; do not put a role here that should hold in one realm or tenant only.</p>
+</li>
+<li>
+<p><strong>Realm roles</strong> (<code>UserRealmRole.roles</code>) apply in one realm, and in every tenant of that realm the assignment authorizes. Different privileges for tenants sharing one realm therefore need an application binding or tenant-scoped policy, not merely another realm role.</p>
+</li>
+<li>
+<p><strong>Application binding roles</strong> (<code>UserAppRole.roles</code>) apply in one application in one realm, for the tenants the binding names.</p>
+</li>
+</ul>
 </div>
 <div class="paragraph">
-<p>Application and tenant grants have different empty-value semantics. Missing tenant grants do not authorize explicit multi-tenant selection. Missing application lists can invoke legacy compatibility resolution elsewhere in the authentication pipeline; refresh rejects unresolved application authority. Clearing applications is therefore not a reliable deny operation. Evaluate the complete credential, realm, application and tenant policy and verify the resulting session.</p>
+<p>The applications a login may select are the union of the credential&#8217;s <code>applicationRegEx</code> and the realm assignment&#8217;s <code>authorizedApplications</code> (<code>ApplicationAuthorizationResolver</code>). A realm list adds applications for that realm; it never narrows or replaces the credential pattern, so a credential with <code>applicationRegEx</code> <code>*</code> is admitted to every application in every realm it may enter, whatever its realm lists contain. To restrict a user to specific applications, narrow the credential pattern itself.</p>
+</div>
+<div class="paragraph">
+<p>Application and tenant grants have different empty-value semantics. Missing tenant grants do not authorize explicit multi-tenant selection. A credential with neither an <code>applicationRegEx</code> nor a realm application grant has no application authorization at all: sign-in fails with <code>ApplicationAuthorizationMissing</code> and refresh is refused. An explicit application outside the union answers <code>ApplicationNotAuthorized</code>. Evaluate the complete credential, realm, application and tenant policy and verify the resulting session.</p>
+</div>
+<div class="paragraph">
+<p>In a <code>MULTI_TENANT</code> realm an assignment that reaches several tenants needs a default tenant. <code>UserRealmRoleRepo</code> refuses to save a grant that widens an existing credential&#8217;s assignment to a second tenant without an authorized default (<code>TENANT_DEFAULT_REQUIRED</code>). The default comes from the credential&#8217;s home DomainContext tenant or its <code>dataDomainPolicy</code> <code><strong>:</strong></code> entry (<code>TenantDefaults</code>). Identity-only resolution refuses with <code>TENANT_SELECTION_REQUIRED</code> when several tenants are reachable and none is the default or requested.</p>
 </div>
 <div class="paragraph">
 <p>Provision identities and memberships through the owning system-management plane. Keep each environment&#8217;s authority, sessions and grants isolated. Do not rewrite a credential&#8217;s default DomainContext to represent every external membership.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_membership_writes_and_external_integrations">1.2. Membership writes and external integrations</h3>
+<h3 id="application-declarations">1.2. Application declarations</h3>
+<div class="paragraph">
+<p>An <code>Application</code> record (system realm, usually delivered in the application&#8217;s identity pack) declares what the application needs from the authorization model. All of these fields are optional; an application that declares no roles is resolved on the older realm-assignment path.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Field</th>
+<th class="tableblock halign-left valign-top">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>roles</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The roles a binding for this application may carry. Each <code>ApplicationRole</code> has a <code>name</code> (as policies name it, with no application prefix), <code>displayName</code>, <code>description</code> and <code>grantableBy</code>: any of <code>tenant-admin</code>, <code>realm-admin</code>, <code>platform</code>. The platform may always grant.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ownerRoles</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Declared roles a tenant&#8217;s owner receives when the application is installed for the tenant.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>memberRoles</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Declared roles an invite grants when it names none.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>tenancy</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Where the application&#8217;s tenants live: <code>placement</code> is <code>POOLED</code> (tenants share the application&#8217;s pooled realms), <code>DEDICATED</code> (each tenant gets its own realm) or <code>REALMS</code> (the realms listed in <code>tenancy.realms</code>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>uses</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Functional domains borrowed from another application&#8217;s vocabulary: <code>application</code>, <code>area</code> and <code>domains</code>. The borrower may write policy rules over them for its own roles only; it never adds or redefines actions.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>authorizationDecisions</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Where the application&#8217;s access is decided: <code>delegated</code> (unset means this), where the issuer holds its policies and decides, or <code>local</code>, where the application holds and evaluates its own policies (<code>quantum.authorization.decisions=local</code>). A local application&#8217;s pack declares its role names without policies. The running application stays the authority on what it actually does (<code>GET /system/permissions/decisions</code>).</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The application&#8217;s policy vocabulary is area &#8594; domain &#8594; action. A <code>FunctionalArea</code> record belongs to exactly one application (<code>applicationId</code>); other applications may only borrow its domains through <code>uses</code>. The vocabulary is derived from code by the <code>quantum-vocabulary-processor</code> annotation processor, which also fails the build when the identity pack drifts from it (see <a href="../user-guide/security-annotations.html">Security Annotations</a>, "Vocabulary from code").</p>
+</div>
+<div class="paragraph">
+<p><code>ApplicationDeclarationValidator</code> (<code>quantum-models</code>) checks a declaration. It is a pure function over what a pack carries and what other applications already hold:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Always errors, in either mode: a missing application id; a role name that is invalid, duplicated or reserved (<code>system</code>, <code>admin</code> and <code>user</code> belong to the platform); a declared role that no policy of the application uses, unless the application declares <code>authorizationDecisions: local</code> (its policies stay with it); an <code>authorizationDecisions</code> other than <code>local</code> or <code>delegated</code> (<code>AUTHORIZATION_DECISIONS_INVALID</code>); an invalid <code>grantableBy</code>; an owner or member role that is not declared; an invalid tenancy placement or realm list; malformed vocabulary or policy rows; and an area, domain or policy tagged for a different application.</p>
+</li>
+<li>
+<p>Errors or warnings by mode (vocabulary checks): a policy rule over an area, domain or action nobody declares (<code>POLICY_TRIPLE_UNDECLARED</code>), a rule for a role the application does not declare, a wildcard that reaches outside the application, an area another application owns, a domain whose area is not declared, a <code>uses</code> entry that names the application&#8217;s own area or something that does not exist, and a rule that grants a borrowed domain to another application&#8217;s role.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>A realm belongs to one application: its database, its ontology and its database version are that application&#8217;s. Under placement <code>REALMS</code>, a realm that another registered application already declares is reported as <code>TENANCY_REALM_OWNED_ELSEWHERE</code>, naming the realm and the application that holds it. Like the vocabulary checks it is a warning under <code>WARN</code> and a refusal under <code>REFUSE</code>, because applications registered before this rule share realms and have to be moved first. A new version of an application&#8217;s own pack keeps its realms. The check needs the registered applications: <code>ApplicationDeclarationGate</code> reads them from the application registry, and a <code>VocabularyRegistry</code> that does not supply <code>realmOwner</code> reports nothing.</p>
+</div>
+<div class="paragraph">
+<p>When a seed pack with an <code>application</code> dataset is applied, <code>ApplicationDeclarationGate</code> runs the validator before anything is written, so a refusal leaves the realm untouched. <code>quantum.identity-contribution.vocabulary-enforcement</code> selects the mode: <code>WARN</code> (the default) logs vocabulary diagnostics and loads, <code>REFUSE</code> refuses. Declaration errors refuse in both modes (<code>IDENTITY_PACK_DECLARATION_REFUSED</code>). See <a href="../user-guide/seed-packs.html">Seed packs</a>.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_application_bindings_and_installs">1.3. Application bindings and installs</h3>
+<div class="paragraph">
+<p><code>ApplicationInstall</code> and <code>UserAppRole</code> say who may use an application where. Identity-only principal resolution reads them before the realm assignment&#8217;s <code>authorizedApplications</code> grant, and a binding never grants one of the platform&#8217;s reserved roles. The records, who may write them, the public application catalog and the resolution rules are described in <a href="../user-guide/tenant-models.html#application-bindings">Application Bindings, Installs and the Public Catalog</a>.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_membership_writes_and_external_integrations">1.4. Membership writes and external integrations</h3>
 <div class="paragraph">
 <p><code>RealmMembershipService.upsertUserRealmRole</code> loads the existing assignment and preserves its stored DataDomain, but replaces supplied role, application and tenant grant lists. It is not an additive merge or a per-provider grant store. Its remote-mode write path uses the generated control-plane PUT operation and preserves the authoritative record returned by the service. Remote <code>membershipsForOrg</code> remains unsupported and fails explicitly.</p>
+</div>
+<div class="paragraph">
+<p>Where memberships are read and written is decided by <code>quantum.directory.mode</code> (see <a href="../user-guide/control-plane-architecture.html">Control-Plane Architecture</a>, "Directory routing"). When the directory is remote, a service&#8217;s local <code>UserRealmRole</code> rows are not an authority: <code>IdentityRoleResolver</code> does not read realm roles from them, and application bindings and installs can be neither read nor written there (<code>DIRECTORY_REMOTE</code>).</p>
 </div>
 <div class="paragraph">
 <p>An external membership integration must introduce source ownership and effective-grant reconciliation before using this operation for automatic synchronization. It must preserve unrelated manual grants, handle concurrent edits, audit the policy and evidence behind each change, and define explicit removal semantics. Such source-aware synchronization is proposed work, not a capability supplied by the current membership service.</p>
@@ -520,29 +636,38 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </div>
 </div>
 <div class="sect2">
-<h3 id="_revocation_and_verification">1.3. Revocation and verification</h3>
+<h3 id="_revocation_and_verification">1.5. Revocation and verification</h3>
 <div class="paragraph">
-<p>Test grant removal through login, realm/application selection and refresh, not just a membership listing. Changing a stored grant does not itself revoke an already-issued stateless JWT; document and test the supported token-expiry or revocation bound. An incomplete external snapshot or provider outage is not authoritative evidence that all members left.</p>
+<p>Test grant removal through login, realm/application selection and refresh, not just a membership listing. For ordinary memberships, changing a stored grant does not itself revoke an already-issued stateless JWT; document and test the supported token-expiry or revocation bound. What the framework re-checks without a new token: every refresh re-reads the credential&#8217;s status, realm authorization and application grant; a password change ends earlier sessions at their next refresh; and identity-only resolution (Auth&#8217;s resolve endpoint, and so every service using the remote principal source) re-reads the credential, realm assignment and application grant on every request. A service that verifies its own signed tokens re-derives roles from the credential and assignment on each request, but for a token of its own application it also keeps the token&#8217;s roles in the realm the token was issued for. It re-checks the application grant only when a realm is selected (an <code>X-Realm</code> header or a configured <code>quantum.security.session.realm</code>) or the token was minted for another application; otherwise a removed grant ends at token expiry or refresh. An incomplete external snapshot or provider outage is not authoritative evidence that all members left.</p>
 </div>
 <div class="paragraph">
 <p>Acceptance should cover inactive credentials, unauthorized realm/tenant/application selection, preservation of manual grants and complete stored payloads, concurrent updates, source removal, and environment isolation. Use replica-set Mongo for transactional behavior.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_source_anchors">1.4. Source anchors</h3>
+<h3 id="_source_anchors">1.6. Source anchors</h3>
 <div class="ulist">
 <ul>
 <li>
-<p><code>quantum-models</code>: <code>Organization</code>, <code>CredentialUserIdPassword</code>, <code>UserProfile</code>, <code>RealmTenantMembership</code>, <code>UserRealmRole</code>.</p>
+<p><code>quantum-models</code>: <code>Organization</code>, <code>CredentialUserIdPassword</code>, <code>UserProfile</code>, <code>RealmTenantMembership</code>, <code>UserRealmRole</code>, <code>UserGroup</code>, <code>Application</code>, <code>ApplicationRole</code>, <code>ApplicationTenancy</code>, <code>VocabularyReference</code>, <code>FunctionalArea</code>, <code>ApplicationInstall</code>, <code>UserAppRole</code>, <code>ApplicationDeclarationValidator</code>, <code>ApplicationAuthorizationResolver</code>, <code>TenantDefaults</code>.</p>
 </li>
 <li>
-<p><code>quantum-system</code>: <code>RealmMembershipService</code>.</p>
+<p><code>quantum-system</code>: <code>RealmMembershipService</code>, <code>QuantumModeConfig</code>.</p>
 </li>
 <li>
-<p><code>quantum-system-rest</code>: <code>UserRealmRoleResource</code>.</p>
+<p><code>quantum-morphia-repos</code>: <code>UserRealmRoleRepo</code>, <code>UserAppRoleRepo</code>, <code>ApplicationInstallRepo</code>, <code>IdentityRoleResolver</code>.</p>
 </li>
 <li>
-<p><code>quantum-system-management</code>: <code>AuthLoginService</code>, <code>TenantProvisioningService</code>.</p>
+<p><code>quantum-security-runtime</code>: <code>PrincipalContextResolver</code>.</p>
+</li>
+<li>
+<p><code>quantum-system-rest</code>: <code>UserRealmRoleResource</code>, <code>UserAppRoleResource</code>, <code>ApplicationInstallResource</code>, <code>PublicApplicationCatalogResource</code>, <code>AccessInviteResource</code>, <code>AccessMemberResource</code>.</p>
+</li>
+<li>
+<p><code>quantum-system-management</code>: <code>AuthLoginService</code>, <code>TenantProvisioningService</code>, <code>AccessInviteService</code>, <code>ApplicationAccessService</code>.</p>
+</li>
+<li>
+<p><code>quantum-seed-core</code>: <code>ApplicationDeclarationGate</code>.</p>
 </li>
 <li>
 <p><code>quantum-jwt-provider</code>: <code>CustomTokenAuthProvider.refreshTokens</code>.</p>
@@ -553,13 +678,40 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <p>See <a href="../design/realm-membership-adr.html">Realm membership ADR</a> for the architecture decision and <a href="../prerelease-defect-remediation.html">Pre-release migration notes</a> for the recent repairs.</p>
 </div>
 </div>
+<div class="sect2">
+<h3 id="_external_tenant_membership">1.7. External tenant membership</h3>
+<div class="paragraph">
+<p>In <code>1.4.3-SNAPSHOT</code>, <code>UserRealmRole.externalTenantIds</code> marks tenants in which the
+identity is external. Absent or empty preserves ordinary membership. Receivers
+read current memberships and replace the selected external tenant&#8217;s rule roles
+with <code>external</code>, retaining only the identity&#8217;s own user application bindings where
+already resolved. Flat credential roles, signed roles, realm and group roles do
+not confer member access there. Login, token minting and refresh contracts are unchanged.</p>
+</div>
+<div class="paragraph">
+<p>An access invite with <code>kind: "external"</code> requires the rule-engine permission
+<code>SECURITY:ACCESS_INVITE:inviteExternal</code>, grants no roles, and names only the
+inviter&#8217;s tenant. Acceptance adds both tenant lists. Existing member/external
+kind conflicts are refused; deliberate membership kind edits require the same
+permission. Member listings return <code>kind</code> and <code>sponsoringOrgRefName</code>.</p>
+</div>
+<div class="paragraph">
+<p>Suspend the assignment or remove its authorized tenant to end external access
+on the next request. Keep the external marker when removing tenant authorization;
+clearing it is a kind conversion. In legacy dedicated realms, deleting the entire
+assignment loses the marker and is not an external revocation mechanism.
+Deploy every service of the realm on the new framework before external invites
+are used: old receivers ignore this field. See the tenant-models guide for the
+coarse-gate exclusions and rollout verification requirements.</p>
+</div>
+</div>
 </div>
 </div>
 </div>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

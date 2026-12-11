@@ -616,7 +616,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div class="sect3">
 <h4 id="_default_action_mapping">1.3. Default Action Mapping</h4>
 <div class="paragraph">
-<p>When <code>@FunctionalAction</code> is not present, actions are inferred from HTTP methods:</p>
+<p>When <code>@FunctionalAction</code> is not present, the action is inferred in two steps. First the request path is checked for a keyword: a path containing <code>/list</code> gives <code>LIST</code>, <code>/create</code> gives <code>CREATE</code>, <code>/delete</code> gives <code>DELETE</code> and <code>/update</code> gives <code>UPDATE</code>. If none matches, the HTTP method decides:</p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -652,23 +652,38 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </tr>
 </tbody>
 </table>
+<div class="paragraph">
+<p>Rule matching on area, domain and action is case-insensitive.</p>
+</div>
 </div>
 <div class="sect3">
 <h4 id="_how_the_framework_uses_these_annotations">1.4. How the Framework Uses These Annotations</h4>
 <div class="sect4">
 <h5 id="_securityfilter">SecurityFilter</h5>
-<div class="ulist">
-<ul>
+<div class="paragraph">
+<p><code>SecurityFilter.determineResourceContext</code> resolves area and domain in this order, and the first source that yields both wins:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
 <li>
-<p>Reads <code>@FunctionalMapping</code> from the matched resource class for area/domain</p>
+<p><code>@FunctionalMapping</code> on the model class of a <code>BaseResource</code> (the model is the single source of truth)</p>
 </li>
 <li>
-<p>Reads <code>@FunctionalAction</code> from the method, or infers from HTTP method</p>
+<p>the model&#8217;s <code>bmFunctionalArea()</code> / <code>bmFunctionalDomain()</code> methods</p>
 </li>
 <li>
-<p>Falls back to path-based parsing if annotations are missing</p>
+<p><code>@FunctionalMapping</code> on the JAX-RS method (rare overrides)</p>
 </li>
-</ul>
+<li>
+<p><code>@FunctionalMapping</code> on the JAX-RS resource class (for resources that are not a <code>BaseResource</code>)</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p>The action comes from <code>@FunctionalAction</code> on the method, else a path keyword, else the HTTP method. The URL is never parsed for an area or a domain. A resource with no mapping at all is logged as an error and gets the anonymous resource context, so rules written for a real area and domain do not match it: add a mapping. <code>@PermitAll</code> endpoints need no mapping and also get the anonymous resource context.</p>
+</div>
+<div class="paragraph">
+<p>The resource context also carries the application the request runs as, so policies are evaluated in that application&#8217;s scope.</p>
 </div>
 </div>
 <div class="sect4">
@@ -956,18 +971,19 @@ Only use <code>bypassDataScoping = true</code> for endpoints that genuinely do n
 <div class="sect3">
 <h4 id="_integration_with_permission_rules">1.8. Integration with Permission Rules</h4>
 <div class="paragraph">
-<p>Annotations feed into permission rule matching:</p>
+<p>Annotations feed into permission rule matching. A rule&#8217;s <code>securityURI.header</code> names an identity (a userId or a role), an area, a functional domain and an action; the area and domain are the ones <code>@FunctionalMapping</code> declares, and the action is the resolved action. Rules do not match on HTTP method or URL, and they have no <code>rolesAny</code> / <code>rolesAll</code> fields: write one rule per role.</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="yaml">- <span class="string"><span class="content">name: allow-catalog-reads</span></span>
   <span class="key">priority</span>: <span class="string"><span class="content">300</span></span>
-  <span class="key">match</span>:
-    <span class="key">method</span>: <span class="string"><span class="content">[GET]</span></span>
-    <span class="comment"># Matches area/domain from @FunctionalMapping</span>
-    <span class="key">functionalArea</span>: <span class="string"><span class="content">catalog</span></span>
-    <span class="key">functionalDomain</span>: <span class="string"><span class="content">product</span></span>
-  <span class="key">rolesAny</span>: <span class="string"><span class="content">[USER, ADMIN]</span></span>
+  <span class="key">securityURI</span>:
+    <span class="key">header</span>:
+      <span class="key">identity</span>: <span class="string"><span class="content">USER</span></span>              <span class="comment"># a role name or a userId</span>
+      <span class="key">area</span>: <span class="string"><span class="content">catalog</span></span>               <span class="comment"># from @FunctionalMapping</span>
+      <span class="key">functionalDomain</span>: <span class="string"><span class="content">product</span></span>   <span class="comment"># from @FunctionalMapping</span>
+      <span class="key">action</span>: <span class="string"><span class="content">VIEW</span></span>                <span class="comment"># GET with no @FunctionalAction</span>
+    <span class="key">body</span>: <span class="string"><span class="content">{ realm: '*', accountNumber: '*', tenantId: '*', dataSegment: '*', ownerId: '*', resourceId: '*' }</span></span>
   <span class="key">effect</span>: <span class="string"><span class="content">ALLOW</span></span></code></pre>
 </div>
 </div>
@@ -975,15 +991,18 @@ Only use <code>bypassDataScoping = true</code> for endpoints that genuinely do n
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="yaml">- <span class="string"><span class="content">name: admin-only-approval</span></span>
   <span class="key">priority</span>: <span class="string"><span class="content">100</span></span>
-  <span class="key">match</span>:
-    <span class="key">method</span>: <span class="string"><span class="content">[PUT]</span></span>
-    <span class="key">functionalArea</span>: <span class="string"><span class="content">catalog</span></span>
-    <span class="key">functionalDomain</span>: <span class="string"><span class="content">product</span></span>
-    <span class="comment"># Matches @FunctionalAction(&quot;APPROVE&quot;)</span>
-    <span class="key">action</span>: <span class="string"><span class="content">APPROVE</span></span>
-  <span class="key">rolesAll</span>: <span class="string"><span class="content">[ADMIN]</span></span>
+  <span class="key">securityURI</span>:
+    <span class="key">header</span>:
+      <span class="key">identity</span>: <span class="string"><span class="content">ADMIN</span></span>
+      <span class="key">area</span>: <span class="string"><span class="content">catalog</span></span>
+      <span class="key">functionalDomain</span>: <span class="string"><span class="content">product</span></span>
+      <span class="key">action</span>: <span class="string"><span class="content">APPROVE</span></span>             <span class="comment"># matches @FunctionalAction(&quot;APPROVE&quot;)</span>
+    <span class="key">body</span>: <span class="string"><span class="content">{ realm: '*', accountNumber: '*', tenantId: '*', dataSegment: '*', ownerId: '*', resourceId: '*' }</span></span>
   <span class="key">effect</span>: <span class="string"><span class="content">ALLOW</span></span></code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p><code>@RolesAllowed</code> on a resource is a separate, coarse gate, evaluated on the roles <code>RolesAugmentor</code> gives the security identity. On the default path those are the verified token&#8217;s roles plus the credential&#8217;s flat roles. In an application session that runs as another application or realm than the token&#8217;s, the session&#8217;s re-derived roles replace the token&#8217;s. With the remote principal source they are exactly the roles the Auth service resolved for this application, never the token&#8217;s <code>groups</code>. See <a href="../user-guide/auth.html#authn-authz-separation">Authentication and Authorization Are Separate</a>.</p>
 </div>
 </div>
 <div class="sect3">
@@ -1060,7 +1079,10 @@ sources being compiled, so run it on a full module compile.</p>
 </div>
 <div class="paragraph">
 <p>When the pack is applied, <code>ApplicationDeclarationGate</code> checks it again against what other
-applications hold (see <a href="../user-guide/seed-packs.html#identity-pack-declaration-gate">Seed packs</a>).</p>
+applications hold (see <a href="../user-guide/seed-packs.html#identity-pack-declaration-gate">Seed packs</a>).
+What an application declares besides its vocabulary (roles, owner and member roles, tenancy and
+borrowed areas) and what <code>ApplicationDeclarationValidator</code> checks are described in
+<a href="../user-guide/identity-and-membership.html#application-declarations">Application declarations</a>.</p>
 </div>
 </div>
 <div class="sect3">
@@ -1084,7 +1106,7 @@ applications hold (see <a href="../user-guide/seed-packs.html#identity-pack-decl
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-11-14 21:39:38 -0500
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

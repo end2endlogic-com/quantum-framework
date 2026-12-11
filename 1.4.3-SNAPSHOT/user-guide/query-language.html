@@ -564,7 +564,8 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_execution_engines_and_listeners">1.3.13. Execution engines and listeners</a></li>
 <li><a href="#ontology-query-language">1.3.14. Expressing Ontology Constraints in Queries (optional)</a></li>
 <li><a href="#_ontology_operators_hasedge_hasoutgoingedge_and_hasincomingedge">1.3.15. Ontology operators: hasEdge, hasOutgoingEdge, and hasIncomingEdge</a></li>
-<li><a href="#_root_projection_recap_fields">1.3.16. Root projection recap: fields:[+…,-…]</a></li>
+<li><a href="#_expand_directives">1.3.16. Expand directives</a></li>
+<li><a href="#_root_projection_recap_fields">1.3.17. Root projection recap: fields:[+…,-…]</a></li>
 </ul>
 </li>
 </ul>
@@ -577,7 +578,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h2 id="query-language">1. Query Language Reference</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>Quantum uses an ANTLR-based query language (BIAPIQuery.g4) for filtering, searching, and constraining data across all REST endpoints. This single, consistent syntax works everywhere: list APIs, permission rules, and access resolvers.</p>
+<p>Quantum uses an ANTLR-based query language, BIAPI (grammar file <code>BIAPIQuery.g4</code> in the <code>quantum-models</code> module), for filtering, searching, and constraining data across all REST endpoints. This single, consistent syntax works everywhere: list APIs, the Query Gateway, permission rules, and access resolvers.</p>
 </div>
 <div class="sect2">
 <h3 id="_basic_syntax">1.1. Basic Syntax</h3>
@@ -713,6 +714,14 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </tr>
 </tbody>
 </table>
+<div class="paragraph">
+<p>In-memory scalar equality and inequality preserve stored JSON text when the
+query operand is a string, including a typed string variable. For example,
+<code>dataDomain.accountNum:${pAccountId}</code> matches account <code>"0000000001"</code> when the
+variable contains that same string, and distinguishes it from <code>"1"</code>. This also
+applies to equality against elements of JSON arrays. Explicit numeric and date
+operands retain their existing comparison behavior.</p>
+</div>
 <div class="admonitionblock note">
 <table>
 <tr>
@@ -779,11 +788,32 @@ name:&quot;Super Widget&quot;
 name:*widget*        # contains &quot;widget&quot;
 name:widget*         # starts with &quot;widget&quot;
 name:*widget         # ends with &quot;widget&quot;
-name:w?dget          # single character wildcard
 
-# Case sensitivity (depends on database collation)
-name:&quot;WIDGET&quot;        # may or may not match &quot;widget&quot;</code></pre>
+# Case sensitivity: string matches ignore case unless ~cs is appended
+name:&quot;WIDGET&quot;        # matches &quot;widget&quot;, &quot;Widget&quot; and &quot;WIDGET&quot;
+name:&quot;WIDGET&quot;~cs     # matches &quot;WIDGET&quot; only
+name:*widget*~cs     # case-sensitive contains
+name:*widget*~ci     # case-insensitive contains (the default, stated explicitly)</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>Notes:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>*</code> is the only wildcard and stands for any run of characters at the start, the end, or both ends of a value. There is no single-character wildcard.</p>
+</li>
+<li>
+<p>Equality (<code>:</code>) and inequality (<code>:!</code>) on unquoted and quoted string values, and wildcard matches, are case-insensitive by default. Append the case mode <code>~cs</code> for a case-sensitive match; <code>~ci</code> states the default explicitly. Both listeners (database and in-memory) apply the same rule.</p>
+</li>
+<li>
+<p>The case mode applies to string values only. Numbers, dates, booleans, ObjectIds and variables are compared as typed values.</p>
+</li>
+<li>
+<p>An unquoted string may contain letters, digits, spaces between words, and the characters <code>_ . / @ ' -</code>. Quote any value that contains other characters (for example <code>:</code>, <code>,</code>, parentheses or brackets) or that must keep leading or trailing spaces. Inside quotes, write a double quote as <code>""</code>.</p>
+</li>
+</ul>
 </div>
 </div>
 <div class="sect3">
@@ -929,8 +959,12 @@ categoryId:^[@@507f1f77bcf86cd799439011, @@507f1f77bcf86cd799439012]
 # ObjectId list (NOT IN)
 categoryId:!^[@@507f1f77bcf86cd799439011, @@507f1f77bcf86cd799439012]
 
-# Mixed types (coerced automatically)
-priority:^[#1,#2,#3]
+# Numbers in a list are written without the # prefix; unquoted list values are
+# coerced to numbers, booleans, dates or ObjectIds when they look like one
+priority:^[1,2,3]
+
+# Quote a list value to keep it a string
+code:^[&quot;1&quot;,&quot;2&quot;,&quot;3&quot;]
 
 # Using variables (CSV expansion supported by access resolvers)
 customerId:!^[${accessibleCustomerIds}]</code></pre>
@@ -1110,12 +1144,20 @@ auditInfo.lastUpdatedBy:&quot;john.doe&quot;
 
 # Changes in date range
 auditInfo.lastUpdatedDate:&gt;=2024-12-01 &amp;&amp;
-auditInfo.lastUpdatedDate:&lt;2024-12-31
-
-# Created vs modified
-auditInfo.createdDate:auditInfo.lastUpdatedDate  # never modified
-auditInfo.createdDate:!auditInfo.lastUpdatedDate # has been modified</code></pre>
+auditInfo.lastUpdatedDate:&lt;2024-12-31</code></pre>
 </div>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+The right-hand side of a condition is always a value. The language cannot compare one field with another; <code>fieldA:fieldB</code> compares <code>fieldA</code> with the string <code>fieldB</code>.
+</td>
+</tr>
+</table>
 </div>
 </div>
 </div>
@@ -1126,6 +1168,9 @@ auditInfo.createdDate:!auditInfo.lastUpdatedDate # has been modified</code></pre
 </div>
 <div class="sect4">
 <h5 id="_standard_variables">Standard Variables</h5>
+<div class="paragraph">
+<p>These are set by <code>MorphiaUtils.createStandardVariableMapFrom</code> from the caller&#8217;s <code>PrincipalContext</code> and the request&#8217;s <code>ResourceContext</code>. The DataDomain values come from the DataDomain resolved for the query (DataDomain policy), or else from the principal&#8217;s own DataDomain.</p>
+</div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 25%;">
@@ -1139,24 +1184,32 @@ auditInfo.createdDate:!auditInfo.lastUpdatedDate # has been modified</code></pre
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${principalId}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${principalId}</code>, <code>${principal.userId}</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Current user&#8217;s ID</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${pTenantId}</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Principal&#8217;s tenant ID</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${pTenantId}</code>, <code>${dd.tenantId}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Tenant ID of the effective DataDomain</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${pAccountId}</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Principal&#8217;s account ID</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${pAccountId}</code>, <code>${dd.accountNum}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Account number of the effective DataDomain</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${pOrgRefName}</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Principal&#8217;s organization</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${orgRefName}</code>, <code>${dd.orgRefName}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Organization of the effective DataDomain</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${realm}</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Current realm/database</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${ownerId}</code>, <code>${dd.ownerId}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Owner ID of the effective DataDomain</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${pDataSegment}</code>, <code>${dd.dataSegment}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Data segment of the effective DataDomain</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${defaultRealm}</code>, <code>${principal.defaultRealm}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The principal&#8217;s default realm</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>${area}</code></p></td>
@@ -1168,10 +1221,45 @@ auditInfo.createdDate:!auditInfo.lastUpdatedDate # has been modified</code></pre
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>${action}</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Current action (CREATE, UPDATE, etc.)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Current action</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${resourceId}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Resource id of the current request</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${dcTenantId}</code>, <code>${dcOrgRefName}</code>, <code>${dcAccountId}</code>, <code>${dcDataSegment}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The same coordinates taken from the principal&#8217;s DomainContext, when it has one</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${facet.&lt;key&gt;}</code>, <code>${coord.&lt;key&gt;}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Facet values supplied by the DataDomain policy for this query</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${principal.&lt;key&gt;}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Custom principal properties (also available as <code>${&lt;key&gt;}</code>)</p></td>
 </tr>
 </tbody>
 </table>
+</div>
+<div class="sect4">
+<h5 id="_unresolved_variables_fail_closed">Unresolved Variables Fail Closed</h5>
+<div class="paragraph">
+<p>A variable that cannot be resolved never widens a result:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>In a query converted with variable substitution, a <code>${var}</code> that has no value raises an error ("Unresolved resolver variable &#8230;&#8203;") instead of being compared as literal text. This applies to single values and to <code>IN</code> lists.</p>
+</li>
+<li>
+<p>In a permission rule, a matched ALLOW rule whose filter references a variable that is missing, null, or whose <code>AccessListResolver</code> threw is not dropped. It contributes a filter that matches nothing, so the rule grants no rows, and a warning names the rule and the variables.</p>
+</li>
+<li>
+<p>For in-memory rule evaluation and for the write check, an ALLOW rule with an unresolved variable does not apply and a DENY rule does.</p>
+</li>
+</ul>
+</div>
 </div>
 <div class="sect4">
 <h5 id="_custom_variables_from_access_resolvers">Custom Variables from Access Resolvers</h5>
@@ -1210,8 +1298,14 @@ status:&quot;ACTIVE&quot; &amp;&amp; createdDate:&gt;=2024-01-01
 status:&quot;ACTIVE&quot; &amp;&amp; ownerId:${principalId} &amp;&amp; createdDate:&gt;=2024-01-01
 
 # Avoid: Leading wildcards on large collections
-name:*widget  # can be slow on millions of records</code></pre>
+name:*widget  # can be slow on millions of records
+
+# Exact, case-sensitive equality compiles to a plain equality match
+status:ACTIVE~cs</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>String equality is case-insensitive by default and is executed as an anchored case-insensitive regular expression. Where the stored case is known, append <code>~cs</code> so the condition becomes a plain equality that an ordinary index can serve.</p>
 </div>
 </div>
 <div class="sect4">
@@ -1277,10 +1371,10 @@ andFilterString: <span class="string"><span class="delimiter">&quot;</span><span
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code># Wrong: Missing quotes for multi-word strings
-name:Super Widget
+<pre class="CodeRay highlight"><code># Wrong: A value with punctuation outside the unquoted character set
+name:Widget (Large)
 # Right:
-name:&quot;Super Widget&quot;
+name:&quot;Widget (Large)&quot;
 
 # Wrong: Incorrect number prefix
 price:19.99
@@ -1338,12 +1432,15 @@ text(&quot;foo bar&quot;)</code></pre>
 <div class="ulist">
 <ul>
 <li>
-<p>Morphia listener: converts a query into Mongo/Morphia Filters for database-side execution</p>
+<p>Morphia listener: converts a query into Mongo/Morphia Filters for database-side execution (<code>quantum-morphia-repos</code>)</p>
 </li>
 <li>
-<p>In-memory listener: converts a query into a Java Predicate over JSON data for Quarkus/GraalVM-friendly in-memory execution</p>
+<p>In-memory listener: converts a query into a Java Predicate over JSON data for Quarkus/GraalVM-friendly in-memory execution (<code>quantum-query-runtime</code>)</p>
 </li>
 </ul>
+</div>
+<div class="paragraph">
+<p>The in-memory predicates live in their own module, <code>quantum-query-runtime</code> (package <code>com.e2eq.framework.query.runtime</code>: <code>QueryPredicates</code>, <code>QueryToPredicateJsonListener</code>, <code>ValidatingQueryToPredicateJsonListener</code>). The module has no repository or HTTP endpoint and does not depend on <code>quantum-morphia-repos</code> or <code>quantum-framework</code>, so a service can evaluate BIAPI predicates, including the write-permission check on rule filters, without the framework aggregate. <code>quantum-morphia-repos</code> depends on it.</p>
 </div>
 <div class="sect4">
 <h5 id="_morphia_querytofilterlistener">Morphia: QueryToFilterListener</h5>
@@ -1433,7 +1530,7 @@ ParseTreeWalker.DEFAULT.walk(listener, tree);
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="java"><span class="keyword">import</span> <span class="include">com.e2eq.framework.query.QueryPredicates</span>;
+<pre class="CodeRay highlight"><code data-lang="java"><span class="keyword">import</span> <span class="include">com.e2eq.framework.query.runtime.QueryPredicates</span>;
 <span class="keyword">import</span> <span class="include">com.fasterxml.jackson.databind.JsonNode</span>;
 <span class="keyword">import</span> <span class="include">java.util.function.Predicate</span>;
 <span class="keyword">import</span> <span class="include">java.util.Map</span>;
@@ -1593,7 +1690,7 @@ assert rx.test(ticket);</pre>
 <span class="keyword">import</span> <span class="include">org.antlr.v4.runtime</span>.*;
 <span class="keyword">import</span> <span class="include">org.antlr.v4.runtime.tree.ParseTreeWalker</span>;
 
-<span class="predefined-type">String</span> query = <span class="string"><span class="delimiter">&quot;</span><span class="content">name:John AND invalidField:test</span><span class="delimiter">&quot;</span></span>;
+<span class="predefined-type">String</span> query = <span class="string"><span class="delimiter">&quot;</span><span class="content">name:John &amp;&amp; invalidField:test</span><span class="delimiter">&quot;</span></span>;
 
 BIAPIQueryLexer lexer = <span class="keyword">new</span> BIAPIQueryLexer(CharStreams.fromString(query));
 CommonTokenStream tokens = <span class="keyword">new</span> CommonTokenStream(lexer);
@@ -1679,7 +1776,7 @@ ParseTreeWalker.DEFAULT.walk(listener, parser.query());
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="java"><span class="keyword">import</span> <span class="include">com.e2eq.framework.query.QueryFieldValidator</span>;
+<pre class="CodeRay highlight"><code data-lang="java"><span class="keyword">import</span> <span class="include">com.e2eq.framework.annotations.QueryFieldValidator</span>;
 
 <span class="comment">// Validate against a model class</span>
 QueryFieldValidator validator = QueryFieldValidator.forModelClass(UserProfile.class);
@@ -1740,7 +1837,7 @@ aggValidator.validateField(<span class="string"><span class="delimiter">&quot;</
 <div class="ulist">
 <ul>
 <li>
-<p>A resolver computes the set of IDs using EdgeDao (e.g., orders related by placedInOrg to the caller’s org).</p>
+<p>A resolver computes the set of IDs from the ontology edge store (e.g., orders related by placedInOrg to the caller’s org).</p>
 </li>
 <li>
 <p>Use an IN clause over id in your filter string:</p>
@@ -1753,11 +1850,17 @@ id:^${idsByPlacedInOrg}</code></pre>
 </li>
 </ul>
 </div>
+<div class="paragraph">
+<p>Option B: the ontology operators described next.</p>
+</div>
 </div>
 <div class="sect3">
 <h4 id="_ontology_operators_hasedge_hasoutgoingedge_and_hasincomingedge">1.3.15. Ontology operators: hasEdge, hasOutgoingEdge, and hasIncomingEdge</h4>
 <div class="paragraph">
-<p>When the ontology module is enabled and edges are materialized in MongoDB, you can constrain results by semantic graph relationships using <code>hasEdge</code>, <code>hasOutgoingEdge</code>, and <code>hasIncomingEdge</code>.</p>
+<p>When the ontology module (<code>quantum-ontology-mongo</code>) is installed, you can constrain results by semantic graph relationships using <code>hasEdge</code>, <code>hasOutgoingEdge</code>, and <code>hasIncomingEdge</code>. <code>hasOutgoingEdge</code> is an alias of <code>hasEdge</code>.</p>
+</div>
+<div class="paragraph">
+<p>The operators see every edge of the relation, whatever its materialization mode. A relation&#8217;s edges are either stored in the edge collection when data is written (EAGER) or computed by a provider when they are read (LAZY and ONDEMAND). The query listeners resolve the operators through the <code>OntologyEdgeLookup</code> interface, implemented in <code>quantum-ontology-mongo</code> over <code>ComputedEdgeReader</code>, so a predicate matches whether or not its edges were ever written to MongoDB.</p>
 </div>
 <div class="sect4">
 <h5 id="_syntax">Syntax</h5>
@@ -1799,7 +1902,7 @@ hasIncomingEdge(predicate, src, { edgeFilter })</code></pre>
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p><strong>Automatic Field Scoping</strong>: Any attribute referenced inside the <code>{ &#8230;&#8203; }</code> block that is not a reserved root edge attribute (<code>src</code>, <code>dst</code>, <code>p</code>, <code>dstType</code>, <code>dataDomain</code>, <code>_id</code>) is automatically rewritten to target dynamic edge properties stored under <code>props.&lt;field&gt;</code>. For example, <code>{ role:"PRIMARY" &amp;&amp; active:true }</code> is compiled to <code>props.role == "PRIMARY" AND props.active == true</code>.</p>
+<p><strong>Automatic Field Scoping</strong>: Any attribute referenced inside the <code>{ &#8230;&#8203; }</code> block that is not a reserved root edge attribute is automatically rewritten to target dynamic edge properties stored under <code>props.&lt;field&gt;</code>. The reserved names are <code>src</code>, <code>srcType</code>, <code>p</code>, <code>dst</code>, <code>dstType</code>, <code>inferred</code>, <code>derived</code>, <code>props</code>, <code>prov</code>, <code>support</code>, <code>ts</code>, <code>dataDomain</code>, <code>id</code>, <code>_id</code>, <code>created</code>, <code>updated</code>, <code>version</code>, and any name starting with <code>props.</code>, <code>dataDomain.</code> or <code>prov.</code>. For example, <code>{ role:"PRIMARY" &amp;&amp; active:true }</code> is compiled to <code>props.role == "PRIMARY" AND props.active == true</code>.</p>
 </li>
 <li>
 <p><strong>MongoDB Compound Index Utilization</strong>: Edge property filters are pushed down directly into MongoDB queries on the <code>edges</code> collection. They take advantage of compound indexes:</p>
@@ -1850,9 +1953,19 @@ hasIncomingEdge(predicate, src, { edgeFilter })</code></pre>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Predictable fail-closed semantics for dynamic schemas.</p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>No Matching Edges</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The operator becomes a filter that matches no document (<code>_id: "<em>none</em>"</code>). The same happens when the ontology declares a domain (for <code>hasEdge</code>) or range (for <code>hasIncomingEdge</code>) for the predicate that does not fit the queried entity type.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">An edge predicate that cannot match returns nothing rather than everything.</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Tenant Scoping &amp; Missing Security Context</strong></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Tenant ID is resolved from the active <code>SecurityContext</code> / <code>RuleContext</code> (<code>${pTenantId}</code>). If the query is executed without an active tenant or security context, the edge lookup returns empty results (<code>_id: "<em>none</em>"</code>).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Edges are read in the caller&#8217;s full DataDomain (organization, account, tenant, data segment), taken from the authenticated principal. Without a principal the DataDomain is built from the query variables (<code>pTenantId</code>/<code>tenantId</code>, <code>orgRefName</code>, <code>pAccountId</code>, <code>pDataSegment</code>); if any is missing the query fails with an error. A tenant variable that differs from the principal&#8217;s tenant is refused.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Inviolate multi-tenant data isolation; queries never leak edge relationships across realms or unauthenticated callers.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Ontology Module Not Installed</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The database listener (<code>QueryToFilterListener</code>) fails the query with an error ("no OntologyEdgeLookup &#8230;&#8203; is installed"). The in-memory listener (<code>QueryToPredicateJsonListener</code>) matches nothing.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Fail closed: a relationship constraint that cannot be enforced never passes rows.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Dynamic Model Schema Validation</strong></p></td>
@@ -1891,7 +2004,7 @@ hasEdge(&quot;routedToFacility&quot;, &quot;FAC-901&quot;, { serviceLevel:&quot;
 hasEdge(&quot;suppliedBy&quot;, @@507f1f77bcf86cd799439011, { certified:true &amp;&amp; confidence:&gt;=##0.90 })
 
 # Find assets with active status and priority in high tiers
-hasEdge(&quot;assignedToTeam&quot;, &quot;TEAM-ALPHA&quot;, { active:true &amp;&amp; tier:^[#1, #2] })</code></pre>
+hasEdge(&quot;assignedToTeam&quot;, &quot;TEAM-ALPHA&quot;, { active:true &amp;&amp; tier:^[1, 2] })</code></pre>
 </div>
 </div>
 <div class="listingblock">
@@ -1905,68 +2018,53 @@ hasEdge(&quot;placedInOrg&quot;, &quot;ORG-1&quot;, { priority:&quot;HIGH&quot; 
 <div class="sect4">
 <h5 id="_query_macros_for_temporal_ai_confidence_governance">Query Macros for Temporal &amp; AI Confidence Governance</h5>
 <div class="paragraph">
-<p>To simplify complex temporal and probabilistic filtering, the query preprocessor recognizes two high-level macros:</p>
+<p>Before parsing, the query preprocessor (<code>MorphiaUtils.normalizeOperators</code>) rewrites two macros as plain text:</p>
 </div>
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p><strong><code>@asOf(timestamp)</code></strong>:</p>
-<div class="ulist">
-<ul>
-<li>
-<p>Compiles to bitemporal range matching: <code>validFrom:&#8656;ts || validFrom:null) &amp;&amp; (validTo:&gt;=ts || validTo:null</code> (or prefixed with <code>edges.</code> inside expansion/traversal contexts).</p>
+<p><strong><code>@asOf(timestamp)</code></strong> becomes <code>validFrom:&#8656;ts || validFrom:null) &amp;&amp; (validTo:&gt;=ts || validTo:null</code>. Surrounding quotes are stripped so an ISO-8601 timestamp parses as a <code>DATE</code> / <code>DATETIME</code> token. Written as <code>edges.@asOf(ts)</code>, the field names get the <code>edges.</code> prefix.</p>
 </li>
 <li>
-<p>Backed by compound index <code>idx_domain_temporal</code>.</p>
-</li>
-<li>
-<p>Strips surrounding quotes so ISO-8601 timestamps parse cleanly as ANTLR <code>DATE</code> / <code>DATETIME</code> tokens.</p>
-</li>
-<li>
-<p><strong>Business Scenario &amp; Solution</strong>: Point-in-time compliance audits (e.g. healthcare HIPAA audits or financial regulatory inquiries) can reproduce past authorization states without maintaining separate historical snapshot tables or running deletion cron jobs.</p>
-</li>
-</ul>
-</div>
-</li>
-<li>
-<p><strong><code>@minConfidence(threshold)</code></strong>:</p>
-<div class="ulist">
-<ul>
-<li>
-<p>Compiles to confidence threshold filtering: <code>confidence:&gt;=threshold</code> (or <code>edges.confidence:&gt;=threshold</code>).</p>
-</li>
-<li>
-<p>Backed by compound index <code>idx_domain_confidence</code>.</p>
-</li>
-<li>
-<p><strong>Business Scenario &amp; Solution</strong>: AI and LLM graph derivation governance (e.g. anti-money laundering beneficial ownership links). Mission-critical operations require human-certified links (<code>confidence: 1.0</code>), while exploratory analysis accepts AI-inferred relationships (<code>@minConfidence(0.80)</code>).</p>
-</li>
-</ul>
-</div>
+<p><strong><code>@minConfidence(threshold)</code></strong> becomes <code>confidence:&gt;=threshold</code> (or <code>edges.confidence:&gt;=threshold</code>). The threshold text is inserted unchanged, so write it with the decimal prefix (<code>@minConfidence(##0.85)</code>) to have it compared as a number; without a prefix BIAPI reads the value as a string.</p>
 </li>
 </ol>
 </div>
-<div class="listingblock">
-<div class="title">Query Macro Examples</div>
-<div class="content">
-<pre class="CodeRay highlight"><code># Temporal Point-in-Time Audit: Did associate have active role on September 1st, 2026?
-hasEdge(&quot;assignedToBranch&quot;, &quot;BRANCH-NY&quot;, { @asOf(2026-09-01T00:00:00Z) &amp;&amp; role:&quot;MANAGER&quot; })
-
-# Probabilistic AI Governance: Only traverse high-confidence vendor relationships
-hasEdge(&quot;subsidiaryOf&quot;, &quot;PARENT-CORP&quot;, { @minConfidence(0.85) &amp;&amp; assertionMethod:&quot;LLM_INFERENCE&quot; })
-
-# Combining temporal validity, AI confidence, and security classification
-hasEdge(&quot;operatesInFacility&quot;, &quot;FAC-901&quot;, {
-  @asOf(2026-09-20T00:00:00Z) &amp;&amp;
-  @minConfidence(0.90) &amp;&amp;
-  securityLabel:&quot;CONFIDENTIAL&quot;
-})</code></pre>
+<div class="paragraph">
+<p><code>validFrom</code>, <code>validTo</code>, <code>confidence</code> and <code>securityLabel</code> are fields of the stored edge document (<code>OntologyEdge</code>), indexed by <code>idx_domain_temporal</code>, <code>idx_domain_confidence</code> and <code>idx_domain_security</code>. Used in a query whose root type is the edge collection, the macros address those fields:</p>
 </div>
+<div class="listingblock">
+<div class="title">Query Macro Example (root type <code>OntologyEdge</code>)</div>
+<div class="content">
+<pre class="CodeRay highlight"><code># Edges valid on a date, above a confidence threshold, with a security label
+@asOf(2026-09-20T00:00:00Z) &amp;&amp; @minConfidence(##0.8) &amp;&amp; securityLabel:&quot;CONFIDENTIAL&quot;</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Inside a <code>hasEdge(&#8230;&#8203;, { edgeFilter })</code> block the expanded names follow the automatic field scoping rule above: <code>validFrom</code>, <code>validTo</code> and <code>confidence</code> are not reserved names, so there they address <code>props.validFrom</code>, <code>props.validTo</code> and <code>props.confidence</code>.</p>
 </div>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_root_projection_recap_fields">1.3.16. Root projection recap: fields:[+…,-…]</h4>
+<h4 id="_expand_directives">1.3.16. Expand directives</h4>
+<div class="paragraph">
+<p>Two directives ask for related data to be returned with each row. Both switch the query to AGGREGATION mode:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code># Hydrate a reference field (an EntityReference with @ReferenceTarget)
+expand(customer) &amp;&amp; status:active
+
+# Hydrate the targets of a named, stable ontology relation under _rel.&lt;relation&gt;
+expand(@hasShipment) &amp;&amp; status:active</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p><code>expand(path)</code> takes a dotted field path with optional <code>[*]</code> array markers; <code>expand(@relation)</code> takes a relation name after the <code>@</code>. Neither takes further arguments. They filter nothing: use <code>hasEdge(&#8230;&#8203;)</code> to restrict the root rows by a relationship. See <a href="../user-guide/query-expansion.html">Query Expansion</a> for semantics, security and refusal codes.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_root_projection_recap_fields">1.3.17. Root projection recap: fields:[+…,-…]</h4>
 <div class="paragraph">
 <p>To include or exclude fields from the root documents:</p>
 </div>
@@ -1984,6 +2082,9 @@ hasEdge(&quot;operatesInFacility&quot;, &quot;FAC-901&quot;, {
 <li>
 <p>Default <code>_id</code>: preserved unless explicitly specified (<code>+_id</code>/<code>-_id</code>).</p>
 </li>
+<li>
+<p><code>fields:[&#8230;&#8203;]</code> is not part of the filter grammar. The query planner handles it, and only for queries that also contain <code>expand(&#8230;&#8203;)</code>; in a plain filter query it is a syntax error. List endpoints take their projection as a separate request parameter instead.</p>
+</li>
 </ul>
 </div>
 <div class="paragraph">
@@ -1999,7 +2100,7 @@ expand(customer) &amp;&amp; fields:[+_id,+customer,+total]</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>For per-expansion projections and advanced traversal filters, see <a href="../user-guide/query-expansion.html">Query Expansion</a>.</p>
+<p>For expansion semantics and the pipelines it compiles to, see <a href="../user-guide/query-expansion.html">Query Expansion</a>.</p>
 </div>
 </div>
 </div>
@@ -2009,7 +2110,7 @@ expand(customer) &amp;&amp; fields:[+_id,+customer,+total]</code></pre>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

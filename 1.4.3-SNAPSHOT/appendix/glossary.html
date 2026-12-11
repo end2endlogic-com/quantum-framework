@@ -477,11 +477,15 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </dd>
 <dt class="hdlist1"><strong>Functional Area</strong></dt>
 <dd>
-<p>Broad business capability grouping (e.g., Catalog, Collaboration, Identity) used for organizing models and security policies.</p>
+<p>Broad business capability grouping (e.g., Catalog, Collaboration, Identity) used for organizing models and security policies. As a stored record (<code>FunctionalArea</code>) it is the top level of an application&#8217;s policy vocabulary and belongs to exactly one application; other applications may only borrow its domains.</p>
 </dd>
 <dt class="hdlist1"><strong>Functional Domain</strong></dt>
 <dd>
-<p>Specific entity type within a functional area (e.g., Product within Catalog, Shipment within Collaboration) used for fine-grained permissions.</p>
+<p>Specific entity type within a functional area (e.g., Product within Catalog, Shipment within Collaboration) used for fine-grained permissions. A stored <code>FunctionalDomain</code> lists the actions that can be performed in it.</p>
+</dd>
+<dt class="hdlist1"><strong>Vocabulary</strong></dt>
+<dd>
+<p>The set of functional areas, functional domains and actions an application declares, written area &#8594; domain &#8594; action. Policy rules may only name triples from the vocabulary the application declares or borrows (its <code>uses</code> list). The <code>quantum-vocabulary-processor</code> annotation processor derives the vocabulary from <code>@FunctionalMapping</code> and <code>@FunctionalAction</code> in code and checks the application&#8217;s identity pack against it.</p>
 </dd>
 <dt class="hdlist1"><strong>RuleContext</strong></dt>
 <dd>
@@ -504,7 +508,23 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </dd>
 <dt class="hdlist1"><strong>Realm</strong></dt>
 <dd>
-<p>Database or data partition, often corresponding to a MongoDB database, that can be selected per request via X-Realm header.</p>
+<p>Database or data partition, often corresponding to a MongoDB database. A request runs in the realm its caller&#8217;s identity resolves to; the <code>X-Realm</code> header is an explicit override, checked against what the caller may access.</p>
+</dd>
+<dt class="hdlist1"><strong>Application</strong></dt>
+<dd>
+<p>A registered product that users sign in to (<code>Application</code> record). It declares the roles a binding may carry, where its tenants live (its tenancy) and its vocabulary. Every realm belongs to exactly one application.</p>
+</dd>
+<dt class="hdlist1"><strong>Application install</strong></dt>
+<dd>
+<p>An application installed for one tenant of a realm (<code>ApplicationInstall</code>). Only an active install counts: an application binding needs one for each of its tenants, and principal resolution ignores tenants whose install is gone.</p>
+</dd>
+<dt class="hdlist1"><strong>Application binding</strong></dt>
+<dd>
+<p>An identity&#8217;s access to one application in one realm (<code>UserAppRole</code>): one record per subject, application and realm, where the subject is a user or a user group. It carries roles the application declares and the tenants of the realm it grants. Principal resolution reads bindings first and falls back to the realm membership&#8217;s application grant only when no binding exists. A suspended or invalid binding refuses access; it never falls back.</p>
+</dd>
+<dt class="hdlist1"><strong>Directory mode</strong></dt>
+<dd>
+<p>Where the realm catalog and memberships are read from, set by <code>quantum.directory.mode</code>: <code>local</code> (this deployment&#8217;s system realm) or <code>remote</code> (the environment&#8217;s directory owner). It is separate from <code>quantum.mode</code>, which says whether the deployment owns a system realm.</p>
 </dd>
 <dt class="hdlist1"><strong>Shared Domain</strong></dt>
 <dd>
@@ -520,6 +540,14 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <dt class="hdlist1"><strong>Principal</strong></dt>
 <dd>
 <p>Authenticated user identity with associated roles, tenant membership, and permissions.</p>
+</dd>
+<dt class="hdlist1"><strong>Principal context</strong></dt>
+<dd>
+<p>The resolved principal a request runs as (<code>PrincipalContext</code>): user id, realm, roles, DataDomain, and, when present, the impersonator and the acting service. <code>PrincipalContextResolver</code> builds it from a verified identity for one application; <code>SecurityFilter</code> binds it to the request.</p>
+</dd>
+<dt class="hdlist1"><strong>Identity-only token</strong></dt>
+<dd>
+<p>A bearer token that is used only to prove who the caller is. Roles, realm and tenancy are not read from its claims; the receiving application resolves them for that identity and application. With <code>quantum.auth.principal-source=remote</code> the application verifies the token&#8217;s signature locally and asks the directory owner for the principal. Unset, the local principal construction is unchanged.</p>
 </dd>
 <dt class="hdlist1"><strong>Permission Rule</strong></dt>
 <dd>
@@ -602,6 +630,10 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <dd>
 <p>Versioned database schema and data changes managed by Quantum&#8217;s migration framework with changeset tracking.</p>
 </dd>
+<dt class="hdlist1"><strong>Canonical refName</strong></dt>
+<dd>
+<p>The rule for the <code>refName</code> of <code>@CanonicalRefName</code> entities (<code>UserGroup</code>, <code>Policy</code>). The refName is one of two things: the record&#8217;s own ObjectId (omit refName and the repository sets it), or an upper snake case name (<code>^[A-Z][A-Z0-9_]*$</code>, 3 to 64 characters, such as <code>OPS_TEAM</code>). Anything else is refused, including an ObjectId that is not the record&#8217;s own. It is immutable after create.</p>
+</dd>
 </dl>
 </div>
 </div>
@@ -638,7 +670,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </dd>
 <dt class="hdlist1"><strong>OIDC Integration</strong></dt>
 <dd>
-<p>OpenID Connect support for enterprise identity providers like Keycloak, Auth0, and AWS Cognito.</p>
+<p>OpenID Connect sign-in through an external identity provider. <code>auth.provider</code> can name an OIDC provider next to <code>custom</code>, but the provider implementation is a separate module; this repository ships the <code>custom</code> JWT provider and the optional <code>quantum-oauth-server</code>.</p>
 </dd>
 <dt class="hdlist1"><strong>Feature Flags</strong></dt>
 <dd>
@@ -669,7 +701,19 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </dd>
 <dt class="hdlist1"><strong>Edge (materialized)</strong></dt>
 <dd>
-<p>A persisted tuple (tenantId, src, p, dst) representing a relationship, often inferred from rules. Edges live in a dedicated collection and power single-hop queries and policies.</p>
+<p>A persisted tuple (DataDomain, src, p, dst) representing a relationship, often inferred from rules. Edges live in a dedicated collection and power single-hop queries and policies.</p>
+</dd>
+<dt class="hdlist1"><strong>Stable relation</strong></dt>
+<dd>
+<p>An ontology property declared <code>stability: stable</code>. Consumers such as views, rules and <code>expand(@relation)</code> may bind to it. The pack may rewrite how it is derived, but removing, demoting or narrowing it needs a published successor (<code>metadata.replacedBy</code>) and a higher pack version. Properties are <code>internal</code> by default.</p>
+</dd>
+<dt class="hdlist1"><strong>Chain propagation</strong></dt>
+<dd>
+<p>Re-deriving the entities at the head of a property chain when an edge further along the chain changes, so derived edges stay current without saving the head again.</p>
+</dd>
+<dt class="hdlist1"><strong>TBox</strong></dt>
+<dd>
+<p>The schema part of an ontology: its classes, properties and chains. A realm&#8217;s TBox is stored under the realm&#8217;s registered domain.</p>
 </dd>
 <dt class="hdlist1"><strong>Ontology Materializer</strong></dt>
 <dd>
@@ -691,7 +735,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

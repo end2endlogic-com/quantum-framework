@@ -570,33 +570,34 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </li>
 <li><a href="#mcp-architecture">1.7. Architecture</a></li>
 <li><a href="#ontology-tools">1.8. Ontology Tools</a></li>
-<li><a href="#claude-integration">1.9. Integrating with Claude</a>
+<li><a href="#defect-tools">1.9. Defect Tools</a></li>
+<li><a href="#claude-integration">1.10. Integrating with Claude</a>
 <ul class="sectlevel3">
-<li><a href="#_claude_desktop">1.9.1. Claude Desktop</a></li>
-<li><a href="#_claude_code_cli">1.9.2. Claude Code (CLI)</a></li>
-<li><a href="#_claude_ai_browser_with_custom_connectors">1.9.3. Claude.ai (Browser) with Custom Connectors</a></li>
-<li><a href="#_cursor_ide">1.9.4. Cursor IDE</a></li>
+<li><a href="#_claude_desktop">1.10.1. Claude Desktop</a></li>
+<li><a href="#_claude_code_cli">1.10.2. Claude Code (CLI)</a></li>
+<li><a href="#_claude_ai_browser_with_custom_connectors">1.10.3. Claude.ai (Browser) with Custom Connectors</a></li>
+<li><a href="#_cursor_ide">1.10.4. Cursor IDE</a></li>
 </ul>
 </li>
-<li><a href="#agent-tool-concepts">1.10. How MCP Maps to Framework Agent and Tool Concepts</a>
+<li><a href="#agent-tool-concepts">1.11. How MCP Maps to Framework Agent and Tool Concepts</a>
 <ul class="sectlevel3">
-<li><a href="#_concept_mapping">1.10.1. Concept Mapping</a></li>
-<li><a href="#_execution_flow_comparison">1.10.2. Execution Flow Comparison</a></li>
+<li><a href="#_concept_mapping">1.11.1. Concept Mapping</a></li>
+<li><a href="#_execution_flow_comparison">1.11.2. Execution Flow Comparison</a></li>
 </ul>
 </li>
-<li><a href="#end-to-end-example">1.11. End-to-End Example: Claude Querying a Supply Chain Application</a>
+<li><a href="#end-to-end-example">1.12. End-to-End Example: Claude Querying a Supply Chain Application</a>
 <ul class="sectlevel3">
-<li><a href="#_prerequisites">1.11.1. Prerequisites</a></li>
-<li><a href="#_step_1_add_the_mcp_server_module">1.11.2. Step 1: Add the MCP Server Module</a></li>
-<li><a href="#_step_2_configure_agent_properties">1.11.3. Step 2: Configure Agent Properties</a></li>
-<li><a href="#_step_3_start_the_application">1.11.4. Step 3: Start the Application</a></li>
-<li><a href="#_step_4_configure_claude">1.11.5. Step 4: Configure Claude</a></li>
-<li><a href="#_step_5_interact_with_claude">1.11.6. Step 5: Interact with Claude</a></li>
-<li><a href="#_what_happened_under_the_hood">1.11.7. What Happened Under the Hood</a></li>
-<li><a href="#_adding_ontology_context_for_richer_queries">1.11.8. Adding Ontology Context for Richer Queries</a></li>
+<li><a href="#_prerequisites">1.12.1. Prerequisites</a></li>
+<li><a href="#_step_1_add_the_mcp_server_module">1.12.2. Step 1: Add the MCP Server Module</a></li>
+<li><a href="#_step_2_configure_agent_properties">1.12.3. Step 2: Configure Agent Properties</a></li>
+<li><a href="#_step_3_start_the_application">1.12.4. Step 3: Start the Application</a></li>
+<li><a href="#_step_4_configure_claude">1.12.5. Step 4: Configure Claude</a></li>
+<li><a href="#_step_5_interact_with_claude">1.12.6. Step 5: Interact with Claude</a></li>
+<li><a href="#_what_happened_under_the_hood">1.12.7. What Happened Under the Hood</a></li>
+<li><a href="#_adding_ontology_context_for_richer_queries">1.12.8. Adding Ontology Context for Richer Queries</a></li>
 </ul>
 </li>
-<li><a href="#mcp-server-config-reference">1.12. MCP Server Configuration Reference</a></li>
+<li><a href="#mcp-server-config-reference">1.13. MCP Server Configuration Reference</a></li>
 </ul>
 </li>
 </ul>
@@ -607,7 +608,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h2 id="mcp-server-and-client">1. MCP Server and Client</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>The <code>quantum-mcp-server</code> module exposes the Query Gateway as a set of <a href="https://modelcontextprotocol.io">Model Context Protocol (MCP)</a> tools and resources, and provides an MCP client for calling external MCP tool providers. This enables AI assistants (Claude Desktop, Cursor, ChatGPT, and others) to discover and invoke your application&#8217;s CRUDL operations, browse entity schemas, and receive query-building hints&#8201;&#8212;&#8201;all through the standard MCP JSON-RPC protocol.</p>
+<p>The <code>quantum-mcp-server</code> module exposes the Query Gateway as a set of <a href="https://modelcontextprotocol.io">Model Context Protocol (MCP)</a> tools and resources, adds ontology discovery and defect tracking tools, and brings in an MCP client library for calling external MCP tool providers. This enables AI assistants (Claude Desktop, Cursor, ChatGPT, and others) to discover and invoke your application&#8217;s CRUDL (create, read, update, delete, list) operations, browse entity schemas, and receive query-building hints&#8201;&#8212;&#8201;all through the standard MCP JSON-RPC protocol.</p>
 </div>
 <div class="paragraph">
 <p>The module also includes a REST-based agent layer (<code>/api/agent/*</code>) that mirrors the same tool set for non-MCP integrations.</p>
@@ -615,7 +616,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div class="sect2">
 <h3 id="_module_overview">1.1. Module Overview</h3>
 <div class="paragraph">
-<p><code>quantum-mcp-server</code> is a standalone Maven module with three key dependencies:</p>
+<p><code>quantum-mcp-server</code> is a standalone Maven module. It does not depend on the <code>quantum-framework</code> aggregate; its key dependencies are:</p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -632,9 +633,19 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum-framework</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum-query-rest</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>${quantum.version}</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Core framework (QueryGatewayResource, security, Morphia)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Query Gateway endpoint owner (<code>QueryGatewayResource</code>), with its security and Morphia dependencies</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum-rest-core</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${quantum.version}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>BaseResource</code>, used by the defect REST resource</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum-ontology-mongo</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>${quantum.version}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ontology edge reads (<code>ComputedEdgeReader</code>) and the per-realm ontology registry, used by the ontology tools</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>quarkus-mcp-server-http</code></p></td>
@@ -664,12 +675,15 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div class="sect2">
 <h3 id="mcp-server">1.2. MCP Server</h3>
 <div class="paragraph">
-<p>The MCP server exposes the Query Gateway as six tools and three resources at the <code>/mcp</code> endpoint. MCP clients discover these automatically via the <code>tools/list</code> and <code>resources/list</code> JSON-RPC methods.</p>
+<p>The MCP server exposes 18 tools and three resources at the <code>/mcp</code> endpoint: twelve Query Gateway tools (<code>McpGatewayTools</code>), two ontology tools (<code>McpOntologyTools</code>, see <a href="#ontology-tools">Ontology Tools</a>) and four defect tools (<code>McpDefectTools</code>, see <a href="#defect-tools">Defect Tools</a>). MCP clients discover these automatically via the <code>tools/list</code> and <code>resources/list</code> JSON-RPC methods.</p>
+</div>
+<div class="paragraph">
+<p>The transport comes from the Quarkiverse <code>quarkus-mcp-server-http</code> extension: Streamable HTTP at <code>/mcp</code>, plus the legacy HTTP/SSE transport. The root path is the extension&#8217;s build-time property <code>quarkus.mcp.server.http.root-path</code> (default <code>/mcp</code>).</p>
 </div>
 <div class="sect3">
 <h4 id="_security">1.2.1. Security</h4>
 <div class="paragraph">
-<p>The MCP server and the agent REST API require an authorized user. All endpoints and tools are protected by Quarkus Security.</p>
+<p>The MCP server and the agent REST API require an authenticated caller. Every tool and resource class (<code>McpGatewayTools</code>, <code>McpOntologyTools</code>, <code>McpDefectTools</code>, <code>McpSchemaResources</code>, <code>McpQueryHintsResource</code>) and <code>AgentResource</code> carry the Quarkus Security <code>@Authenticated</code> annotation.</p>
 </div>
 <div class="ulist">
 <ul>
@@ -678,6 +692,9 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </li>
 <li>
 <p><strong>MCP Endpoint (<code>/mcp</code>):</strong> The MCP protocol transport (Streamable HTTP or SSE) must include the same authentication mechanism (typically a <code>Authorization: Bearer &lt;token&gt;</code> header) as other REST APIs.</p>
+</li>
+<li>
+<p><strong>Realm:</strong> A tool&#8217;s optional <code>realm</code> argument does not switch tenants. For an authenticated caller it must equal the caller&#8217;s effective realm (the principal&#8217;s default realm; for the gateway tools, the principal&#8217;s realm override for the <code>integration</code> area when one is set); any other value is refused. Omit it unless you want that check.</p>
 </li>
 </ul>
 </div>
@@ -688,7 +705,10 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div class="sect3">
 <h4 id="_tools">1.2.2. Tools</h4>
 <div class="paragraph">
-<p>Tools are defined in <code>McpGatewayTools</code> using the Quarkiverse <code>@Tool</code> and <code>@ToolArg</code> annotations. Each tool is protected with <code>@Authenticated</code> and delegates to <code>AgentExecuteHandler</code>, which routes to the <code>QueryGatewayResource</code>&#8201;&#8212;&#8201;reusing the same security, realm resolution, and query execution as the REST API.</p>
+<p>The gateway tools are defined in <code>McpGatewayTools</code> using the Quarkiverse <code>@Tool</code> and <code>@ToolArg</code> annotations. Each tool delegates to <code>AgentExecuteHandler</code>, which routes to the <code>QueryGatewayResource</code>&#8201;&#8212;&#8201;reusing the same security, realm resolution, and query execution as the REST API.</p>
+</div>
+<div class="paragraph">
+<p>Every tool returns a JSON string. A gateway tool returns the body of the matching gateway response; the HTTP status is not carried over, so check the body for an <code>error</code> field. An exception thrown by the gateway (for example a refused realm) is returned as <code>{"error":"ExecutionFailed","message":"&#8230;&#8203;"}</code>.</p>
 </div>
 <div class="admonitionblock note">
 <table>
@@ -708,9 +728,11 @@ agent never executes an ungoverned query. <code>query_delete</code> returns "not
 outside the caller&#8217;s DataDomain rather than revealing that the row exists.</p>
 </div>
 <div class="paragraph">
-<p><code>expand(&#8230;&#8203;)</code> (aggregation) execution is currently disabled: a <code>query_find</code> with
-<code>expand(&#8230;&#8203;)</code> returns HTTP 501 because the aggregation path is not yet governed by
-row- and field-level security. See
+<p><code>expand(&#8230;&#8203;)</code> (aggregation) execution is off by default: with
+<code>feature.queryGateway.execution.enabled=false</code> a <code>query_find</code> with <code>expand(&#8230;&#8203;)</code> returns the
+gateway&#8217;s 501 body (<code>{"error":"NotImplemented", &#8230;&#8203;}</code>). When the property is <code>true</code>, the
+aggregation runs under the root policy and every expand target under its own row and field
+policy; a target whose policy cannot be resolved is refused (<code>ExpandPolicyUnresolved</code>). See
 <a href="../user-guide/planner-and-query-gateway.html#query-gateway-governance">Planner and QueryGateway: row- and field-level governance</a>.</p>
 </div>
 </td>
@@ -759,15 +781,15 @@ row- and field-level security. See
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_export</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Export entities to a stream (CSV) matching a BIAPI query and column selection</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Export entities matching a BIAPI query as CSV; inline for small results, written to a server-side temporary file for large ones</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_import_analyze</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Analyze a CSV file for import, returning a preview of rows and identifying potential errors</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Analyze CSV content for import, returning a session id, row counts and a preview of rows with their intent and validation errors</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_import_rows</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">List analyzed import rows from a session (supports filtering by error)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">List analyzed import rows from a session (supports paging and filtering by error or intent)</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_import_commit</code></p></td>
@@ -775,59 +797,77 @@ row- and field-level security. See
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_import_cancel</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Cancel an import session and clean up temporary data</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Cancel an import session and discard its analyzed rows</p></td>
 </tr>
 </tbody>
 </table>
 <div class="sect4">
 <h5 id="_tool_parameters">Tool parameters</h5>
 <div class="paragraph">
-<p><code>query_find</code> accepts these arguments:</p>
+<p>Required arguments are marked; all others are optional. <code>rootType</code> is an entity type simple name or fully qualified class name (use <code>query_rootTypes</code> to discover valid values).</p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
-<col style="width: 20%;">
-<col style="width: 20%;">
-<col style="width: 60%;">
+<col style="width: 25%;">
+<col style="width: 75%;">
 </colgroup>
 <thead>
 <tr>
-<th class="tableblock halign-left valign-top">Parameter</th>
-<th class="tableblock halign-left valign-top">Type</th>
-<th class="tableblock halign-left valign-top">Description</th>
+<th class="tableblock halign-left valign-top">Tool</th>
+<th class="tableblock halign-left valign-top">Arguments</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>rootType</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Entity type simple name or FQCN (use <code>query_rootTypes</code> to discover)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_rootTypes</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">None.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>query</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">BIAPI query string (e.g. <code>status:ACTIVE &amp;&amp; region:West</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_plan</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>rootType</code> (required), <code>query</code> (required).</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>realm</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Optional tenant realm (defaults to caller&#8217;s realm)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_find</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>rootType</code> (required); <code>query</code> (BIAPI query string, e.g. <code>status:ACTIVE &amp;&amp; region:West</code>; omit for all rows the caller may see); <code>realm</code>; <code>limit</code> (integer, default 50); <code>skip</code> (integer, default 0). The tool has no sort argument; the REST and <code>/api/agent/execute</code> forms accept <code>sort</code>.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>limit</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">integer</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Optional max results (default 50)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_count</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>rootType</code> (required); <code>query</code>; <code>realm</code>. A query with <code>expand(&#8230;&#8203;)</code> is rejected.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>skip</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">integer</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Optional offset for pagination (default 0)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_save</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>rootType</code> (required); <code>entity</code> (required, a JSON object passed as a string; field names must match the type); <code>realm</code>. An entity with an id is updated, one without is inserted. Unparseable JSON returns <code>{"error":"InvalidEntity", &#8230;&#8203;}</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_delete</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>rootType</code> (required); <code>id</code> (required, ObjectId hex string); <code>realm</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_deleteMany</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>rootType</code> (required); <code>query</code> (required); <code>realm</code>. A query with <code>expand(&#8230;&#8203;)</code> is rejected, and so is one that matches more than <code>quantum.queryGateway.deleteMany.maxMatches</code> entities.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_export</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>rootType</code> (required); <code>query</code>; <code>columns</code> (comma-separated field names); <code>realm</code>; <code>limit</code> (default: all rows); <code>skip</code> (default 0). The response has <code>mode</code> <code>inline</code> with <code>csvContent</code>, or <code>file</code> with <code>csvFilePath</code> when the row count exceeds <code>quantum.queryGateway.export.inlineThreshold</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_import_analyze</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>rootType</code> (required); <code>csvContent</code> (required, CSV text including a header row); <code>columns</code> (required, comma-separated entity field names in CSV column order; headers are not inferred); <code>realm</code>; <code>fieldSeparator</code> (default <code>,</code>); <code>quoteChar</code> (default <code>"</code>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_import_rows</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>sessionId</code> (required, from <code>query_import_analyze</code>); <code>rootType</code> (required); <code>realm</code>; <code>skip</code> (default 0); <code>limit</code> (default 50); <code>onlyErrors</code> (boolean); <code>intent</code> (<code>INSERT</code>, <code>UPDATE</code> or <code>SKIP</code>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_import_commit</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>sessionId</code> (required); <code>rootType</code> (required); <code>realm</code>. Returns <code>imported</code> and <code>failed</code> counts.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_import_cancel</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>sessionId</code> (required); <code>rootType</code> (required); <code>realm</code>.</p></td>
 </tr>
 </tbody>
 </table>
-<div class="paragraph">
-<p><code>query_save</code> accepts <code>rootType</code>, <code>entity</code> (JSON object matching the schema), and optional <code>realm</code>. <code>query_delete</code> accepts <code>rootType</code>, <code>id</code> (ObjectId hex), and optional <code>realm</code>. <code>query_deleteMany</code> accepts <code>rootType</code>, <code>query</code>, and optional <code>realm</code>.</p>
-</div>
 </div>
 </div>
 <div class="sect3">
@@ -849,7 +889,7 @@ row- and field-level security. See
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum://schema</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Lists all available root types with class name, simple name, and collection name</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Lists all available root types with class name, simple name, and collection name (the same response as <code>query_rootTypes</code>). There is no per-type schema resource; use <code>GET /api/agent/schema/{rootType}</code> for the fields of one type.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum://query-hints</code></p></td>
@@ -865,7 +905,7 @@ row- and field-level security. See
 <div class="sect3">
 <h4 id="_connecting_an_mcp_client">1.2.4. Connecting an MCP Client</h4>
 <div class="paragraph">
-<p>Any MCP-compatible client can connect to the <code>/mcp</code> endpoint. Example configuration for Claude Desktop (<code>claude_desktop_config.json</code>):</p>
+<p>Any MCP-compatible client can connect to the <code>/mcp</code> endpoint. The client must send the caller&#8217;s credentials (typically an <code>Authorization: Bearer &lt;token&gt;</code> header) with every request; how to set a header depends on the client. Example configuration for Claude Desktop (<code>claude_desktop_config.json</code>):</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -887,7 +927,7 @@ row- and field-level security. See
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p>Call <code>tools/list</code> to discover the six gateway tools</p>
+<p>Call <code>tools/list</code> to discover the gateway, ontology and defect tools</p>
 </li>
 <li>
 <p>Call <code>resources/list</code> to discover schema and hint resources</p>
@@ -908,7 +948,7 @@ row- and field-level security. See
 <div class="sect2">
 <h3 id="mcp-client">1.3. MCP Client</h3>
 <div class="paragraph">
-<p>The MCP client side uses the Quarkiverse LangChain4j MCP extension (<code>quarkus-langchain4j-mcp</code>) to connect to external MCP servers and consume their tools. Use the MCP client when you need to:</p>
+<p>The MCP client side is the Quarkiverse LangChain4j MCP extension (<code>quarkus-langchain4j-mcp</code>), which the module declares as a dependency so that an application can connect to external MCP servers and consume their tools. The module itself defines no MCP clients and no <code>quarkus.langchain4j.mcp.*</code> configuration; everything in this section is configuration and code you add to your application, using that extension&#8217;s API. Use the MCP client when you need to:</p>
 </div>
 <div class="ulist">
 <ul>
@@ -1213,6 +1253,12 @@ quarkus.langchain4j.mcp.brain.environment.API_KEY=${EXTERNAL_API_KEY}</code></pr
 <div class="paragraph">
 <p>The response shape matches the corresponding Query Gateway REST endpoint (e.g. the Collection envelope for <code>query_find</code>).</p>
 </div>
+<div class="paragraph">
+<p>The request body fields are <code>tool</code> (or <code>name</code>) and <code>arguments</code> (or <code>params</code>). <code>sessionId</code> and <code>traceId</code> are accepted but are not currently used by the handler. The tool names are the twelve <code>query_*</code> gateway tools; the ontology and defect tools are MCP-only. A missing tool name returns HTTP 400 <code>ToolRequired</code>, and an unknown one HTTP 400 <code>UnknownTool</code> with the list of <code>availableTools</code>.</p>
+</div>
+<div class="paragraph">
+<p><code>GET /api/agent/tools</code> returns <code>{"tools": [&#8230;&#8203;], "count": 12}</code>. Each tool entry has <code>name</code>, <code>description</code>, <code>parameters</code> (a list of <code>{name, type, description}</code>), <code>area</code> (<code>integration</code>) and <code>domain</code> (<code>query</code>). The catalog is a static list; it is not filtered by the caller&#8217;s permissions, and listing a tool grants nothing: each execution still passes the gateway&#8217;s own checks.</p>
+</div>
 </div>
 </div>
 <div class="sect2">
@@ -1252,27 +1298,41 @@ quantum.agent.tenant.acme.maxFindLimit=100</code></pre>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum.agent.tenant.&lt;realm&gt;.runAsUserId</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Optional userId whose security context is used for tool execution</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Optional userId intended as the security context for tool execution. Read into <code>TenantAgentConfig</code>; not applied by <code>AgentExecuteHandler</code> in this release (see below).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum.agent.tenant.&lt;realm&gt;.enabledTools</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">comma-separated</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Optional list of tool names to expose (all six enabled when empty)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Optional list of tool names that <code>GET /api/agent/tools?realm=&lt;realm&gt;</code> returns (all twelve when unset or empty). It filters discovery only.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum.agent.tenant.&lt;realm&gt;.maxFindLimit</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">integer</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Optional maximum number of results for <code>query_find</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Optional maximum number of results for <code>query_find</code>. Read into <code>TenantAgentConfig</code>; not applied in this release.</p></td>
 </tr>
 </tbody>
 </table>
 <div class="paragraph">
-<p>The default implementation (<code>PropertyTenantAgentConfigResolver</code>) reads these from <code>application.properties</code> or environment variables. You can replace it by providing a CDI bean implementing <code>TenantAgentConfigResolver</code>.</p>
+<p>The default implementation (<code>PropertyTenantAgentConfigResolver</code>) reads these from <code>application.properties</code> or environment variables. None of the keys has a default; a realm with none of them set has no tenant configuration. You can replace the resolver by providing a CDI bean implementing <code>TenantAgentConfigResolver</code>.</p>
+</div>
+<div class="admonitionblock important">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-important" title="Important"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p>In this release the tenant configuration only affects discovery. <code>AgentToolsProvider</code> uses <code>enabledTools</code> to filter <code>GET /api/agent/tools</code> when a <code>realm</code> query parameter is given. <code>AgentExecuteHandler</code> and the MCP tools do not consult the tenant configuration: a tool left out of <code>enabledTools</code> can still be executed by a caller whose permissions allow it, <code>maxFindLimit</code> does not cap results, and execution always runs as the authenticated caller. Use permission rules to restrict what a caller may do.</p>
+</div>
+</td>
+</tr>
+</table>
 </div>
 <div class="sect3">
 <h4 id="_run_as_principal">1.5.1. Run-As Principal</h4>
 <div class="paragraph">
-<p>When <code>runAsUserId</code> is configured, tool execution runs under that user&#8217;s security context. To enable this, provide a CDI bean implementing <code>RunAsPrincipalResolver</code>:</p>
+<p><code>RunAsPrincipalResolver</code> is the extension point intended for <code>runAsUserId</code>: given a realm and a userId it returns the <code>PrincipalContext</code> to run under. The interface exists, but nothing in the framework calls it yet, so providing a bean has no effect on execution today. Its shape is:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -1349,7 +1409,7 @@ quantum.agent.tenant.acme.maxFindLimit=100</code></pre>
 <div class="sect3">
 <h4 id="_crud_endpoints">1.6.2. CRUD Endpoints</h4>
 <div class="paragraph">
-<p>All endpoints are at <code>/api/agent/config</code> and require a <code>realm</code> query parameter.</p>
+<p>All endpoints are at <code>/api/agent/config</code> (<code>AgentConfigResource</code>, in the <code>quantum-framework</code> module, functional area <code>integration</code>, domain <code>agentConfig</code>) and require a <code>realm</code> query parameter; a request without it returns HTTP 400.</p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -1423,7 +1483,7 @@ quantum.agent.tenant.acme.maxFindLimit=100</code></pre>
 <i class="fa icon-note" title="Note"></i>
 </td>
 <td class="content">
-Agent configuration complements the property-based tenant configuration (<a href="#tenant-agent-config">Per-Tenant Agent Configuration</a>). Properties set operator-level overrides (runAsUserId, maxFindLimit); Agent entities store per-use-case personas and tool filters that can be managed via API.
+Agent configuration complements the property-based tenant configuration (<a href="#tenant-agent-config">Per-Tenant Agent Configuration</a>). An <code>Agent</code> entity stores a per-use-case persona and tool list that can be managed via API. The framework stores and returns it; the MCP server and <code>/api/agent/execute</code> do not read <code>Agent</code> entities, so applying <code>enabledTools</code> or the prompt context is up to the application that runs the agent.
 </td>
 </tr>
 </table>
@@ -1446,6 +1506,8 @@ Agent configuration complements the property-based tenant configuration (<a href
                   | McpGatewayTools |              | AgentResource  |
                   | McpSchema*      |              +--------+-------+
                   | McpQueryHints*  |                       |
+                  | McpOntologyTools|                       |
+                  | McpDefectTools  |                       |
                   +-------+--------+                       |
                           |                                |
                           +---------- shared ----------+   |
@@ -1473,13 +1535,13 @@ Agent configuration complements the property-based tenant configuration (<a href
 <div class="ulist">
 <ul>
 <li>
-<p><strong>Shared execution path</strong>: Both MCP tools and REST agent endpoints delegate to <code>AgentExecuteHandler</code>, which routes to <code>QueryGatewayResource</code>. Security rules, realm resolution, and query execution are identical regardless of entry point.</p>
+<p><strong>Shared execution path</strong>: Both the MCP gateway tools and the REST agent endpoint delegate to <code>AgentExecuteHandler</code>, which routes to <code>QueryGatewayResource</code>. Security rules, realm resolution, and query execution are identical regardless of entry point. The ontology tools read through <code>ComputedEdgeReader</code> and the realm&#8217;s ontology registry, and the defect tools through <code>DefectRepo</code>; they do not pass through <code>AgentExecuteHandler</code>.</p>
 </li>
 <li>
-<p><strong>Zero reverse dependencies</strong>: The <code>quantum-mcp-server</code> module depends on <code>quantum-framework</code> but the framework has no knowledge of MCP. Applications that do not need MCP simply omit this module.</p>
+<p><strong>Zero reverse dependencies</strong>: The <code>quantum-mcp-server</code> module depends on <code>quantum-query-rest</code>, <code>quantum-rest-core</code> and <code>quantum-ontology-mongo</code>; none of them knows about MCP. Applications that do not need MCP simply omit this module.</p>
 </li>
 <li>
-<p><strong>Tenant isolation</strong>: Realm-scoped execution, optional per-tenant tool filtering, and run-as support ensure multi-tenant safety.</p>
+<p><strong>Tenant isolation</strong>: Execution is bound to the authenticated caller&#8217;s effective realm and DataDomain. Per-tenant tool filtering applies to discovery only (see <a href="#tenant-agent-config">Per-Tenant Agent Configuration</a>).</p>
 </li>
 </ul>
 </div>
@@ -1487,7 +1549,7 @@ Agent configuration complements the property-based tenant configuration (<a href
 <div class="sect2">
 <h3 id="ontology-tools">1.8. Ontology Tools</h3>
 <div class="paragraph">
-<p>In addition to the six gateway tools, the MCP server exposes two ontology discovery tools via <code>McpOntologyTools</code>:</p>
+<p>In addition to the twelve gateway tools, the MCP server exposes two ontology discovery tools via <code>McpOntologyTools</code>:</p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -1515,15 +1577,114 @@ Agent configuration complements the property-based tenant configuration (<a href
 <p>These tools allow AI assistants to explore the entity relationship graph.
 For example, an agent can discover that an <code>Order</code> entity has a <code>placedInOrg</code> relationship to an <code>Organization</code>, then use <code>query_find</code> with appropriate filters to retrieve related data.</p>
 </div>
+<div class="paragraph">
+<p><code>query_relationships</code> arguments:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 20%;">
+<col style="width: 20%;">
+<col style="width: 60%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Parameter</th>
+<th class="tableblock halign-left valign-top">Type</th>
+<th class="tableblock halign-left valign-top">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>entityId</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Required. The id the entity has in the edge store (its ObjectId hex string or its refName).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>direction</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>out</code> (edges from the entity), <code>in</code> (edges to it) or <code>both</code>. Default <code>both</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>predicate</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Optional. Only return edges with this predicate.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>realm</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Optional. Must equal the caller&#8217;s effective realm.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The result is <code>{"entityId", "direction", "count", "edges": [&#8230;&#8203;]}</code>. Each edge has <code>direction</code> (<code>outgoing</code> or <code>incoming</code>), <code>predicate</code>, <code>src</code>, <code>srcType</code>, <code>dst</code>, <code>dstType</code>, <code>inferred</code>, and <code>derived</code> (true for an edge computed by a provider rather than read from the store). Edges are read through <code>ComputedEdgeReader</code>, so edges of LAZY and ONDEMAND computed relations (relations whose edges are computed when read instead of being stored) are included when their providers are registered.</p>
+</div>
+<div class="paragraph">
+<p><code>query_predicates</code> arguments: <code>domainFilter</code> (only predicates whose domain, the source type, is this type), <code>rangeFilter</code> (only predicates whose range, the target type, is this type) and <code>realm</code>; all optional, and the two filters are case-insensitive. The result is <code>{"count", "predicates": [&#8230;&#8203;]}</code> sorted by name; each predicate has <code>name</code>, <code>domain</code>, <code>range</code>, <code>transitive</code>, <code>symmetric</code>, <code>functional</code>, <code>inferred</code>, and, when declared, <code>inverseOf</code> and <code>subPropertyOf</code>.</p>
+</div>
+<div class="paragraph">
+<p>Security: both tools require an authenticated principal context with a default realm; <code>query_relationships</code> also requires the principal&#8217;s DataDomain and reads edges only in that DataDomain. A <code>realm</code> argument that differs from the caller&#8217;s effective realm is refused, and a <code>realm</code> argument cannot stand in for a missing principal. Failures are returned as JSON, for example <code>{"error":"RelationshipQueryFailed","message":"Requested realm 'tenant-b' does not match authenticated effective realm 'tenant-a'"}</code> or <code>{"error":"PredicateQueryFailed", &#8230;&#8203;}</code>; <code>query_predicates</code> returns <code>{"error":"NoRegistry", &#8230;&#8203;}</code> when the realm has no ontology registry.</p>
+</div>
 </div>
 <div class="sect2">
-<h3 id="claude-integration">1.9. Integrating with Claude</h3>
+<h3 id="defect-tools">1.9. Defect Tools</h3>
+<div class="paragraph">
+<p><code>McpDefectTools</code> lets an agent file and triage defects over MCP. A defect is a <code>Defect</code> entity (collection <code>defect</code>, functional area and domain <code>DEFECT</code>), persisted through <code>DefectRepo</code> like any other Quantum entity, so it is realm-scoped, audited and subject to the caller&#8217;s permission rules. The same repository is exposed as REST CRUD by <code>DefectResource</code> at <code>/mcp/defects</code>.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+An application that hosts these tools must add the package <code>com.e2eq.framework.mcp.defect</code> to <code>quarkus.morphia.packages</code> so that the entity is mapped.
+</td>
+</tr>
+</table>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Tool Name</th>
+<th class="tableblock halign-left valign-top">Arguments and behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>defect_create</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>title</code> (required), <code>description</code> (required), <code>severity</code> (<code>low</code>, <code>medium</code>, <code>high</code> or <code>critical</code>; default <code>medium</code>, and any other value is stored as <code>medium</code>), <code>area</code>, <code>component</code>, <code>reporter</code> (defaults to the caller&#8217;s userId, else subject id). The defect gets a generated refName <code>defect-&lt;uuid&gt;</code> and status <code>open</code>. Returns the created defect.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>defect_list</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Optional filters <code>status</code> (<code>open</code>, <code>in-progress</code>, <code>resolved</code>, <code>closed</code>), <code>severity</code>, <code>area</code>; each is a case-insensitive exact match. Returns <code>{"count", "defects": [&#8230;&#8203;]}</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>defect_get</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>refName</code> (required). Returns the defect, or <code>{"error":"DefectNotFound", &#8230;&#8203;}</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>defect_update</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>refName</code> (required); <code>status</code>, <code>resolution</code>, <code>assignedTo</code>, <code>severity</code>. Only non-blank arguments are applied. The status value is stored as given; it is not checked against the four status names. Returns the updated defect.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>A defect is returned with the fields <code>refName</code>, <code>title</code>, <code>description</code>, <code>severity</code>, <code>status</code>, <code>area</code>, <code>component</code>, <code>reporter</code>, <code>assignedTo</code>, <code>resolution</code>, <code>relatedRefs</code> and <code>tags</code>. Failures are returned as JSON with <code>error</code> set to <code>DefectCreateFailed</code>, <code>DefectListFailed</code>, <code>DefectGetFailed</code> or <code>DefectUpdateFailed</code>.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="claude-integration">1.10. Integrating with Claude</h3>
 <div class="paragraph">
 <p>Claude supports MCP through Claude Desktop, Claude Code (CLI), and the browser-based Claude.ai (via Custom Connectors).
 The Quantum MCP server works with all three.</p>
 </div>
 <div class="sect3">
-<h4 id="_claude_desktop">1.9.1. Claude Desktop</h4>
+<h4 id="_claude_desktop">1.10.1. Claude Desktop</h4>
 <div class="paragraph">
 <p>Edit <code>~/Library/Application Support/Claude/claude_desktop_config.json</code> (macOS) or the equivalent on your platform:</p>
 </div>
@@ -1544,36 +1705,35 @@ The Quantum tools appear in the tool picker and Claude can call them during conv
 </div>
 </div>
 <div class="sect3">
-<h4 id="_claude_code_cli">1.9.2. Claude Code (CLI)</h4>
+<h4 id="_claude_code_cli">1.10.2. Claude Code (CLI)</h4>
 <div class="paragraph">
 <p>Claude Code discovers MCP servers from project-level or user-level configuration.</p>
 </div>
 <div class="paragraph">
-<p><strong>Project-level</strong>&#8201;&#8212;&#8201;create <code>.claude/settings.json</code> in your repository root:</p>
+<p><strong>Project-level</strong>&#8201;&#8212;&#8201;create <code>.mcp.json</code> in your repository root. The <code>headers</code> entry carries the bearer token the server requires; <code>${QUANTUM_TOKEN}</code> is read from the environment:</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="json">{
   <span class="key"><span class="delimiter">&quot;</span><span class="content">mcpServers</span><span class="delimiter">&quot;</span></span>: {
     <span class="key"><span class="delimiter">&quot;</span><span class="content">quantum-mcp</span><span class="delimiter">&quot;</span></span>: {
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">url</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">http://localhost:8080/mcp</span><span class="delimiter">&quot;</span></span>
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">type</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">http</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">url</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">http://localhost:8080/mcp</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">headers</span><span class="delimiter">&quot;</span></span>: {
+        <span class="key"><span class="delimiter">&quot;</span><span class="content">Authorization</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">Bearer ${QUANTUM_TOKEN}</span><span class="delimiter">&quot;</span></span>
+      }
     }
   }
 }</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p><strong>User-level</strong>&#8201;&#8212;&#8201;edit <code>~/.claude/settings.local.json</code> to add the server globally:</p>
+<p><strong>User-level</strong>&#8201;&#8212;&#8201;add the server with the CLI instead:</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="json">{
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">mcpServers</span><span class="delimiter">&quot;</span></span>: {
-    <span class="key"><span class="delimiter">&quot;</span><span class="content">quantum-mcp</span><span class="delimiter">&quot;</span></span>: {
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">url</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">http://localhost:8080/mcp</span><span class="delimiter">&quot;</span></span>
-    }
-  }
-}</code></pre>
+<pre class="CodeRay highlight"><code data-lang="bash">claude mcp add --transport http quantum-mcp http://localhost:8080/mcp \
+  --header &quot;Authorization: Bearer $QUANTUM_TOKEN&quot;</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -1598,7 +1758,7 @@ Returns matching Location entities.</code></pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_claude_ai_browser_with_custom_connectors">1.9.3. Claude.ai (Browser) with Custom Connectors</h4>
+<h4 id="_claude_ai_browser_with_custom_connectors">1.10.3. Claude.ai (Browser) with Custom Connectors</h4>
 <div class="paragraph">
 <p>For cloud-hosted deployments, expose the <code>/mcp</code> endpoint over HTTPS and configure a Claude Custom Connector:</p>
 </div>
@@ -1617,7 +1777,7 @@ Returns matching Location entities.</code></pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_cursor_ide">1.9.4. Cursor IDE</h4>
+<h4 id="_cursor_ide">1.10.4. Cursor IDE</h4>
 <div class="paragraph">
 <p>Create <code>.cursor/mcp.json</code> in your project root:</p>
 </div>
@@ -1638,13 +1798,13 @@ Returns matching Location entities.</code></pre>
 </div>
 </div>
 <div class="sect2">
-<h3 id="agent-tool-concepts">1.10. How MCP Maps to Framework Agent and Tool Concepts</h3>
+<h3 id="agent-tool-concepts">1.11. How MCP Maps to Framework Agent and Tool Concepts</h3>
 <div class="paragraph">
 <p>The framework uses a layered architecture where MCP is one of several access paths to the same underlying tool execution engine.
 Understanding how these concepts relate helps when extending the framework or building custom integrations.</p>
 </div>
 <div class="sect3">
-<h4 id="_concept_mapping">1.10.1. Concept Mapping</h4>
+<h4 id="_concept_mapping">1.11.1. Concept Mapping</h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 20%;">
@@ -1663,40 +1823,40 @@ Understanding how these concepts relate helps when extending the framework or bu
 <td class="tableblock halign-left valign-top"><p class="tableblock">MCP Tool</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>@Tool</code>-annotated method</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Each MCP tool is a Java method annotated with <code>@Tool</code> (Quarkiverse MCP Server extension) in <code>McpGatewayTools</code>.
-Tools are code-defined and discovered at startup via classpath scanning&#8201;&#8212;&#8201;there is no database-backed tool registry.</p></td>
+Tools are defined in code (<code>McpGatewayTools</code>, <code>McpOntologyTools</code>, <code>McpDefectTools</code>) and registered by the extension at build time&#8201;&#8212;&#8201;there is no database-backed tool registry.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">MCP Tool Name</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Method-derived name</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The tool name used in MCP <code>tools/call</code> (e.g., <code>query_find</code>) is defined in the <code>@Tool</code> annotation or derived from the method name.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The tool name used in MCP <code>tools/call</code> (e.g., <code>query_find</code>) is the Java method name; the <code>@Tool</code> annotations in this module set only a description.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">MCP <code>tools/call</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>AgentExecuteHandler.execute(tool, arguments)</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Both the MCP server (<code>McpGatewayTools</code>) and the REST agent endpoint (<code>POST /api/agent/execute</code>) delegate to the same handler.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Both the MCP gateway tools (<code>McpGatewayTools</code>) and the REST agent endpoint (<code>POST /api/agent/execute</code>) delegate to the same handler. The ontology and defect tools are not routed through it.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">MCP Resource</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>SchemaService</code> / <code>QueryHintsProvider</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">MCP resources (<code>quantum://schema</code>, <code>quantum://query-hints</code>, <code>quantum://permission-hints</code>) are backed by the same provider beans that serve the REST <code>/api/agent/schema</code> and <code>/api/agent/query-hints</code> endpoints.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">MCP resources (<code>quantum://schema</code>, <code>quantum://query-hints</code>, <code>quantum://permission-hints</code>) are backed by the same code that serves the REST <code>/api/agent/schema</code>, <code>/api/agent/query-hints</code> and <code>/api/agent/permission-hints</code> endpoints (<code>QueryGatewayResource.listRootTypes</code>, <code>QueryHintsProvider</code>, <code>PermissionHintsProvider</code>).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">MCP Client</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>quarkus-langchain4j-mcp</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The framework can also <em>consume</em> tools from external MCP servers.
-External MCP servers are configured via <code>ToolProviderConfig</code> (connection details) and <code>quarkus.langchain4j.mcp.*</code> properties.</p></td>
+External MCP clients are configured with <code>quarkus.langchain4j.mcp.*</code> properties. The <code>ToolProviderConfig</code> entity (collection <code>tool_provider_configs</code>: <code>refName</code>, <code>displayName</code>, <code>providerType</code> <code>REST</code> or <code>MCP</code>, <code>baseUrl</code>) lets an application store connection details for external providers; the framework does not create MCP clients from it.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Agent Config</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>Agent</code> entity</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">An <code>Agent</code> is a realm-scoped configuration envelope that pairs an LLM reference with a system prompt (PromptSteps) and a tool filter (enabledTools).
-Managed via <code>/api/agent/config/*</code> CRUD API.</p></td>
+Managed via <code>/api/agent/config/*</code> CRUD API; the framework stores it but does not apply it.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <div class="sect3">
-<h4 id="_execution_flow_comparison">1.10.2. Execution Flow Comparison</h4>
+<h4 id="_execution_flow_comparison">1.11.2. Execution Flow Comparison</h4>
 <div class="paragraph">
 <p>Both MCP and REST reach the same execution path:</p>
 </div>
@@ -1719,17 +1879,17 @@ McpGatewayTools                    AgentResource
 </div>
 </div>
 <div class="paragraph">
-<p>Security (realm resolution, permission checks, <code>@FunctionalAction</code>) is enforced identically at the <code>QueryGatewayResource</code> level, regardless of whether the request came through MCP or REST.</p>
+<p>Row- and field-level governance (realm resolution, DataDomain scope, rule filters, excluded fields) is enforced at the <code>QueryGatewayResource</code> level, regardless of whether the request came through MCP or REST.</p>
 </div>
 </div>
 </div>
 <div class="sect2">
-<h3 id="end-to-end-example">1.11. End-to-End Example: Claude Querying a Supply Chain Application</h3>
+<h3 id="end-to-end-example">1.12. End-to-End Example: Claude Querying a Supply Chain Application</h3>
 <div class="paragraph">
 <p>This walkthrough demonstrates a complete flow from starting the application to having Claude interact with live data through MCP.</p>
 </div>
 <div class="sect3">
-<h4 id="_prerequisites">1.11.1. Prerequisites</h4>
+<h4 id="_prerequisites">1.12.1. Prerequisites</h4>
 <div class="ulist">
 <ul>
 <li>
@@ -1748,7 +1908,7 @@ McpGatewayTools                    AgentResource
 </div>
 </div>
 <div class="sect3">
-<h4 id="_step_1_add_the_mcp_server_module">1.11.2. Step 1: Add the MCP Server Module</h4>
+<h4 id="_step_1_add_the_mcp_server_module">1.12.2. Step 1: Add the MCP Server Module</h4>
 <div class="paragraph">
 <p>In your application POM, add the <code>quantum-mcp-server</code> dependency:</p>
 </div>
@@ -1763,7 +1923,7 @@ McpGatewayTools                    AgentResource
 </div>
 </div>
 <div class="sect3">
-<h4 id="_step_2_configure_agent_properties">1.11.3. Step 2: Configure Agent Properties</h4>
+<h4 id="_step_2_configure_agent_properties">1.12.3. Step 2: Configure Agent Properties</h4>
 <div class="paragraph">
 <p>In <code>src/main/resources/application.properties</code>:</p>
 </div>
@@ -1775,24 +1935,22 @@ quarkus.smallrye-jwt.enabled=true
 mp.jwt.verify.publickey.location=publicKey.pem
 mp.jwt.verify.issuer=https://myapp.example.com/issuer
 mp.jwt.verify.audiences=my-api-client
-auth.jwt.secret=${JWT_SECRET:dev-secret-change-in-prod}
-auth.jwt.expiration=60
-auth.jwt.refresh-expiration=120
 
-# --- Per-tenant agent configuration ---
-# The &quot;default&quot; realm: agent runs as a service user, limited to read-only tools
-quantum.agent.tenant.default.runAsUserId=agent-svc@mycompany.com
+# --- Query Gateway ---
+# Needed for query_find with expand(...); off by default
+feature.queryGateway.execution.enabled=true
+
+# --- Per-tenant agent configuration (optional; filters GET /api/agent/tools only) ---
 quantum.agent.tenant.default.enabledTools=query_rootTypes,query_plan,query_find,query_count
-quantum.agent.tenant.default.maxFindLimit=200
-
-# The &quot;acme-corp&quot; realm: full CRUDL access
-quantum.agent.tenant.acme-corp.runAsUserId=bot@acme-corp.com
 quantum.agent.tenant.acme-corp.enabledTools=query_rootTypes,query_plan,query_find,query_count,query_save,query_delete</code></pre>
 </div>
 </div>
+<div class="paragraph">
+<p>The tenant properties shape what <code>GET /api/agent/tools?realm=&#8230;&#8203;</code> lists; they do not restrict what the MCP tools execute (see <a href="#tenant-agent-config">Per-Tenant Agent Configuration</a>). To make an agent read-only, give its identity permission rules that allow only the read actions.</p>
+</div>
 </div>
 <div class="sect3">
-<h4 id="_step_3_start_the_application">1.11.4. Step 3: Start the Application</h4>
+<h4 id="_step_3_start_the_application">1.12.4. Step 3: Start the Application</h4>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="bash">mvn quarkus:dev</code></pre>
@@ -1803,7 +1961,7 @@ quantum.agent.tenant.acme-corp.enabledTools=query_rootTypes,query_plan,query_fin
 </div>
 </div>
 <div class="sect3">
-<h4 id="_step_4_configure_claude">1.11.5. Step 4: Configure Claude</h4>
+<h4 id="_step_4_configure_claude">1.12.5. Step 4: Configure Claude</h4>
 <div class="paragraph">
 <p><strong>Claude Desktop</strong>&#8201;&#8212;&#8201;edit <code>claude_desktop_config.json</code>:</p>
 </div>
@@ -1819,14 +1977,18 @@ quantum.agent.tenant.acme-corp.enabledTools=query_rootTypes,query_plan,query_fin
 </div>
 </div>
 <div class="paragraph">
-<p><strong>Claude Code</strong>&#8201;&#8212;&#8201;create <code>.claude/settings.json</code> in the project root:</p>
+<p><strong>Claude Code</strong>&#8201;&#8212;&#8201;create <code>.mcp.json</code> in the project root:</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="json">{
   <span class="key"><span class="delimiter">&quot;</span><span class="content">mcpServers</span><span class="delimiter">&quot;</span></span>: {
     <span class="key"><span class="delimiter">&quot;</span><span class="content">supply-chain</span><span class="delimiter">&quot;</span></span>: {
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">url</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">http://localhost:8080/mcp</span><span class="delimiter">&quot;</span></span>
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">type</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">http</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">url</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">http://localhost:8080/mcp</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">headers</span><span class="delimiter">&quot;</span></span>: {
+        <span class="key"><span class="delimiter">&quot;</span><span class="content">Authorization</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">Bearer ${QUANTUM_TOKEN}</span><span class="delimiter">&quot;</span></span>
+      }
     }
   }
 }</code></pre>
@@ -1834,7 +1996,7 @@ quantum.agent.tenant.acme-corp.enabledTools=query_rootTypes,query_plan,query_fin
 </div>
 </div>
 <div class="sect3">
-<h4 id="_step_5_interact_with_claude">1.11.6. Step 5: Interact with Claude</h4>
+<h4 id="_step_5_interact_with_claude">1.12.6. Step 5: Interact with Claude</h4>
 <div class="paragraph">
 <p>Below is a realistic conversation showing how Claude uses the MCP tools:</p>
 </div>
@@ -1930,7 +2092,7 @@ quantum.agent.tenant.acme-corp.enabledTools=query_rootTypes,query_plan,query_fin
 </ul>
 </div>
 <div class="paragraph">
-<p>Then calls <code>query_find</code>:</p>
+<p>Then calls <code>query_find</code> (this needs <code>feature.queryGateway.execution.enabled=true</code>, and <code>customer</code> must be an <code>EntityReference</code> field annotated with <code>@ReferenceTarget</code>). The <code>query_find</code> tool has no sort argument, so the rows come back in the store&#8217;s order:</p>
 </div>
 <div class="ulist">
 <ul>
@@ -1948,7 +2110,7 @@ quantum.agent.tenant.acme-corp.enabledTools=query_rootTypes,query_plan,query_fin
 <div class="quoteblock">
 <blockquote>
 <div class="paragraph">
-<p>Here are the 5 most recent orders for ATL-WH-01, with customer details:</p>
+<p>Here are 5 orders for ATL-WH-01, with customer details:</p>
 </div>
 <div class="olist arabic">
 <ol class="arabic">
@@ -1998,12 +2160,12 @@ quantum.agent.tenant.acme-corp.enabledTools=query_rootTypes,query_plan,query_fin
 </div>
 </div>
 <div class="sect3">
-<h4 id="_what_happened_under_the_hood">1.11.7. What Happened Under the Hood</h4>
+<h4 id="_what_happened_under_the_hood">1.12.7. What Happened Under the Hood</h4>
 <div class="literalblock">
 <div class="content">
 <pre>Claude Desktop / Claude Code
     |
-    | (1) MCP tools/list -&gt; discovers 9 tools + 3 resources
+    | (1) MCP tools/list -&gt; discovers 18 tools; resources/list -&gt; 3 resources
     |
     | (2) MCP resources/read "quantum://query-hints"
     |     -&gt; learns BIAPI query syntax, expand(), ontology edges
@@ -2021,20 +2183,20 @@ quantum.agent.tenant.acme-corp.enabledTools=query_rootTypes,query_plan,query_fin
     |
     | (5) MCP tools/call "query_relationships" { entityId, direction }
     |     -&gt; McpOntologyTools.query_relationships(entityId, direction, ...)
-    |        -&gt; OntologyEdgeRepo.findBySrc() / findByDst()
-    |           -&gt; MongoDB edges collection
+    |        -&gt; ComputedEdgeReader.relationshipEdgesFromSrc() / relationshipEdgesToDst()
+    |           -&gt; stored edges plus LAZY/ONDEMAND computed edges
     |
     v
 JSON response serialized and returned to Claude</pre>
 </div>
 </div>
 <div class="paragraph">
-<p>At every step, the Quantum security filter validates the caller&#8217;s identity, resolves the realm, and applies permission rules.
-The agent never bypasses <code>@FunctionalAction</code> checks or data scoping.</p>
+<p>At every step the caller must be authenticated, the realm is bound to the caller&#8217;s effective realm, and the gateway applies the caller&#8217;s DataDomain scope, rule filters and field exclusions.
+A gateway call without an established security context is refused (<code>SecurityContextMissing</code>) rather than run unscoped.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_adding_ontology_context_for_richer_queries">1.11.8. Adding Ontology Context for Richer Queries</h4>
+<h4 id="_adding_ontology_context_for_richer_queries">1.12.8. Adding Ontology Context for Richer Queries</h4>
 <div class="paragraph">
 <p>When your application has an ontology TBox defined (see <a href="../user-guide/ontology.html">Ontologies in Quantum</a>), Claude can use the <code>query_predicates</code> tool to discover relationship types and then use <code>query_relationships</code> to traverse the graph.</p>
 </div>
@@ -2080,7 +2242,7 @@ The agent never bypasses <code>@FunctionalAction</code> checks or data scoping.<
 </div>
 </div>
 <div class="sect2">
-<h3 id="mcp-server-config-reference">1.12. MCP Server Configuration Reference</h3>
+<h3 id="mcp-server-config-reference">1.13. MCP Server Configuration Reference</h3>
 <div class="paragraph">
 <p>The MCP server requires no additional configuration beyond including the <code>quantum-mcp-server</code> module.
 The <code>/mcp</code> endpoint is automatically registered by the Quarkus MCP Server extension.</p>
@@ -2103,9 +2265,19 @@ The <code>/mcp</code> endpoint is automatically registered by the Quarkus MCP Se
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quarkus.mcp.server.traffic-logging</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>NONE</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Set to <code>ALL</code> to log MCP JSON-RPC messages for debugging</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quarkus.mcp.server.http.root-path</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/mcp</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Root path of the MCP HTTP endpoints (Quarkiverse MCP Server extension; fixed at build time)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quarkus.mcp.server.traffic-logging.enabled</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Set to <code>true</code> to log MCP JSON-RPC messages for debugging (Quarkiverse MCP Server extension)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quarkus.mcp.server.traffic-logging.text-limit</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>200</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Number of characters of each message that traffic logging writes</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>feature.queryGateway.execution.enabled</code></p></td>
@@ -2115,7 +2287,32 @@ The <code>/mcp</code> endpoint is automatically registered by the Quarkus MCP Se
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum.queryGateway.deleteMany.maxMatches</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>2000</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Maximum entities that <code>query_deleteMany</code> will delete in a single call</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Maximum entities that <code>query_deleteMany</code> will delete in a single call; a query matching more is rejected and nothing is deleted</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum.queryGateway.export.inlineThreshold</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>10000</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>query_export</code> returns CSV inline when the governed row count is at or below this value, and writes a server-side temporary file above it</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum.ontology.expand.max-targets</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>1000</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Maximum distinct targets one page may reach through <code>expand(@relation)</code> before the query is refused</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum.ontology.expand.max-edges</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>10000</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Maximum edges read per page and relation for <code>expand(@relation)</code> before the query is refused</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum.agent.tenant.&lt;realm&gt;.enabledTools</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">(unset)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Tool names listed by <code>GET /api/agent/tools?realm=&lt;realm&gt;</code>; see <a href="#tenant-agent-config">Per-Tenant Agent Configuration</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quarkus.morphia.packages</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">(application-specific)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Must include <code>com.e2eq.framework.mcp.defect</code> for the defect tools</p></td>
 </tr>
 </tbody>
 </table>
@@ -2129,7 +2326,7 @@ The <code>/mcp</code> endpoint is automatically registered by the Quarkus MCP Se
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

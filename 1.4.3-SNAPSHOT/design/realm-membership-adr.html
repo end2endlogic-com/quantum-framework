@@ -440,7 +440,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <h1>ADR: Realm Membership and Identity Model</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-11-15T13:28:44Z</span>
+<span id="revdate">2026-12-11T15:52:14Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -458,6 +458,9 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <div class="sectionbody">
 <div class="paragraph">
 <p>Accepted (2026-06-11) — implemented incrementally on the integration branch.</p>
+</div>
+<div class="paragraph">
+<p>Amended for <code>1.4.3-SNAPSHOT</code>: decisions 4, 5 and 7 are updated below where later accepted work (application bindings, identity-only principal resolution, tenant selection) changed them. The original wording is kept where it still describes the code.</p>
 </div>
 </div>
 </div>
@@ -515,14 +518,34 @@ External provider subjects require explicit identity binding; an identity
 in one environment does not grant access in another.
 <code>UserRealmRole</code> documents are the org-membership analog: (userId, realm,
 roles[], sponsoring org, status). ADMIN in realm A / VIEWER in realm B is
-two documents. <code>credential.roles[]</code> keeps meaning "roles in the default
-realm" for compatibility. Invitations reuse <code>AccessInviteResource</code>.</p>
+two documents. <code>credential.roles[]</code> are flat roles: when the principal is
+resolved from the credential they apply in every realm the credential can
+enter (global by design), so a role meant for one realm or tenant belongs on
+the <code>UserRealmRole</code> or, per application, on a <code>UserAppRole</code> binding. A token
+issued for a realm other than the credential&#8217;s home realm does not list the
+flat roles. Invitations reuse <code>AccessInviteResource</code> (now in
+<code>quantum-system-rest</code>), and invited roles are written to the <code>UserRealmRole</code>,
+never to the credential.</p>
 </li>
 <li>
 <p><strong>The IdP unions assignments into per-realm claims.</strong> At token issuance
-the control plane resolves <code>RealmMembershipService.rolesForUser(user,
-realm)</code>; the tenant plane routes by claims with no callback (JWKS
-validation). Embedded mode resolves the same service locally.</p>
+the issuer adds the realm assignment&#8217;s roles for the target realm to the
+token; a tenant plane running on delegated claims
+(<code>quantum.auth.trust-token-claims=true</code>) routes by claims with no callback
+(JWKS validation). Embedded mode resolves the same assignments locally.</p>
+<div class="paragraph">
+<p><strong>Amendment (identity-only tokens).</strong> Authentication and authorization are now
+separated: a token proves identity, and roles and tenancy are resolved from
+records per request. <code>PrincipalContextResolver</code> (step 1) resolves identity plus
+application to realm, tenant and roles, reading application bindings
+(<code>UserAppRole</code>) before the realm assignment&#8217;s application grant. A receiving
+application can ask the Auth service instead of reading claims
+(<code>quantum.auth.principal-source=remote</code>, step 2, opt-in). Tokens still carry the
+per-realm role claims described above, and the default and delegated-claims
+paths still read them; retiring the claims is a later step that is not
+implemented. See
+<a href="../user-guide/auth.html#authn-authz-separation">Authentication and Authorization Are Separate</a>.</p>
+</div>
 </li>
 <li>
 <p><strong>Tenant decommission follows placement topology.</strong> A dedicated tenant is
@@ -551,8 +574,13 @@ Unclassified collections fail closed; only existing collections declared
 migrated, indexed, and seeded. Admitting a participant creates the tenant
 membership and requested administrator assignment, but does not run
 migrations, base seeds, archetypes, or compatibility/demo identity setup.
-A user has at most one active tenant DataDomain assignment in a realm until
-token issuance supports explicit tenant selection.</p>
+A user has one <code>UserRealmRole</code> per realm, and it carries one default
+DataDomain. In a <code>MULTI_TENANT</code> realm the assignment may authorize several
+tenants (<code>authorizedTenantIds</code> / <code>authorizedTenantRegEx</code>); a request selects
+one with <code>X-Tenant-Id</code>, and without a selection the default tenant applies.
+A grant that reaches several tenants without an authorized default is
+refused on save (<code>TENANT_DEFAULT_REQUIRED</code>), and identity-only resolution
+refuses with <code>TENANT_SELECTION_REQUIRED</code> when no default can be determined.</p>
 </li>
 </ol>
 </div>
@@ -573,8 +601,17 @@ field policies shaping each org&#8217;s slice.</p>
 control plane&#8217;s denormalized registry (design review §2.2).</p>
 </li>
 <li>
-<p>Phase C&#8217;s control-plane API must expose membership resolution alongside the
-realm catalog (same seam, same fail-loud remote behavior).</p>
+<p>The control-plane API exposes membership resolution and writes alongside the
+realm catalog (same seam, same fail-loud remote behavior), routed by
+<code>quantum.directory.mode</code>. <code>membershipsForOrg</code> is still not in the contract.</p>
+</li>
+<li>
+<p>Application access is a separate layer on top of realm membership:
+<code>ApplicationInstall</code> (application installed for a tenant) and <code>UserAppRole</code>
+(roles in one application). A binding needs an active realm assignment, never
+grants a reserved platform role, and a group binding grants only the group&#8217;s
+owner tenant. See
+<a href="../user-guide/tenant-models.html#application-bindings">Application bindings</a>.</p>
 </li>
 <li>
 <p>Directory organization metadata, realm participation and user access are
@@ -591,7 +628,7 @@ for current fields, write semantics and integration constraints.</p>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

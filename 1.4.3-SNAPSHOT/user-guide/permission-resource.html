@@ -529,38 +529,45 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h1>Permission Resource: Check APIs and Client Usage</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-11-15T13:28:44Z</span>
+<span id="revdate">2026-12-11T15:52:14Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
 <ul class="sectlevel1">
-<li><a href="#_apis">1. APIs</a>
+<li><a href="#_who_may_inspect_permissions">1. Who may inspect permissions</a>
 <ul class="sectlevel2">
-<li><a href="#_post_permissioncheck">1.1. POST /permission/check</a></li>
-<li><a href="#_post_permissioncheck_with_index">1.2. POST /permission/check-with-index</a></li>
-<li><a href="#_response_example_legacy_rules_present_and_requiresservertrue">1.3. Response example (legacy rules present and requiresServer=true)</a></li>
+<li><a href="#_role_provenance">1.1. Role provenance</a></li>
 </ul>
 </li>
-<li><a href="#_data_domain_scope_and_fallback">2. Data-Domain Scope and Fallback</a></li>
-<li><a href="#_javascript_client_library">3. JavaScript Client Library</a></li>
-<li><a href="#_single_resource_check_api_evalmode_and_scoped_decisions">4. Single-resource check API: evalMode and SCOPED decisions</a></li>
-<li><a href="#_evaluate_api_per_action_decisions_with_scoped_semantics">5. Evaluate API: per-action decisions with SCOPED semantics</a>
+<li><a href="#_apis">2. APIs</a>
 <ul class="sectlevel2">
-<li><a href="#_which_rule_produced_the_decision">5.1. Which rule produced the decision?</a></li>
+<li><a href="#_get_systempermissionsfd_and_fdareas_an_applications_vocabulary">2.1. GET /system/permissions/fd and /fd/areas: an application&#8217;s vocabulary</a></li>
+<li><a href="#_get_systempermissionsroles_the_roles_an_application_uses">2.2. GET /system/permissions/roles: the roles an application uses</a></li>
+<li><a href="#_get_systempermissionsdecisions_where_this_application_decides_access">2.3. GET /system/permissions/decisions: where this application decides access</a></li>
+<li><a href="#_post_systempermissionscheck">2.4. POST /system/permissions/check</a></li>
+<li><a href="#_post_systempermissionscheck_with_index">2.5. POST /system/permissions/check-with-index</a></li>
 </ul>
 </li>
-<li><a href="#_behavior_matrix_summary">6. Behavior matrix (summary)</a></li>
-<li><a href="#_migration_notes">7. Migration notes</a></li>
-<li><a href="#_troubleshooting_faqs">8. Troubleshooting / FAQs</a>
+<li><a href="#_data_domain_scope_and_fallback">3. Data-Domain Scope and Fallback</a></li>
+<li><a href="#_javascript_client_library">4. JavaScript Client Library</a></li>
+<li><a href="#_single_resource_check_api_evalmode_and_scoped_decisions">5. Single-resource check API: evalMode and SCOPED decisions</a></li>
+<li><a href="#_evaluate_api_per_action_decisions_with_scoped_semantics">6. Evaluate API: per-action decisions with SCOPED semantics</a>
 <ul class="sectlevel2">
-<li><a href="#_using_in_a_browser_no_build_tools">8.1. Using in a Browser (no build tools)</a></li>
-<li><a href="#_using_in_react">8.2. Using in React</a></li>
-<li><a href="#_using_in_vue">8.3. Using in Vue</a></li>
+<li><a href="#_which_rule_produced_the_decision">6.1. Which rule produced the decision?</a></li>
 </ul>
 </li>
-<li><a href="#_curl_examples">9. cURL Examples</a></li>
-<li><a href="#_caching_guidance">10. Caching Guidance</a></li>
-<li><a href="#_troubleshooting">11. Troubleshooting</a></li>
+<li><a href="#_behavior_matrix_summary">7. Behavior matrix (summary)</a></li>
+<li><a href="#_migration_notes">8. Migration notes</a></li>
+<li><a href="#_troubleshooting_faqs">9. Troubleshooting / FAQs</a>
+<ul class="sectlevel2">
+<li><a href="#_using_in_a_browser_no_build_tools">9.1. Using in a Browser (no build tools)</a></li>
+<li><a href="#_using_in_react">9.2. Using in React</a></li>
+<li><a href="#_using_in_vue">9.3. Using in Vue</a></li>
+</ul>
+</li>
+<li><a href="#_curl_examples">10. cURL Examples</a></li>
+<li><a href="#_caching_guidance">11. Caching Guidance</a></li>
+<li><a href="#_troubleshooting">12. Troubleshooting</a></li>
 </ul>
 </div>
 </div>
@@ -569,6 +576,9 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div class="sectionbody">
 <div class="paragraph">
 <p>This guide explains how to use the Permission Resource check APIs and how to evaluate the server-produced access decisions on the client using the provided JavaScript library.</p>
+</div>
+<div class="paragraph">
+<p>All endpoints are under <code>/system/permissions</code> (<code>PermissionResource</code>, in <code>quantum-system-rest</code>). Where this guide writes <code>/check</code> or <code>/check-with-index</code> it means <code>/system/permissions/check</code> and <code>/system/permissions/check-with-index</code>.</p>
 </div>
 <div class="paragraph">
 <p>It covers:</p>
@@ -607,12 +617,182 @@ This document reflects the current and evolving server behavior. The JavaScript 
 </div>
 </div>
 <div class="sect1">
-<h2 id="_apis">1. APIs</h2>
+<h2 id="_who_may_inspect_permissions">1. Who may inspect permissions</h2>
 <div class="sectionbody">
-<div class="sect2">
-<h3 id="_post_permissioncheck">1.1. POST /permission/check</h3>
 <div class="paragraph">
-<p>Performs a server-side permission check for a single request using the caller identity and an optional data domain (organization/account/tenant/segment/owner).</p>
+<p>All four inspection endpoints under <code>/system/permissions</code> require authentication:
+<code>POST /role-provenance</code>, <code>/check</code>, <code>/check-with-index</code>, and <code>/fd/evaluate</code>.
+A caller may inspect their own request-context <code>userId</code> in their request-context
+realm. An omitted <code>realm</code> uses that context realm, including for role provenance.
+The successful response fields are unchanged.</p>
+</div>
+<div class="paragraph">
+<p>Another identity (including a role name), or a different realm, requires one of:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>a platform policy: the caller&#8217;s platform roles allow <code>system</code> / <code>permission</code> /
+<code>inspect</code> in the platform (system) realm with an unscoped rule (no filter). Platform
+roles are read from Auth&#8217;s records, never the token: the roles on the caller&#8217;s
+credential plus its active assignment in the system realm. A role held only in another
+realm does not count. Seed a rule such as <code>system-inspects-permissions</code> (identity
+<code>system</code>, priority below the tenant-admin rules, final) so platform operators may
+inspect any identity in any realm, pooled realms and role names included;</p>
+</li>
+<li>
+<p>the framework system principal; or</p>
+</li>
+<li>
+<p>a realm administrator of the requested realm.
+The last two are the authorities used by access-invite management; a token role
+named <code>system</code> alone or a membership-administrator role is insufficient.
+In a pooled/multi-tenant realm the administrator must be authorized for every
+tenant on the target&#8217;s realm assignment and any explicitly requested tenant.
+Because these diagnostics expose complete roles rather than a tenant-filtered
+projection, missing, empty, or regex-based target tenant scope is refused for
+pooled-realm administrators. The system principal may inspect across realms.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>For <code>/check</code> and <code>/fd/evaluate</code>, client-supplied extra <code>roles</code> must already be
+held in the authenticated request context, unless the caller has the above
+administrative authority. <code>/check-with-index</code> applies the same validation,
+although that endpoint does not add supplied roles to its snapshot.</p>
+</div>
+<div class="paragraph">
+<p>Unauthorized inspections return HTTP <code>403</code> with the standard <code>RestError</code> payload
+and <code>errorCode: PERMISSION_INSPECTION_FORBIDDEN</code>. The code and message are the
+same for existing and nonexistent targets. Authorization happens before target
+credential, profile, group, or role resolution; pooled scope checks use realm
+assignment metadata only after qualifying the caller as an administrator.
+Consumers that formerly simulated arbitrary identities, realms, or extra roles
+must use an appropriately authorized administrator or restrict requests to self.</p>
+</div>
+<div class="sect2">
+<h3 id="_role_provenance">1.1. Role provenance</h3>
+<div class="paragraph">
+<p><code>POST /system/permissions/role-provenance</code> accepts <code>userId</code> and optional <code>realm</code>.
+It returns credential/profile presence, credential roles, profile groups, token
+roles and mapped groups, net roles, and role-source assignments. The caller
+restriction above applies before any of those values are read.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_apis">2. APIs</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Every endpoint requires an authenticated caller (<code>@Authenticated</code>): send the bearer token. The checks answer a question about policy ("would this identity be allowed?"); they do not grant anything, and they do not let a caller act as the identity it asks about.</p>
+</div>
+<div class="paragraph">
+<p>Three inputs are resolved the same way by <code>/check</code>, <code>/check-with-index</code> and <code>/fd/evaluate</code>:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>applicationId</code>: policies are evaluated in the scope of one application. It is taken from the request, else from the authenticated caller&#8217;s principal. When neither names one the call is refused with <code>400 applicationId is required</code>.</p>
+</li>
+<li>
+<p><code>realm</code>: from the request, else the realm the caller&#8217;s request runs in, else the framework default realm.</p>
+</li>
+<li>
+<p>Roles: when <code>identity</code> is a userId, its roles are resolved by <code>IdentityRoleResolver</code> for that realm and that application (credential, realm assignment and the groups of that application or <code>*</code>, plus token roles when the identity is the caller itself). A group of another application does not count, so the check agrees with what the application itself resolves. <code>roles</code> in the request adds roles to evaluate "what if"; it changes no stored grant.</p>
+</li>
+</ul>
+</div>
+<div class="sect2">
+<h3 id="_get_systempermissionsfd_and_fdareas_an_applications_vocabulary">2.1. GET /system/permissions/fd and /fd/areas: an application&#8217;s vocabulary</h3>
+<div class="paragraph">
+<p><code>GET /system/permissions/fd[?includeActions=true]</code> without <code>applicationId</code> answers as before: the union of the vocabulary this service discovers in its own code and every stored <code>FunctionalDomain</code>, as <code>area &#8594; [domain]</code> (or <code>area &#8594; domain &#8594; [action]</code> with <code>includeActions</code>).</p>
+</div>
+<div class="paragraph">
+<p>With <code>?applicationId=&lt;app&gt;</code> it answers that application&#8217;s registered vocabulary only: its <code>FunctionalArea</code> rows (an area may hold no domain yet) and its <code>FunctionalDomain</code> rows with their declared actions (CRUD when a row declares none). Rows tagged <code>*</code> or with another application, and the code discovered in this service, are not part of it. An application this service does not know answers <code>404 {"code":"APPLICATION_UNKNOWN"}</code>. The check reads the global application registry (the system data domain) under the caller&#8217;s own rules, exactly as <code>GET /api/security/application/list</code> does, so a service login or a realm administrator sees the same registered applications the list shows; the vocabulary rows themselves stay under the caller&#8217;s own data domain.</p>
+</div>
+<div class="paragraph">
+<p><code>GET /system/permissions/fd/areas?applicationId=&lt;app&gt;</code> lists that application&#8217;s <code>FunctionalArea</code> records, sorted by <code>refName</code>. <code>applicationId</code> is required (<code>400</code> without it, <code>404 APPLICATION_UNKNOWN</code> for an unknown application).</p>
+</div>
+<div class="paragraph">
+<p>Both reads apply the caller&#8217;s rules to the stored rows, the same as <code>/fd</code> always has. The rows reach a separate Auth through the application&#8217;s identity contribution (<code>/v1/identity-contributions</code>: submit, activate, apply).</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_get_systempermissionsroles_the_roles_an_application_uses">2.2. GET /system/permissions/roles: the roles an application uses</h3>
+<div class="paragraph">
+<p><code>GET /system/permissions/roles?applicationId=&lt;app&gt;</code> (operation <code>listApplicationRoleUse</code>) answers the distinct roles an application uses, read from the records rather than its declaration alone. An application that declares no roles can still have roles in use.</p>
+</div>
+<div class="paragraph">
+<p>Each role comes from one or more <code>sources</code>:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>DECLARED</code>: the application&#8217;s own <code>roles</code>;</p>
+</li>
+<li>
+<p><code>ASSIGNMENT</code>: the roles of active realm assignments (<code>UserRealmRole</code>) that grant the application;</p>
+</li>
+<li>
+<p><code>CREDENTIAL</code>: the flat credential roles of the people those assignments name;</p>
+</li>
+<li>
+<p><code>POLICY</code>: a role policy that governs it, as follows.</p>
+<div class="ulist">
+<ul>
+<li>
+<p>Stored policies, kept centrally in the system realm, count when they are scoped to the application (<code>scope: APPLICATION</code>) or to every application (<code>ALL_APPLICATIONS</code>), and they name a realm the application runs in or no realm.</p>
+</li>
+<li>
+<p>The framework&#8217;s built-in policies have <code>scope: DEFAULT</code>.</p>
+</li>
+</ul>
+</div>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>A role is the policy&#8217;s principal and each of its rules' identities. <code>*</code> is never a role. User-principal policies name no roles.</p>
+</div>
+<div class="paragraph">
+<p>The answer is <code>{applicationId, realms, roles: [{name, declared, sources, holders, policies: [{refName, realm, scope, rules}]}]}</code>. <code>realms</code> are the application&#8217;s tenancy realms plus the realms of the assignments that grant it. <code>holders</code> counts distinct people who hold the role through an assignment or their credential.</p>
+</div>
+<div class="paragraph">
+<p>Who holds what is cross-realm inspection, so only a caller whose platform roles are allowed <code>system/permission/inspect</code> may ask (see <em>Who may inspect permissions</em>). Anyone else gets <code>403 PERMISSION_INSPECTION_FORBIDDEN</code> before anything is read. The other answers are <code>400</code> without <code>applicationId</code> and <code>404 APPLICATION_UNKNOWN</code> for an application this service does not know.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_get_systempermissionsdecisions_where_this_application_decides_access">2.3. GET /system/permissions/decisions: where this application decides access</h3>
+<div class="paragraph">
+<p><code>GET /system/permissions/decisions</code> (operation <code>getAuthorizationDecisions</code>) says where the application answering decides access. Any signed-in caller may ask.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="json">{ <span class="key"><span class="delimiter">&quot;</span><span class="content">decisions</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">local</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">configured</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">local</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">signInProvider</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">quantum-auth-service</span><span class="delimiter">&quot;</span></span> }</code></pre>
+</div>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>decisions</code>: <code>local</code> when this application&#8217;s own policies decide, <code>delegated</code> when its sign-in provider (Quantum Auth) decides every check.</p>
+</li>
+<li>
+<p><code>configured</code>: the <code>quantum.authorization.decisions</code> setting. A sign-in provider that cannot decide makes <code>decisions</code> <code>local</code> whatever the setting.</p>
+</li>
+<li>
+<p><code>signInProvider</code>: the selected provider&#8217;s name.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>An administration tool asks the running application this first. For <code>local</code> it reads the application&#8217;s vocabulary, policies and evaluation from the application itself; for <code>delegated</code> it reads them from Quantum Auth. An application that does not serve this read is on an older framework and has not reported its model.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_post_systempermissionscheck">2.4. POST /system/permissions/check</h3>
+<div class="paragraph">
+<p>Performs a server-side permission check for a single request using the named identity and an optional data domain (organization/account/tenant/segment/owner). Data-domain fields that are omitted fall back to the caller&#8217;s own principal.</p>
 </div>
 <div class="listingblock">
 <div class="title">Request</div>
@@ -620,6 +800,7 @@ This document reflects the current and evolving server behavior. The JavaScript 
 <pre class="CodeRay highlight"><code data-lang="json">{
   <span class="key"><span class="delimiter">&quot;</span><span class="content">identity</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">user-123</span><span class="delimiter">&quot;</span></span>,
   <span class="key"><span class="delimiter">&quot;</span><span class="content">realm</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">b2bi</span><span class="delimiter">&quot;</span></span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">applicationId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">acme-orders</span><span class="delimiter">&quot;</span></span>,
   <span class="key"><span class="delimiter">&quot;</span><span class="content">area</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">security</span><span class="delimiter">&quot;</span></span>,
   <span class="key"><span class="delimiter">&quot;</span><span class="content">functionalDomain</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">userProfile</span><span class="delimiter">&quot;</span></span>,
   <span class="key"><span class="delimiter">&quot;</span><span class="content">action</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">view</span><span class="delimiter">&quot;</span></span>,
@@ -653,21 +834,42 @@ This document reflects the current and evolving server behavior. The JavaScript 
 </div>
 </div>
 <div class="sect2">
-<h3 id="_post_permissioncheck_with_index">1.2. POST /permission/check-with-index</h3>
+<h3 id="_post_systempermissionscheck_with_index">2.5. POST /system/permissions/check-with-index</h3>
 <div class="paragraph">
-<p>Returns a precomputed permission snapshot for the supplied identity. This snapshot can be cached on the client and used for fast allow/deny decisions without server roundtrips.</p>
+<p>Returns everything one identity may do in one application, in one call, so a client can show or hide
+actions without asking again. The backend still enforces every request; the snapshot only decides what
+to show.</p>
 </div>
 <div class="paragraph">
-<p>Depending on server version/config, the response can include:
-- A legacy flat list of rules (for backward compatibility)
-- A scoped access matrix (recommended) keyed by data-domain scope → area → domain → action</p>
+<p>Each action the application registers (its FunctionalArea and FunctionalDomain rows, as listed by
+<code>GET /fd?applicationId=</code>) is decided by the rule engine exactly as <code>/check</code> decides it: the system rules,
+the realm&#8217;s and the application&#8217;s policies, rule precedence, wildcard patterns and scripts all count.
+Nothing in the snapshot is a guess, so every cell agrees with <code>/check</code> for the same identity, realm,
+application and data domain.</p>
+</div>
+<div class="paragraph">
+<p>Only allowed actions are returned. A missing cell means denied.</p>
+</div>
+<div class="paragraph">
+<p>The application and its vocabulary are read under the caller&#8217;s own rules, as <code>GET /fd?applicationId=</code>
+reads them, so tenant isolation and any deny on those records hold. A caller who may not see the
+application gets the same <code>404</code> as for an unregistered one; a caller who may not list its vocabulary is
+refused (<code>403</code>). To let people load their own snapshot, grant them, by policy, <code>VIEW</code> on
+<code>SECURITY/APPLICATION</code> and <code>LIST</code> on <code>SECURITY/FUNCTIONAL_AREA</code> and <code>SECURITY/FUNCTIONAL_DOMAIN</code> for
+the application&#8217;s rows.</p>
+</div>
+<div class="paragraph">
+<p><code>applicationId</code> is required (or taken from the caller&#8217;s principal). An application that is not
+registered, or that the caller may not see, returns <code>404</code> with <code>"code": "APPLICATION_UNKNOWN"</code>. <code>area</code>, <code>functionalDomain</code> and <code>action</code>
+narrow the evaluation when given. <code>roles</code> adds no role to the snapshot.</p>
 </div>
 <div class="listingblock">
-<div class="title">Request (current servers; send data-domain as top-level fields)</div>
+<div class="title">Request (send data-domain as top-level fields; omitted fields come from the caller&#8217;s context, and <code>ownerId</code> defaults to <code>identity</code>)</div>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="json">{
   <span class="key"><span class="delimiter">&quot;</span><span class="content">identity</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">user-123</span><span class="delimiter">&quot;</span></span>,
   <span class="key"><span class="delimiter">&quot;</span><span class="content">realm</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">b2bi</span><span class="delimiter">&quot;</span></span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">applicationId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">orders-app</span><span class="delimiter">&quot;</span></span>,
   <span class="key"><span class="delimiter">&quot;</span><span class="content">orgRefName</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">acme</span><span class="delimiter">&quot;</span></span>,
   <span class="key"><span class="delimiter">&quot;</span><span class="content">accountNumber</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">A1</span><span class="delimiter">&quot;</span></span>,
   <span class="key"><span class="delimiter">&quot;</span><span class="content">tenantId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">t-001</span><span class="delimiter">&quot;</span></span>,
@@ -676,184 +878,30 @@ This document reflects the current and evolving server behavior. The JavaScript 
 }</code></pre>
 </div>
 </div>
-<div class="admonitionblock note">
-<table>
-<tr>
-<td class="icon">
-<i class="fa icon-note" title="Note"></i>
-</td>
-<td class="content">
-If your server version supports a nested dataDomain object, you may also send:
-</td>
-</tr>
-</table>
-</div>
 <div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="json">{
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">identity</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">user-123</span><span class="delimiter">&quot;</span></span>,
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">realm</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">b2bi</span><span class="delimiter">&quot;</span></span>,
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">dataDomain</span><span class="delimiter">&quot;</span></span>: {
-    <span class="key"><span class="delimiter">&quot;</span><span class="content">orgRefName</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">acme</span><span class="delimiter">&quot;</span></span>,
-    <span class="key"><span class="delimiter">&quot;</span><span class="content">accountNumber</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">A1</span><span class="delimiter">&quot;</span></span>,
-    <span class="key"><span class="delimiter">&quot;</span><span class="content">tenantId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">t-001</span><span class="delimiter">&quot;</span></span>,
-    <span class="key"><span class="delimiter">&quot;</span><span class="content">dataSegment</span><span class="delimiter">&quot;</span></span>: <span class="integer">0</span>,
-    <span class="key"><span class="delimiter">&quot;</span><span class="content">ownerId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">user-123</span><span class="delimiter">&quot;</span></span>
-  }
-}</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>On servers that do not support nested dataDomain, this shape will produce:
-<code>400 Bad Request: Unrecognized field "dataDomain"</code>.</p>
-</div>
-<div class="listingblock">
-<div class="title">Response: Scoped access matrix (recommended shape)</div>
+<div class="title">Response</div>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="json">{
   <span class="key"><span class="delimiter">&quot;</span><span class="content">enabled</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span>,
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">version</span><span class="delimiter">&quot;</span></span>: <span class="integer">42</span>,
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">policyVersion</span><span class="delimiter">&quot;</span></span>: <span class="integer">123</span>,
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">sources</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">user:user-123</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">role:user</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">role:admin</span><span class="delimiter">&quot;</span></span>],
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">version</span><span class="delimiter">&quot;</span></span>: <span class="integer">163044986023000</span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">policyVersion</span><span class="delimiter">&quot;</span></span>: <span class="integer">163044986023000</span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">sources</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">user-123</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">user</span><span class="delimiter">&quot;</span></span>],
   <span class="key"><span class="delimiter">&quot;</span><span class="content">requiresServer</span><span class="delimiter">&quot;</span></span>: <span class="value">false</span>,
-
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">rules</span><span class="delimiter">&quot;</span></span>: [],
   <span class="key"><span class="delimiter">&quot;</span><span class="content">scopes</span><span class="delimiter">&quot;</span></span>: {
-    <span class="key"><span class="delimiter">&quot;</span><span class="content">org=acme|acct=A1|tenant=t-001|seg=0|owner=user-123</span><span class="delimiter">&quot;</span></span>: {
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">org=acme|acct=a1|tenant=t-001|seg=0|owner=user-123</span><span class="delimiter">&quot;</span></span>: {
       <span class="key"><span class="delimiter">&quot;</span><span class="content">requiresServer</span><span class="delimiter">&quot;</span></span>: <span class="value">false</span>,
       <span class="key"><span class="delimiter">&quot;</span><span class="content">matrix</span><span class="delimiter">&quot;</span></span>: {
-        <span class="key"><span class="delimiter">&quot;</span><span class="content">security</span><span class="delimiter">&quot;</span></span>: {
-          <span class="key"><span class="delimiter">&quot;</span><span class="content">userProfile</span><span class="delimiter">&quot;</span></span>: {
-            <span class="key"><span class="delimiter">&quot;</span><span class="content">view</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ALLOW</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">rule</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ViewOwnProfile</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>: <span class="integer">5</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">source</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">role:user</span><span class="delimiter">&quot;</span></span> }
-          },
-          <span class="key"><span class="delimiter">&quot;</span><span class="content">credential</span><span class="delimiter">&quot;</span></span>: {
-            <span class="key"><span class="delimiter">&quot;</span><span class="content">update</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">DENY</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">rule</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">NoUpdate</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>: <span class="integer">10</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">source</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">role:user</span><span class="delimiter">&quot;</span></span> }
-          }
-        },
         <span class="key"><span class="delimiter">&quot;</span><span class="content">orders</span><span class="delimiter">&quot;</span></span>: {
-          <span class="key"><span class="delimiter">&quot;</span><span class="content">manage</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">DENY</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">rule</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">NoManage</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>: <span class="integer">50</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span> } }
+          <span class="key"><span class="delimiter">&quot;</span><span class="content">order</span><span class="delimiter">&quot;</span></span>: {
+            <span class="key"><span class="delimiter">&quot;</span><span class="content">view</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ALLOW</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">rule</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">view-own-orders</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>: <span class="integer">10</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>: <span class="value">false</span> }
+          }
         }
       }
-    },
-
-    <span class="key"><span class="delimiter">&quot;</span><span class="content">org=acme|acct=A1|tenant=t-001|seg=*|owner=*</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">requiresServer</span><span class="delimiter">&quot;</span></span>: <span class="value">false</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">matrix</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">DENY</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">rule</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">DefaultDeny</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>: <span class="integer">999</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>: <span class="value">false</span> } } } } },
-    <span class="key"><span class="delimiter">&quot;</span><span class="content">org=*|acct=*|tenant=*|seg=*|owner=*</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">requiresServer</span><span class="delimiter">&quot;</span></span>: <span class="value">false</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">matrix</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">security</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ALLOW</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">rule</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">SysRoleAnyActionSecurity</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>: <span class="integer">1</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span> } } } } }
-  },
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">requestedScope</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">org=acme|acct=A1|tenant=t-001|seg=0|owner=user-123</span><span class="delimiter">&quot;</span></span>,
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">requestedFallback</span><span class="delimiter">&quot;</span></span>: [
-    <span class="string"><span class="delimiter">&quot;</span><span class="content">org=acme|acct=A1|tenant=t-001|seg=0|owner=*</span><span class="delimiter">&quot;</span></span>,
-    <span class="string"><span class="delimiter">&quot;</span><span class="content">org=acme|acct=A1|tenant=t-001|seg=*|owner=*</span><span class="delimiter">&quot;</span></span>,
-    <span class="string"><span class="delimiter">&quot;</span><span class="content">org=acme|acct=A1|tenant=*|seg=*|owner=*</span><span class="delimiter">&quot;</span></span>,
-    <span class="string"><span class="delimiter">&quot;</span><span class="content">org=acme|acct=*|tenant=*|seg=*|owner=*</span><span class="delimiter">&quot;</span></span>,
-    <span class="string"><span class="delimiter">&quot;</span><span class="content">org=*|acct=*|tenant=*|seg=*|owner=*</span><span class="delimiter">&quot;</span></span>
-  ],
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">rules</span><span class="delimiter">&quot;</span></span>: [
-    { <span class="key"><span class="delimiter">&quot;</span><span class="content">name</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">SysRoleAnyActionSecurity</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">uri</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">system:security:*:*:*:*:*:*:*</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ALLOW</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>: <span class="integer">1</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span> }
-  ]
-}</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Interpretation:
-- The client should prefer the scope that best matches its current data domain and then look up <code>area → domain → action</code> in that scope’s matrix, falling back through <code>requestedFallback</code>.
-- Within a matrix, exact values beat wildcards; the matrix already encodes the winning outcome per triple.
-- If <code>requiresServer</code> is true (globally or for a specific scope), the client should call <code>/check</code> for decisions in those affected areas.</p>
-</div>
-</div>
-<div class="sect2">
-<h3 id="_response_example_legacy_rules_present_and_requiresservertrue">1.3. Response example (legacy rules present and requiresServer=true)</h3>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="json">{
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">enabled</span><span class="delimiter">&quot;</span></span>: <span class="value">false</span>,
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">version</span><span class="delimiter">&quot;</span></span>: <span class="integer">0</span>,
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">policyVersion</span><span class="delimiter">&quot;</span></span>: <span class="integer">163044986023000</span>,
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">rules</span><span class="delimiter">&quot;</span></span>: [
-    {
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">name</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">users can't delete anything in security area</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">uri</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">user:security:*:delete|*:*:*:*:*:*:*</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">DENY</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>: <span class="integer">10</span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span>
-    },
-    {
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">name</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">view your own resources</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">uri</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">user:*:*:*|system-com:*:*:*:*:*:*</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ALLOW</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>: <span class="integer">10</span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span>
-    },
-    {
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">name</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">view your own resources, limit to default dataSegment</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">uri</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">user:*:*:*|*:*:*:*:*:*:*</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ALLOW</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>: <span class="integer">10</span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>: <span class="value">false</span>
-    },
-    {
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">name</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ViewSystemResources</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">uri</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">user:*:*:view|system-com:*:*:*:*:system@system.com:*</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ALLOW</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>: <span class="integer">10</span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span>
-    }
-  ],
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">sources</span><span class="delimiter">&quot;</span></span>: [
-    <span class="string"><span class="delimiter">&quot;</span><span class="content">user</span><span class="delimiter">&quot;</span></span>
-  ],
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">requiresServer</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span>,
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">scopes</span><span class="delimiter">&quot;</span></span>: {
-    <span class="key"><span class="delimiter">&quot;</span><span class="content">org=*|acct=*|tenant=*|seg=*|owner=system@system.com</span><span class="delimiter">&quot;</span></span>: {
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">matrix</span><span class="delimiter">&quot;</span></span>: {
-        <span class="key"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>: {
-          <span class="key"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>: {
-            <span class="key"><span class="delimiter">&quot;</span><span class="content">view</span><span class="delimiter">&quot;</span></span>: {
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ALLOW</span><span class="delimiter">&quot;</span></span>,
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">rule</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ViewSystemResources</span><span class="delimiter">&quot;</span></span>,
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>: <span class="integer">10</span>,
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span>,
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">source</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">user</span><span class="delimiter">&quot;</span></span>
-            }
-          }
-        }
-      },
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">requiresServer</span><span class="delimiter">&quot;</span></span>: <span class="value">false</span>
-    },
-    <span class="key"><span class="delimiter">&quot;</span><span class="content">org=*|acct=*|tenant=*|seg=*|owner=*</span><span class="delimiter">&quot;</span></span>: {
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">matrix</span><span class="delimiter">&quot;</span></span>: {
-        <span class="key"><span class="delimiter">&quot;</span><span class="content">security</span><span class="delimiter">&quot;</span></span>: {
-          <span class="key"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>: {
-            <span class="key"><span class="delimiter">&quot;</span><span class="content">delete</span><span class="delimiter">&quot;</span></span>: {
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">DENY</span><span class="delimiter">&quot;</span></span>,
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">rule</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">users can't delete anything in security area</span><span class="delimiter">&quot;</span></span>,
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>: <span class="integer">10</span>,
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span>,
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">source</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">user</span><span class="delimiter">&quot;</span></span>
-            }
-          }
-        },
-        <span class="key"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>: {
-          <span class="key"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>: {
-            <span class="key"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>: {
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ALLOW</span><span class="delimiter">&quot;</span></span>,
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">rule</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">view your own resources, limit to default dataSegment</span><span class="delimiter">&quot;</span></span>,
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>: <span class="integer">10</span>,
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>: <span class="value">false</span>,
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">source</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">user</span><span class="delimiter">&quot;</span></span>
-            }
-          }
-        }
-      },
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">requiresServer</span><span class="delimiter">&quot;</span></span>: <span class="value">false</span>
     }
   },
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">requestedScope</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">org=acme|acct=A1|tenant=t-001|seg=0|owner=user-123</span><span class="delimiter">&quot;</span></span>,
-  <span class="key"><span class="delimiter">&quot;</span><span class="content">requestedFallback</span><span class="delimiter">&quot;</span></span>: [
-    <span class="string"><span class="delimiter">&quot;</span><span class="content">org=acme|acct=A1|tenant=t-001|seg=0|owner=*</span><span class="delimiter">&quot;</span></span>,
-    <span class="string"><span class="delimiter">&quot;</span><span class="content">org=acme|acct=A1|tenant=t-001|seg=*|owner=*</span><span class="delimiter">&quot;</span></span>,
-    <span class="string"><span class="delimiter">&quot;</span><span class="content">org=acme|acct=A1|tenant=*|seg=*|owner=*</span><span class="delimiter">&quot;</span></span>,
-    <span class="string"><span class="delimiter">&quot;</span><span class="content">org=acme|acct=*|tenant=*|seg=*|owner=*</span><span class="delimiter">&quot;</span></span>,
-    <span class="string"><span class="delimiter">&quot;</span><span class="content">org=*|acct=*|tenant=*|seg=*|owner=*</span><span class="delimiter">&quot;</span></span>
-  ]
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">requestedScope</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">org=acme|acct=a1|tenant=t-001|seg=0|owner=user-123</span><span class="delimiter">&quot;</span></span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">requestedFallback</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">org=acme|acct=a1|tenant=t-001|seg=0|owner=user-123</span><span class="delimiter">&quot;</span></span>]
 }</code></pre>
 </div>
 </div>
@@ -863,36 +911,50 @@ If your server version supports a nested dataDomain object, you may also send:
 <div class="ulist">
 <ul>
 <li>
-<p>enabled: false indicates the compiled index is disabled or unavailable. Clients should treat the snapshot as non-authoritative and prefer calling /permission/check for critical decisions; the matrix may still be present for some scopes but is not guaranteed complete.</p>
+<p>enabled: always true; requiresServer: always false. Every registered action has been decided.</p>
 </li>
 <li>
-<p>version: 0 accompanies enabled=false. When enabled is true, version corresponds to the compiled index version and can be used for caching together with policyVersion.</p>
+<p>version / policyVersion: the rule set&#8217;s version on the server that answered. It is per server and does not
+change when a person&#8217;s roles or group membership change, so also refresh on a timer and on sign-in.</p>
 </li>
 <li>
-<p>policyVersion: the ruleset/policy timestamp or version for cache invalidation.</p>
+<p>sources: the identity and the roles Auth resolved for it in this realm and application. Use these
+instead of reading roles from the token: tokens carry identity only.</p>
 </li>
 <li>
-<p>rules: legacy flat list preserved for backward compatibility. Clients should prefer the scoped matrix when available.</p>
+<p>scopes: exactly one scope, the request&#8217;s data domain, keyed by <code>requestedScope</code>. Keys and
+<code>area → domain → action</code> names are lower case; look them up lower-cased. Each cell names the winning
+rule, its priority and whether it was final.</p>
 </li>
 <li>
-<p>sources: identities included when the snapshot was materialized (e.g., user id and/or roles).</p>
+<p>rules: empty. The flat rule list of earlier versions is no longer returned.</p>
 </li>
 <li>
-<p>requiresServer (top-level): true means at least one rule could not be safely materialized (e.g., uses scripts/postconditions or dynamic filters). Clients should be prepared to call /permission/check for affected scopes/decisions.</p>
-</li>
-<li>
-<p>scopes[&lt;key&gt;].requiresServer: per-scope flag. If true, client should not rely on that scope’s matrix for final decisions and should call /permission/check when evaluating in that scope.</p>
-</li>
-<li>
-<p>requestedScope / requestedFallback: convenience keys provided when the request included data-domain values. Clients should attempt lookup starting at requestedScope, then walk requestedFallback in order.</p>
+<p>A decision that depends on the record (a rule with a filter or script) is <code>ALLOW</code> here when some
+record could be allowed, as <code>/check</code> reports it without a resource; the backend decides each record.</p>
 </li>
 </ul>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+Earlier versions built this snapshot from the system rules alone, so it missed realm and application
+policies, and flagged rules it could not represent with <code>requiresServer</code>. Clients must now look names up in lower case and use <code>requestedScope</code>
+rather than widening to other scopes; <code>acl-client.js</code> does both. A client that looked names up in their
+registered case finds nothing and denies everything, which is safe but hides every action.
+</td>
+</tr>
+</table>
 </div>
 </div>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_data_domain_scope_and_fallback">2. Data-Domain Scope and Fallback</h2>
+<h2 id="_data_domain_scope_and_fallback">3. Data-Domain Scope and Fallback</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>A scope key is a canonical string combining the data-domain dimensions:</p>
@@ -915,8 +977,20 @@ If your server version supports a nested dataDomain object, you may also send:
 </div>
 </div>
 <div class="sect1">
-<h2 id="_javascript_client_library">3. JavaScript Client Library</h2>
+<h2 id="_javascript_client_library">4. JavaScript Client Library</h2>
 <div class="sectionbody">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+The browser examples in this guide show only the request body. Every call must also carry the caller&#8217;s bearer token (<code>Authorization: Bearer &lt;token&gt;</code>), and <code>applicationId</code> unless the caller&#8217;s principal already names an application.
+</td>
+</tr>
+</table>
+</div>
 <div class="paragraph">
 <p>The JavaScript client provides helpers to evaluate the snapshot on the client.</p>
 </div>
@@ -934,9 +1008,11 @@ If your server version supports a nested dataDomain object, you may also send:
 <div class="title">Exported API</div>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="js">ACLClient.scopeKeyFromDataDomain(dataDomain) <span class="comment">// =&gt; scope key string</span>
-ACLClient.buildFallbackChain(scopeKey)       <span class="comment">// =&gt; [less-specific scope keys]</span>
+ACLClient.buildFallbackChain(scopeKey)       <span class="comment">// =&gt; [scopeKey] (kept for compatibility; one scope is returned)</span>
 ACLClient.lookupAreaDomainAction(matrix, area, domain, action) <span class="comment">// =&gt; Outcome | null</span>
-ACLClient.decide(snapshot, dataDomain, area, domain, action)   <span class="comment">// =&gt; 'ALLOW' | 'DENY'</span>
+ACLClient.decide(snapshot, dataDomain, area, domain, action)   <span class="comment">// =&gt; 'ALLOW' | 'DENY'; names match without case</span>
+<span class="comment">// dataDomain may be null (the snapshot's own data domain). For any other data domain decide is 'DENY'</span>
+<span class="comment">// and decideOutcome is null: ask /check instead.</span>
 ACLClient.decideOutcome(snapshot, dataDomain, area, domain, action) <span class="comment">// =&gt; Outcome | null</span>
 ACLClient.interpretCheckResponse(check)  <span class="comment">// =&gt; { decision, scope, constraints, filterConstraintsPresent, filterConstraints }</span>
 ACLClient.interpretEvaluateResponse(res) <span class="comment">// =&gt; { allow, deny, decisions, evalModeUsed, getDecision(area, domain, action) }</span></code></pre>
@@ -962,7 +1038,7 @@ ACLClient.interpretEvaluateResponse(res) <span class="comment">// =&gt; { allow,
 </div>
 </div>
 <div class="sect1">
-<h2 id="_single_resource_check_api_evalmode_and_scoped_decisions">4. Single-resource check API: evalMode and SCOPED decisions</h2>
+<h2 id="_single_resource_check_api_evalmode_and_scoped_decisions">5. Single-resource check API: evalMode and SCOPED decisions</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>The <code>/system/permissions/check</code> endpoint accepts an optional <code>evalMode</code> parameter to control
@@ -1026,6 +1102,9 @@ instead of being silently allowed/denied. Postconditions are not executed in-mem
 </li>
 <li>
 <p><code>realm</code> (string, optional)</p>
+</li>
+<li>
+<p><code>applicationId</code> (string; required unless the authenticated caller&#8217;s principal already names an application)</p>
 </li>
 <li>
 <p><code>area</code>, <code>functionalDomain</code>, <code>action</code>, <code>resourceId</code> (optional; may be wildcard <code>*</code> unless doing a specific check)</p>
@@ -1129,7 +1208,7 @@ if (out.scope === 'EXACT' &amp;&amp; out.decision === 'ALLOW') {
 </div>
 </div>
 <div class="sect1">
-<h2 id="_evaluate_api_per_action_decisions_with_scoped_semantics">5. Evaluate API: per-action decisions with SCOPED semantics</h2>
+<h2 id="_evaluate_api_per_action_decisions_with_scoped_semantics">6. Evaluate API: per-action decisions with SCOPED semantics</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>The <code>/system/permissions/fd/evaluate</code> endpoint classifies an identity’s permissions across discovered
@@ -1138,11 +1217,15 @@ When the server cannot fully evaluate constraints for a given action (e.g., no r
 <code>SCOPED</code> decision for that action along with the enumerated constraints.</p>
 </div>
 <div class="paragraph">
+<p>Every decision comes from the rule engine (<code>/check&#8217;s evaluation). `useIndex</code> is accepted for compatibility
+and ignored: it used to answer from a precomputed matrix that could disagree with the engine.</p>
+</div>
+<div class="paragraph">
 <p>Request (additive parity with <code>/check</code>):</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code>POST /system/permissions/fd/evaluate?useIndex=true
+<pre class="CodeRay highlight"><code>POST /system/permissions/fd/evaluate
 {
   &quot;identity&quot;: &quot;alice@end2endlogic.com&quot;,
   &quot;realm&quot;: &quot;b2bi&quot;,
@@ -1193,7 +1276,7 @@ When the server cannot fully evaluate constraints for a given action (e.g., no r
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code>const res = await fetch('/system/permissions/fd/evaluate?useIndex=true', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req) });
+<pre class="CodeRay highlight"><code>const res = await fetch('/system/permissions/fd/evaluate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req) });
 const body = await res.json();
 const ev = ACLClient.interpretEvaluateResponse(body);
 const decision = ev.getDecision('sales', 'order', 'view');
@@ -1206,18 +1289,16 @@ if (decision &amp;&amp; decision.decisionScope === 'EXACT' &amp;&amp; decision.e
 </div>
 </div>
 <div class="sect2">
-<h3 id="_which_rule_produced_the_decision">5.1. Which rule produced the decision?</h3>
+<h3 id="_which_rule_produced_the_decision">6.1. Which rule produced the decision?</h3>
 <div class="paragraph">
-<p>For actions resolved by the optimized index, <code>decisions[area][domain][action]</code> includes <code>rule</code>, <code>priority</code>,
-<code>finalRule</code>, and <code>source</code> from the index outcome. For server-evaluated fallbacks (when index is disabled or does not
-cover the specific combination), the server maps the winning rule metadata from the underlying check result, so
-<code>rule/priority/finalRule</code> are also present for parity.</p>
+<p><code>decisions[area][domain][action]</code> includes <code>rule</code>, <code>priority</code> and <code>finalRule</code> from the winning rule of the
+engine&#8217;s evaluation, as <code>/check</code> reports them.</p>
 </div>
 </div>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_behavior_matrix_summary">6. Behavior matrix (summary)</h2>
+<h2 id="_behavior_matrix_summary">7. Behavior matrix (summary)</h2>
 <div class="sectionbody">
 <div class="ulist">
 <ul>
@@ -1246,7 +1327,7 @@ Filters=false ⇒ rule is <code>NOT_APPLICABLE</code>. Failures to evaluate ⇒ 
 </div>
 </div>
 <div class="sect1">
-<h2 id="_migration_notes">7. Migration notes</h2>
+<h2 id="_migration_notes">8. Migration notes</h2>
 <div class="sectionbody">
 <div class="ulist">
 <ul>
@@ -1267,7 +1348,7 @@ snapshot to <code>/check</code> for lists.</p>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_troubleshooting_faqs">8. Troubleshooting / FAQs</h2>
+<h2 id="_troubleshooting_faqs">9. Troubleshooting / FAQs</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Q: Why do I get <code>SCOPED</code> instead of <code>EXACT</code>?
@@ -1285,7 +1366,7 @@ snapshot to <code>/check</code> for lists.</p>
      <code>rule/priority/finalRule</code> in <code>/fd/evaluate</code> responses.</p>
 </div>
 <div class="sect2">
-<h3 id="_using_in_a_browser_no_build_tools">8.1. Using in a Browser (no build tools)</h3>
+<h3 id="_using_in_a_browser_no_build_tools">9.1. Using in a Browser (no build tools)</h3>
 <div class="listingblock">
 <div class="title">HTML</div>
 <div class="content">
@@ -1293,14 +1374,14 @@ snapshot to <code>/check</code> for lists.</p>
 <span class="tag">&lt;script&gt;</span>
 <span class="inline">  async <span class="keyword">function</span> <span class="function">canViewProfile</span>() {
     <span class="comment">// 1) Get a snapshot for the user</span>
-    const res = await fetch(<span class="string"><span class="delimiter">'</span><span class="content">/permission/check-with-index</span><span class="delimiter">'</span></span>, {
+    const res = await fetch(<span class="string"><span class="delimiter">'</span><span class="content">/system/permissions/check-with-index</span><span class="delimiter">'</span></span>, {
       <span class="key">method</span>: <span class="string"><span class="delimiter">'</span><span class="content">POST</span><span class="delimiter">'</span></span>, <span class="key">headers</span>: { <span class="key"><span class="delimiter">'</span><span class="content">Content-Type</span><span class="delimiter">'</span></span>: <span class="string"><span class="delimiter">'</span><span class="content">application/json</span><span class="delimiter">'</span></span> },
-      <span class="key">body</span>: JSON.stringify({ <span class="key">identity</span>: <span class="string"><span class="delimiter">'</span><span class="content">user-123</span><span class="delimiter">'</span></span>, <span class="key">realm</span>: <span class="string"><span class="delimiter">'</span><span class="content">b2bi</span><span class="delimiter">'</span></span>, <span class="key">orgRefName</span>: <span class="string"><span class="delimiter">'</span><span class="content">acme</span><span class="delimiter">'</span></span>, <span class="key">accountNumber</span>: <span class="string"><span class="delimiter">'</span><span class="content">A1</span><span class="delimiter">'</span></span>, <span class="key">tenantId</span>: <span class="string"><span class="delimiter">'</span><span class="content">t-001</span><span class="delimiter">'</span></span>, <span class="key">dataSegment</span>: <span class="integer">0</span>, <span class="key">ownerId</span>: <span class="string"><span class="delimiter">'</span><span class="content">user-123</span><span class="delimiter">'</span></span> })
+      <span class="key">body</span>: JSON.stringify({ <span class="key">identity</span>: <span class="string"><span class="delimiter">'</span><span class="content">user-123</span><span class="delimiter">'</span></span>, <span class="key">realm</span>: <span class="string"><span class="delimiter">'</span><span class="content">b2bi</span><span class="delimiter">'</span></span>, <span class="key">applicationId</span>: <span class="string"><span class="delimiter">'</span><span class="content">orders-app</span><span class="delimiter">'</span></span>, <span class="key">orgRefName</span>: <span class="string"><span class="delimiter">'</span><span class="content">acme</span><span class="delimiter">'</span></span>, <span class="key">accountNumber</span>: <span class="string"><span class="delimiter">'</span><span class="content">A1</span><span class="delimiter">'</span></span>, <span class="key">tenantId</span>: <span class="string"><span class="delimiter">'</span><span class="content">t-001</span><span class="delimiter">'</span></span>, <span class="key">dataSegment</span>: <span class="integer">0</span>, <span class="key">ownerId</span>: <span class="string"><span class="delimiter">'</span><span class="content">user-123</span><span class="delimiter">'</span></span> })
     });
     const snapshot = await res.json();
 
     <span class="comment">// 2) Evaluate locally</span>
-    const decision = ACLClient.decide(snapshot, { <span class="key">orgRefName</span>: <span class="string"><span class="delimiter">'</span><span class="content">acme</span><span class="delimiter">'</span></span>, <span class="key">accountNumber</span>: <span class="string"><span class="delimiter">'</span><span class="content">A1</span><span class="delimiter">'</span></span>, <span class="key">tenantId</span>: <span class="string"><span class="delimiter">'</span><span class="content">t-001</span><span class="delimiter">'</span></span>, <span class="key">dataSegment</span>: <span class="integer">0</span>, <span class="key">ownerId</span>: <span class="string"><span class="delimiter">'</span><span class="content">user-123</span><span class="delimiter">'</span></span> }, <span class="string"><span class="delimiter">'</span><span class="content">security</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">userProfile</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">view</span><span class="delimiter">'</span></span>);
+    const decision = ACLClient.decide(snapshot, <span class="predefined-constant">null</span>, <span class="string"><span class="delimiter">'</span><span class="content">security</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">userProfile</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">view</span><span class="delimiter">'</span></span>);
     <span class="keyword">if</span> (decision === <span class="string"><span class="delimiter">'</span><span class="content">ALLOW</span><span class="delimiter">'</span></span>) {
       <span class="comment">// show UI</span>
     } <span class="keyword">else</span> {
@@ -1312,7 +1393,7 @@ snapshot to <code>/check</code> for lists.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_using_in_react">8.2. Using in React</h3>
+<h3 id="_using_in_react">9.2. Using in React</h3>
 <div class="ulist">
 <div class="title">Installation (served by your Quarkus backend)</div>
 <ul>
@@ -1331,7 +1412,7 @@ export default function ProfileButton() {
 
   useEffect(() =&gt; {
     async function run() {
-      const res = await fetch('/permission/check-with-index', {
+      const res = await fetch('/system/permissions/check-with-index', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identity: 'user-123', realm: 'b2bi' })
       });
@@ -1349,7 +1430,7 @@ export default function ProfileButton() {
 </div>
 </div>
 <div class="sect2">
-<h3 id="_using_in_vue">8.3. Using in Vue</h3>
+<h3 id="_using_in_vue">9.3. Using in Vue</h3>
 <div class="listingblock">
 <div class="title">Vue component example</div>
 <div class="content">
@@ -1361,7 +1442,7 @@ export default function ProfileButton() {
 export default {
   data() { return { allowed: false }; },
   async mounted() {
-    const res = await fetch('/permission/check-with-index', {
+    const res = await fetch('/system/permissions/check-with-index', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identity: 'user-123', realm: 'b2bi' })
     });
@@ -1377,14 +1458,15 @@ export default {
 </div>
 </div>
 <div class="sect1">
-<h2 id="_curl_examples">9. cURL Examples</h2>
+<h2 id="_curl_examples">10. cURL Examples</h2>
 <div class="sectionbody">
 <div class="listingblock">
 <div class="title">Server-evaluated check</div>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="bash">curl -sS -X POST \
+  -H &quot;Authorization: Bearer $JWT&quot; \
   -H 'Content-Type: application/json' \
-  http://localhost:8080/permission/check \
+  http://localhost:8080/system/permissions/check \
   -d '{
     &quot;identity&quot;:&quot;user-123&quot;,
     &quot;realm&quot;:&quot;b2bi&quot;,
@@ -1403,8 +1485,9 @@ export default {
 <div class="title">Client-evaluable snapshot</div>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="bash">curl -sS -X POST \
+  -H &quot;Authorization: Bearer $JWT&quot; \
   -H 'Content-Type: application/json' \
-  http://localhost:8080/permission/check-with-index \
+  http://localhost:8080/system/permissions/check-with-index \
   -d '{
     &quot;identity&quot;:&quot;user-123&quot;,
     &quot;realm&quot;:&quot;b2bi&quot;,
@@ -1419,30 +1502,26 @@ export default {
 </div>
 </div>
 <div class="sect1">
-<h2 id="_caching_guidance">10. Caching Guidance</h2>
+<h2 id="_caching_guidance">11. Caching Guidance</h2>
 <div class="sectionbody">
 <div class="ulist">
 <ul>
 <li>
-<p>Clients should cache the <code>/check-with-index</code> response keyed by <code>(identity, realm, version, policyVersion)</code>.</p>
-</li>
-<li>
-<p>Refresh the snapshot when either <code>version</code> or <code>policyVersion</code> changes.</p>
+<p>Clients should cache the <code>/check-with-index</code> response keyed by <code>(identity, realm, applicationId, data domain)</code>
+for a few minutes, and drop it on sign-out. <code>policyVersion</code> is per server and does not track role or
+membership changes, so it is not enough on its own.</p>
 </li>
 </ul>
 </div>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_troubleshooting">11. Troubleshooting</h2>
+<h2 id="_troubleshooting">12. Troubleshooting</h2>
 <div class="sectionbody">
 <div class="ulist">
 <ul>
 <li>
-<p>If <code>requiresServer</code> is <code>true</code> (globally or per-scope), call <code>/check</code> for affected decisions.</p>
-</li>
-<li>
-<p>If no matrix entry is found in any scope fallback, default to <code>DENY</code> for safety.</p>
+<p>A missing matrix entry is a <code>DENY</code>.</p>
 </li>
 <li>
 <p>Ensure <code>effect</code> comparisons are case-insensitive on the client (<code>String(effect).toUpperCase()</code>).</p>
@@ -1455,7 +1534,7 @@ export default {
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-02-06 20:26:34 -0500
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

@@ -984,7 +984,7 @@ endpoints at <code>/admin/bootstrap-packs</code>:</p>
 </ul>
 </div>
 <div class="paragraph">
-<p>These endpoints are protected for <code>admin</code> and <code>system</code> roles.</p>
+<p>These endpoints are protected for <code>admin</code> and <code>system</code> roles. They are part of the control-plane admin surface: building with <code>quantum.system-rest.enabled=false</code> removes the resource.</p>
 </div>
 </div>
 <div class="sect3">
@@ -1002,6 +1002,9 @@ quantum.bootstrap-pack.apply.on-startup=false
 quantum.bootstrap-pack.apply.realms=system-com,mycompany-com,test-com
 quantum.bootstrap-pack.apply.filter=pack-a,pack-b</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>Startup application is off by default (<code>quantum.bootstrap-pack.apply.on-startup=false</code>); the infrastructure itself is on (<code>quantum.bootstrap-pack.enabled=true</code>). When <code>quantum.bootstrap-pack.apply.realms</code> is unset the runner targets the system, default and test realms. In <code>quantum.mode=remote</code> the system realm is skipped, because the control plane owns it.</p>
 </div>
 <div class="paragraph">
 <p>If startup application is enabled, the runner:</p>
@@ -1151,7 +1154,7 @@ The first half is declarative data, while the second half is an operational publ
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

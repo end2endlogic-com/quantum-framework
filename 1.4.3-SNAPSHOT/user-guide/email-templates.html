@@ -538,8 +538,9 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_tenant_scoped_rest_api">1.5. Tenant-scoped REST API</a></li>
 <li><a href="#_onboarding_workflow_integration">1.6. Onboarding workflow integration</a></li>
 <li><a href="#_delivering_email">1.7. Delivering email</a></li>
-<li><a href="#_when_to_use_email_templates">1.8. When to use email templates</a></li>
-<li><a href="#_see_also">1.9. See also</a></li>
+<li><a href="#message-channels-and-locales">1.8. Channels, locales and channel-neutral delivery</a></li>
+<li><a href="#_when_to_use_email_templates">1.9. When to use email templates</a></li>
+<li><a href="#_see_also">1.10. See also</a></li>
 </ul>
 </li>
 </ul>
@@ -765,6 +766,14 @@ RenderedTemplate --&gt; build RenderedEmail --&gt; EmailDeliveryService.deliver(
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>schemaVersion</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Optional version marker for template lifecycle tracking</p></td>
 </tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>parameterNames</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Parameters the email template requires. A channel-neutral send missing any of them is refused (<code>TEMPLATE_PARAMETER_MISSING</code>). Optional.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>variants</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Other channels and locales of the same key; see <a href="#message-channels-and-locales">Channels, locales and channel-neutral delivery</a>. Optional; documents written before channels have none.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -875,6 +884,9 @@ RenderedTemplate rendered = renderService.render(
 </tr>
 </tbody>
 </table>
+<div class="paragraph">
+<p>The resource is mapped to functional area <code>SYSTEM</code>, functional domain <code>EMAIL_TEMPLATE</code>, like the <code>EmailTemplate</code> model. Its endpoints carry the actions <code>LIST</code>, <code>VIEW</code> (get and preview), <code>CREATE</code>, <code>UPDATE</code> and <code>DELETE</code>, so a policy that governs template administration names those actions.</p>
+</div>
 <div class="paragraph">
 <p>Example create request:</p>
 </div>
@@ -1046,7 +1058,102 @@ postmark.default-from-email-address=noreply@yourdomain.com</code></pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_when_to_use_email_templates">1.8. When to use email templates</h4>
+<h4 id="message-channels-and-locales">1.8. Channels, locales and channel-neutral delivery</h4>
+<div class="paragraph">
+<p>The same template key can be sent over email, SMS or WhatsApp, and in several locales. There is still one <code>EmailTemplate</code> document per key (one per purpose, such as <code>auth.magic-link</code>); its own subject/html/text fields are the email template in the default locale, exactly as before. Each entry in <code>variants</code> (a <code>MessageTemplateVariant</code>) adds one channel and locale:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Field</th>
+<th class="tableblock halign-left valign-top">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>channel</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>EMAIL</code>, <code>SMS</code> or <code>WHATSAPP</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>locale</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">BCP 47 tag such as <code>pt-BR</code>; absent for the channel&#8217;s default-locale variant</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>active</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Inactive variants are skipped</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>subjectTemplate</code>, <code>htmlTemplate</code>, <code>textTemplate</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Qute templates for content Quantum renders (email, and SMS providers that take free text)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>providerTemplateId</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Set when the provider holds a pre-approved template (WhatsApp, China SMS); nothing is rendered locally and only the named parameters are sent</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>senderSignature</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Provider-registered sender signature, where the provider requires one</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>parameterNames</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Parameters a send must supply</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>Two active variants with the same channel and locale are refused when resolved; the resolver does not pick one.</p>
+</div>
+<div class="paragraph">
+<p><code>EmailTemplateResolver.resolve(realm, templateKey, channel, locale)</code> tries the realm override in the requested locale and then in its default locale, so a realm&#8217;s own text is never replaced by shipped classpath text. Only when the realm has nothing for the channel (no matching variant and, for email, no content of its own) is the classpath tried, again requested locale first and then the default. The classpath layout adds a channel and an optional locale directory; <code>templates/email/{templateKey}/</code> keeps meaning email in the default locale:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="text">templates/
+  email/auth.magic-link/            subject.txt, body.html, body.txt
+  email/auth.magic-link/pt-BR/      subject.txt, body.html, body.txt
+  sms/auth.magic-link/              body.txt</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The two-argument <code>resolve(realm, templateKey)</code> and <code>EmailTemplateRenderService.render(realm, templateKey, context)</code> are unchanged and never return a variant. A resolver written before channels answers only email in the default locale.</p>
+</div>
+<div class="sect4">
+<h5 id="_sending_through_messagedelivery">Sending through <code>MessageDelivery</code></h5>
+<div class="paragraph">
+<p><code>MessageDelivery.send(MessageRequest)</code> sends one templated message on any channel and returns a <code>DeliveryReceipt</code> (provider id, provider message id, starting status <code>QUEUED</code> or <code>SENT</code>). A <code>MessageRequest</code> carries the realm, a <code>MessageRecipient</code> (channel and address), the template key, parameters, an optional locale, an optional sender and an optional idempotency key.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="java"><span class="annotation">@Inject</span>
+MessageDelivery delivery;
+
+DeliveryReceipt receipt = delivery.send(<span class="keyword">new</span> MessageRequest(
+    realmId,
+    <span class="keyword">new</span> MessageRecipient(MessageChannel.EMAIL, user.getEmail()),
+    <span class="string"><span class="delimiter">&quot;</span><span class="content">password-reset</span><span class="delimiter">&quot;</span></span>,
+    <span class="predefined-type">Map</span>.of(<span class="string"><span class="delimiter">&quot;</span><span class="content">name</span><span class="delimiter">&quot;</span></span>, user.getDisplayName(), <span class="string"><span class="delimiter">&quot;</span><span class="content">resetLink</span><span class="delimiter">&quot;</span></span>, resetUrl),
+    <span class="string"><span class="delimiter">&quot;</span><span class="content">pt-BR</span><span class="delimiter">&quot;</span></span>,
+    <span class="string"><span class="delimiter">&quot;</span><span class="content">noreply@example.com</span><span class="delimiter">&quot;</span></span>,
+    requestId));</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Delivery fails closed. A send that cannot be handed to a provider throws <code>MessageDeliveryException</code> with a <code>reason</code>: <code>NO_ADAPTER</code>, <code>AMBIGUOUS_ADAPTER</code>, <code>CHANNEL_NOT_SUPPORTED</code>, <code>TEMPLATE_NOT_FOUND</code>, <code>TEMPLATE_PARAMETER_MISSING</code>, <code>PROVIDER_TEMPLATE_UNSUPPORTED</code> or <code>DELIVERY_UNAVAILABLE</code>. Through this path <code>PostmarkEmailSender</code> refuses a missing API key or from-address (<code>DELIVERY_UNAVAILABLE</code>) instead of skipping, and returns Postmark&#8217;s <code>MessageID</code> on the receipt. Its <code>deliver(RenderedEmail)</code> method still behaves as described above.</p>
+</div>
+<div class="paragraph">
+<p>The framework&#8217;s default <code>MessageDelivery</code> (<code>ChannelMessageDelivery</code>) sends through the single <code>MessageChannelAdapter</code> bean registered for the recipient&#8217;s channel. The framework ships one adapter, <code>EmailMessageAdapter</code>, which resolves and renders the email template and hands it to the application&#8217;s <code>EmailDeliveryService</code> (Postmark, SMTP or a custom sender). Email providers plug in as an <code>EmailDeliveryService</code>; registering a second EMAIL adapter makes the default refuse email sends (<code>AMBIGUOUS_ADAPTER</code>) until you supply a routing <code>MessageDelivery</code>. SMS and WhatsApp adapters are not part of the open-source framework: an application or extension registers them as <code>MessageChannelAdapter</code> beans. To choose between several providers for one channel (per region, for example), provide your own <code>MessageDelivery</code> bean; it replaces the default.</p>
+</div>
+<div class="paragraph">
+<p>A custom <code>EmailDeliveryService</code> takes part without changes: the default <code>deliverWithReceipt</code> calls <code>deliver</code> and reports <code>QUEUED</code> with no message id. A sender whose <code>deliver</code> can return without sending must override <code>deliverWithReceipt</code> and throw instead.</p>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_when_to_use_email_templates">1.9. When to use email templates</h4>
 <div class="paragraph">
 <p>Use the framework email-template subsystem when:</p>
 </div>
@@ -1078,7 +1185,7 @@ postmark.default-from-email-address=noreply@yourdomain.com</code></pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_see_also">1.9. See also</h4>
+<h4 id="_see_also">1.10. See also</h4>
 <div class="ulist">
 <ul>
 <li>
@@ -1101,7 +1208,7 @@ postmark.default-from-email-address=noreply@yourdomain.com</code></pre>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

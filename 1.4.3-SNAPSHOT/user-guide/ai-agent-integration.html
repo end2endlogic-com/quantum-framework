@@ -529,7 +529,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h1>AI Agent Integration</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-11-15T13:28:44Z</span>
+<span id="revdate">2026-12-11T15:52:14Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -600,7 +600,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_mcp_references">8.7. MCP References</a></li>
 </ul>
 </li>
-<li><a href="#_summary_table">9. Summary Table</a></li>
+<li><a href="#agent-api-summary">9. Summary Table</a></li>
 <li><a href="#_implementation_order">10. Implementation Order</a></li>
 <li><a href="#_security_and_governance">11. Security and Governance</a></li>
 <li><a href="#_references">12. References</a></li>
@@ -611,10 +611,10 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div id="preamble">
 <div class="sectionbody">
 <div class="paragraph">
-<p>This section describes APIs to add to the framework to support AI agent integration, aligned with patterns discussed in agentic enterprise systems (e.g. Palantir AIP: session management, retrieval context, and tools for action-taking agents).</p>
+<p>This section describes the framework APIs that support AI agent integration: tool discovery, schema, query and permission hints, and a unified execute endpoint over the Query Gateway. It began as a design document, so it also describes parts that are not built yet; the <a href="#agent-api-summary">Summary Table</a> states which is which, and each proposed part is marked as a proposal where it is described.</p>
 </div>
 <div class="paragraph">
-<p>Reference: <a href="https://www.youtube.com/watch?v=SePXznjZ-1A">"Agentic Operating System for the Enterprise | Palantir&#8217;s AIP Lead Jack Dobson at AIPCon 6"</a>.</p>
+<p>The implemented agent REST API (<code>/api/agent/*</code>) and the native MCP server live in the <code>quantum-mcp-server</code> module; see <a href="../user-guide/mcp-server-and-client.html">MCP Server and Client</a> for the reference.</p>
 </div>
 </div>
 </div>
@@ -633,13 +633,13 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p><strong>Multi-tenant:</strong> Each tenant (realm) has its own agent configuration and tool instances; tools list and execute are scoped by tenant.</p>
 </li>
 <li>
-<p><strong>Tenant runAs:</strong> Tenant configuration can specify a <code>runAsUserId</code> so tool execution runs under that user&#8217;s security context (PrincipalContext), integrating with the overall security and policy framework.</p>
+<p><strong>Tenant runAs (proposal):</strong> Tenant configuration can specify a <code>runAsUserId</code> so tool execution runs under that user&#8217;s security context (PrincipalContext). The property is read today but not applied; execution runs as the authenticated caller.</p>
 </li>
 <li>
 <p>Provide <strong>retrieval context</strong> (ontology, type schemas) so the agent can build valid requests and inject context into the LLM.</p>
 </li>
 <li>
-<p>Support <strong>session/trace</strong> for audit and multi-turn correlation.</p>
+<p>Support <strong>session/trace</strong> for audit and multi-turn correlation (proposal; the execute request accepts <code>sessionId</code> and <code>traceId</code> but does not use them yet).</p>
 </li>
 </ul>
 </div>
@@ -657,16 +657,16 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div class="ulist">
 <ul>
 <li>
-<p><strong>One set of endpoints</strong> — <code>GET /api/query/rootTypes</code>, <code>POST /api/query/plan</code>, <code>POST /api/query/find</code>, <code>POST /api/query/save</code>, <code>POST /api/query/delete</code>, <code>POST /api/query/deleteMany</code> cover List (rootTypes + find), Read (find), Create/Update (save), and Delete (delete, deleteMany).</p>
+<p><strong>One set of endpoints</strong> — <code>GET /api/query/rootTypes</code>, <code>POST /api/query/plan</code>, <code>POST /api/query/find</code>, <code>POST /api/query/count</code>, <code>POST /api/query/save</code>, <code>POST /api/query/delete</code>, <code>POST /api/query/deleteMany</code> cover List (rootTypes + find), Read (find, count), Create/Update (save), and Delete (delete, deleteMany). <code>POST /api/query/export</code> and <code>POST /api/query/import/{analyze,rows,commit,cancel}</code> add CSV export and import.</p>
 </li>
 <li>
-<p><strong>Type-agnostic</strong> — The gateway accepts a <code>rootType</code> (e.g. <code>Location</code>, <code>Order</code>) and a query or entity body; there is no need for the agent to know or call domain-specific resources (e.g. <code>/orders</code>, <code>/products</code>). The same six operations work for every entity type.</p>
+<p><strong>Type-agnostic</strong> — The gateway accepts a <code>rootType</code> (e.g. <code>Location</code>, <code>Order</code>) and a query or entity body; there is no need for the agent to know or call domain-specific resources (e.g. <code>/orders</code>, <code>/products</code>). The same operations work for every entity type.</p>
 </li>
 <li>
-<p><strong>Single security surface</strong> — One resource (<code>QueryGatewayResource</code>) with one <code>@FunctionalMapping</code> (area/domain) and method-level <code>@FunctionalAction</code>; permission and realm resolution are consistent for all CRUDL.</p>
+<p><strong>Single security surface</strong> — One resource (<code>QueryGatewayResource</code>) with one <code>@FunctionalMapping</code> (area <code>integration</code>, domain <code>query</code>) and method-level <code>@FunctionalAction</code>; permission and realm resolution are consistent for all CRUDL.</p>
 </li>
 <li>
-<p><strong>Simpler agents and bridges</strong> — An AI agent or MCP bridge can implement exactly six tool shapes (rootTypes, plan, find, save, delete, deleteMany) and one base path (<code>/api/query</code>). No need to discover or maintain many REST paths per domain.</p>
+<p><strong>Simpler agents and bridges</strong> — An AI agent or MCP bridge implements one tool shape per gateway operation (twelve in all) and one base path (<code>/api/query</code>). No need to discover or maintain many REST paths per domain.</p>
 </li>
 </ul>
 </div>
@@ -676,7 +676,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div class="ulist">
 <ul>
 <li>
-<p><strong>Tools</strong> — Agent/MCP tools should map directly to gateway operations (query_rootTypes, query_plan, query_find, query_save, query_delete, query_deleteMany). No separate tools per entity or per domain resource.</p>
+<p><strong>Tools</strong> — Agent/MCP tools map directly to gateway operations (query_rootTypes, query_plan, query_find, query_count, query_save, query_delete, query_deleteMany, query_export, and the four query_import_* tools). No separate tools per entity or per domain resource.</p>
 </li>
 <li>
 <p><strong>Schema</strong> — Discovery and schema can be gateway-derived: <code>rootTypes</code> lists available types; optional per-type schema (e.g. <code>GET /api/agent/schema/{rootType}</code>) can be built from the same Morphia metadata the gateway uses.</p>
@@ -715,10 +715,10 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p>The AI client (or your app) connects to an MCP server that is configured to call your Quantum backend (<code>QUANTUM_BASE_URL</code>, <code>QUANTUM_AUTH_TOKEN</code>).</p>
 </li>
 <li>
-<p>The default agent discovery surface exposes twelve gateway tools, including count, export, and the import lifecycle. The LLM chooses <code>query_find</code> and calls it with something like: <code>rootType: "Order"</code>, <code>query: "orderNumber:ORD-8842"</code>, <code>realm: "acme-corp"</code>.</p>
+<p>The default agent discovery surface exposes twelve gateway tools, including count, export, and the import lifecycle. The LLM chooses <code>query_find</code> and calls it with something like: <code>rootType: "Order"</code>, <code>query: "orderNumber:ORD-8842"</code>.</p>
 </li>
 <li>
-<p>The bridge sends <code>POST /api/agent/execute</code> with <code>tool: "query_find"</code> and those <code>arguments</code>. The backend runs the query in the correct realm with your existing security and data scoping.</p>
+<p>The bridge sends <code>POST /api/agent/execute</code> with <code>tool: "query_find"</code> and those <code>arguments</code>. The backend runs the query in the caller&#8217;s effective realm with your existing security and data scoping. A <code>realm</code> argument is optional and cannot select another tenant: for an authenticated caller it must equal that effective realm or the call is refused.</p>
 </li>
 <li>
 <p>The LLM gets back a list of matching orders (or none) and answers: “Order ORD-8842 is Shipped, delivered last Tuesday.”</p>
@@ -744,7 +744,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p>The analyst’s client uses MCP to talk to your bridge. The bridge has already called <code>GET /api/agent/tools</code> and <code>GET /api/agent/schema</code> so the LLM knows there are types like <code>Location</code>, <code>Order</code>, and that it can run <code>query_find</code> with a BIAPI query string.</p>
 </li>
 <li>
-<p>The LLM might first call <code>query_find</code> with <code>rootType: "Location"</code>, <code>query: "region:West &amp;&amp; status:ACTIVE"</code>, <code>realm: "acme-corp"</code>, <code>page: { limit: 50 }</code>.</p>
+<p>The LLM might first call <code>query_find</code> with <code>rootType: "Location"</code>, <code>query: "region:West &amp;&amp; status:ACTIVE"</code>, <code>page: { limit: 50 }</code>.</p>
 </li>
 <li>
 <p>It then calls <code>query_find</code> again for <code>Order</code> with a query that filters by date and optionally by location (if the schema shows how orders link to locations). Your gateway returns rows; the LLM summarizes or charts them.</p>
@@ -790,23 +790,26 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p><strong>Who:</strong> A tenant (e.g. “acme-corp”) has an automated bot that creates or updates records (e.g. syncing from an external system). The bot should run with a fixed service identity for audit and security.</p>
 </div>
 <div class="paragraph">
-<p><strong>Flow:</strong></p>
+<p><strong>Flow today:</strong></p>
 </div>
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p>You configure the tenant: <code>quantum.agent.tenant.acme-corp.runAsUserId=bot-sync@acme-corp</code>, and optionally <code>enabledTools=query_find,query_save</code>, <code>maxFindLimit=100</code>.</p>
+<p>Give the bot its own identity in the tenant&#8217;s realm (for example a service token for <code>bot-sync@acme-corp</code>) and permission rules that allow only the gateway actions it needs.</p>
 </li>
 <li>
-<p>When the MCP bridge (or any client) calls <code>POST /api/agent/execute</code> with <code>arguments.realm: "acme-corp"</code>, the backend loads tenant config and sees <code>runAsUserId</code>. If your app provides a <code>RunAsPrincipalResolver</code>, the backend runs the gateway call <strong>as</strong> <code>bot-sync@acme-corp</code> (that user’s permissions and data scope).</p>
+<p>The MCP bridge (or any client) calls <code>POST /api/agent/execute</code> with that token. The backend runs the gateway call as the authenticated caller, in the caller&#8217;s effective realm, with that identity&#8217;s permissions and data scope.</p>
 </li>
 <li>
-<p>The caller (e.g. an API key for the sync job) only needs permission to call the agent API for that tenant; the actual data access is under the service user. Audit logs can record both caller and runAs user.</p>
+<p>Optionally set <code>quantum.agent.tenant.acme-corp.enabledTools=query_find,query_save</code> so that <code>GET /api/agent/tools?realm=acme-corp</code> lists only those tools. This shapes discovery; it does not restrict execution.</p>
 </li>
 </ol>
 </div>
 <div class="paragraph">
-<p><strong>Why it matters:</strong> Bots and integrations get a clear, tenant-scoped identity and limits without you building separate “bot-only” APIs.</p>
+<p><strong>Proposed (not implemented):</strong> a tenant-level <code>runAsUserId</code>, resolved through a <code>RunAsPrincipalResolver</code> bean, so that a caller with permission to use the agent API runs the gateway call as a configured service user, and a <code>maxFindLimit</code> cap. <code>PropertyTenantAgentConfigResolver</code> already reads <code>quantum.agent.tenant.&lt;realm&gt;.runAsUserId</code> and <code>.maxFindLimit</code>, but <code>AgentExecuteHandler</code> does not apply them.</p>
+</div>
+<div class="paragraph">
+<p><strong>Why it matters:</strong> Bots and integrations get a clear, tenant-scoped identity without you building separate “bot-only” APIs.</p>
 </div>
 </div>
 <div class="sect2">
@@ -861,7 +864,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </ol>
 </div>
 <div class="paragraph">
-<p><strong>Why it matters:</strong> The framework&#8217;s agent tools (query_find, schema) can feed context into an LLM or rule engine; the "suggest" capability is implemented as a domain REST endpoint in the app (psa-app), not as a seventh gateway tool. User acceptance keeps humans in the loop before data is written. The full design is PSA-specific and lives in the psa-app repository: <code>doc/design/regulatory-obligations-agent-design.adoc</code> (Regulatory Obligations — Agent-Driven Suggestions and User Acceptance).</p>
+<p><strong>Why it matters:</strong> The framework&#8217;s agent tools (query_find, schema) can feed context into an LLM or rule engine; the "suggest" capability is implemented as a domain REST endpoint in the app (psa-app), not as an additional gateway tool. User acceptance keeps humans in the loop before data is written. The full design is PSA-specific and lives in the psa-app repository: <code>doc/design/regulatory-obligations-agent-design.adoc</code> (Regulatory Obligations — Agent-Driven Suggestions and User Acceptance).</p>
 </div>
 </div>
 </div>
@@ -937,7 +940,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p>The agent surfaces a hint from <code>didYouKnow</code>: "You can use expand(path) to get a combined result set. Instead of fetching an order and then its customer in a second call, use expand(customer) in the query string. Example: expand(customer) &amp;&amp; status:ACTIVE for rootType Order."</p>
 </li>
 <li>
-<p>The developer (or another agent) can then use <code>query_find</code> with <code>query: "expand(customer) &amp;&amp; status:ACTIVE"</code> and <code>rootType: "Order"</code> to get orders with nested customer objects. If AGGREGATION execution is enabled, the result set looks like: each order has a <code>customer</code> field populated with the related entity.</p>
+<p>The developer (or another agent) can then use <code>query_find</code> with <code>query: "expand(customer) &amp;&amp; status:ACTIVE"</code> and <code>rootType: "Order"</code> to get orders with nested customer objects. If AGGREGATION execution is enabled (<code>feature.queryGateway.execution.enabled=true</code>; it is <code>false</code> by default), the result set looks like: each order has a <code>customer</code> field populated with the related entity.</p>
 </li>
 </ol>
 </div>
@@ -970,6 +973,13 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h3 id="_permission_check_api_single_decision">5.1. Permission check API (single decision)</h3>
 <div class="paragraph">
 <p><strong>Endpoint:</strong> <code>POST /system/permissions/check</code> (see <a href="../user-guide/permissions.html">Permissions</a>).</p>
+</div>
+<div class="paragraph">
+<p>The authenticated agent may inspect its own identity in its request realm.
+Inspecting another identity or realm, or supplying unheld roles, requires the
+system principal or a realm administrator authorized for the target tenants.
+Unauthorized requests return <code>403 PERMISSION_INSPECTION_FORBIDDEN</code>; see
+<a href="../user-guide/permission-resource.html">Permission Resource</a>.</p>
 </div>
 <div class="paragraph">
 <p><strong>Purpose:</strong> Determine whether a given identity (userId or role) is allowed to perform a given action in a given area/functionalDomain. The response includes the <strong>winning rule</strong> that determined the outcome, so when the decision is DENY you can answer "why not? — rule R caused it."</p>
@@ -1021,7 +1031,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p>Map "find on Location" to the Query Gateway: area=<code>integration</code>, functionalDomain=<code>query</code>, action=<code>find</code>.</p>
+<p>Map "find on Location" to the Query Gateway: area=<code>integration</code>, functionalDomain=<code>query</code>, action=<code>find</code>. The caller also needs <code>find</code> (or <code>*</code>) on Location&#8217;s own functional area and domain, whose row rules apply too.</p>
 </li>
 <li>
 <p>Call <code>POST /system/permissions/check</code> with body: <code>{"identity": "ABC", "area": "integration", "functionalDomain": "query", "action": "find", "realm": "defaultRealm"}</code>.</p>
@@ -1035,7 +1045,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div class="sect2">
 <h3 id="_evaluate_api_full_allowdeny_matrix_for_an_identity">5.2. Evaluate API (full allow/deny matrix for an identity)</h3>
 <div class="paragraph">
-<p><strong>Endpoint:</strong> <code>POST /system/permissions/evaluate</code></p>
+<p><strong>Endpoint:</strong> <code>POST /system/permissions/fd/evaluate</code> (optional query parameter <code>useIndex</code>, default <code>true</code>). The <code>checkEndpoint</code>/<code>evaluateEndpoint</code> strings returned by <code>GET /api/agent/permission-hints</code> still name <code>POST /system/permissions/evaluate</code>; the resource path is <code>/system/permissions/fd/evaluate</code>.</p>
 </div>
 <div class="paragraph">
 <p><strong>Purpose:</strong> Get allow/deny decisions for <strong>all</strong> area/functionalDomain/action combinations (or a subset) for a given identity. Use this to compare "what APIs does this scenario need?" with "what does this identity have?" and identify <strong>gaps</strong> for least-privilege.</p>
@@ -1090,7 +1100,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p><strong>Scenario → required APIs</strong> — From the scenario description, list the operations (e.g. "support user must list locations, then find orders for a customer"). Map each to (area, functionalDomain, action): e.g. list locations → integration/query/listRootTypes and integration/query/find with rootType=Location; find orders → integration/query/find with rootType=Order.</p>
 </li>
 <li>
-<p><strong>Current policies</strong> — Call <code>POST /system/permissions/evaluate</code> for the identity that would execute (e.g. <code>support@acme.com</code> or role <code>SUPPORT</code>). You get allow/deny per (area, domain, action), and per-action <code>rule</code> (winning rule name).</p>
+<p><strong>Current policies</strong> — Call <code>POST /system/permissions/fd/evaluate</code> for the identity that would execute (e.g. <code>support@acme.com</code> or role <code>SUPPORT</code>). You get allow/deny per (area, domain, action), and per-action <code>rule</code> (winning rule name).</p>
 </li>
 <li>
 <p><strong>Gaps</strong> — Required (area, domain, action) pairs that are DENY or not present in the allow matrix are gaps. Optionally run <code>POST /system/permissions/check</code> per gap to get <code>winningRuleName</code> for each denial.</p>
@@ -1110,7 +1120,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p><strong>Endpoint:</strong> <code>GET /api/agent/permission-hints</code></p>
 </div>
 <div class="paragraph">
-<p><strong>Purpose:</strong> Return a short description of the check and evaluate APIs, how to map "entity" and "action" to area/functionalDomain/action (e.g. Query Gateway mapping), example check requests, and "did you know" hints so the agent can answer permission questions and suggest rule changes. See the Summary Table and MCP Bridge Configuration for the optional call from the bridge.</p>
+<p><strong>Purpose:</strong> Return a short description of the check and evaluate APIs, how to map "entity" and "action" to area/functionalDomain/action (e.g. Query Gateway mapping), example check requests, and "did you know" hints so the agent can answer permission questions and suggest rule changes. The response fields are <code>checkEndpoint</code>, <code>evaluateEndpoint</code>, <code>areaDomainActionMapping</code>, <code>exampleCheckRequests</code> and <code>didYouKnow</code>. The same content is available to MCP clients as the resource <code>quantum://permission-hints</code>.</p>
 </div>
 </div>
 </div>
@@ -1119,27 +1129,27 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h2 id="multi-tenancy-and-tenant-specific-configuration">6. Multi-Tenancy and Tenant-Specific Configuration</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>Agent integration is <strong>multi-tenant</strong>: each tenant (realm) has its own configuration and tool instances.</p>
+<p>Agent integration is <strong>multi-tenant</strong>: execution is scoped to the caller&#8217;s tenant (realm), and each realm can have its own tool-discovery configuration.</p>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p><strong>Realm scope</strong> — Tools list and execute are scoped by tenant (realm). The effective realm is resolved from the request (e.g. <code>realm</code> query param, <code>arguments.realm</code>, or <code>X-Realm</code> header), then the principal&#8217;s default realm, then configured default.</p>
+<p><strong>Realm scope</strong> — For an authenticated caller, execute runs in the caller&#8217;s effective realm: the principal&#8217;s default realm (which already reflects an accepted <code>X-Realm</code> override), or the principal&#8217;s realm override for the <code>integration</code> area when one is set. <code>arguments.realm</code> is optional and must equal that realm; a different value is refused with HTTP 403. The configured default realm (<code>quantum.realm.testRealm</code>) is used only when no principal is present or rules are explicitly ignored (bootstrap and migration code).</p>
 </li>
 <li>
-<p><strong>Per-tenant configuration</strong> — Each tenant can have:</p>
+<p><strong>Per-tenant configuration</strong> — <code>quantum.agent.tenant.&lt;realm&gt;.*</code> properties, read by <code>PropertyTenantAgentConfigResolver</code> (replaceable with your own <code>TenantAgentConfigResolver</code> bean):</p>
 </li>
 <li>
-<p><em>runAsUserId</em> (optional): The userId to use as the security context when executing agent tools for that tenant. When set, the backend runs the gateway under that user&#8217;s PrincipalContext so that permissions and data scoping apply as that user (same pattern as impersonation). This integrates with the overall security and policy framework.</p>
+<p><em>enabledTools</em> (optional): comma-separated tool names; <code>GET /api/agent/tools?realm=&lt;realm&gt;</code> returns only those tools. Without the <code>realm</code> query parameter, or without this property, all twelve are listed. It filters discovery only; execute does not check it.</p>
 </li>
 <li>
-<p><em>enabledTools</em> (optional): List of tool names enabled for that tenant; GET /api/agent/tools returns only those tools for the requested realm.</p>
+<p><em>runAsUserId</em> (optional, proposal): the userId to use as the security context when executing agent tools for that tenant. Read into <code>TenantAgentConfig</code> but not applied.</p>
 </li>
 <li>
-<p><em>limits</em> (optional): Per-tenant limits (e.g. max find limit).</p>
+<p><em>maxFindLimit</em> (optional, proposal): a per-tenant cap on find results. Read but not applied.</p>
 </li>
 <li>
-<p><strong>Caller permission</strong> — The caller must be allowed to use the agent API for the target tenant; the actual execution runs under the tenant&#8217;s runAs user (if configured) or the caller. Audit logs record both caller and runAs user when runAs is used.</p>
+<p><strong>Caller permission</strong> — Execution always runs as the authenticated caller, so the caller&#8217;s permission rules and data scope decide what a tool call may do.</p>
 </li>
 </ul>
 </div>
@@ -1150,7 +1160,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p><strong>Token consumption and allocation:</strong> Per-tenant token pools can be assigned to different sets of APIs and Tools/LLM configurations for usage-based billing. Record LLM usage (by tenant and runAsUserId) and API call usage (by tenant and caller); allocate token types (API_CALL, LLM_REQUEST, LLM_INPUT_TOKENS, LLM_OUTPUT_TOKENS) scoped to API identifiers and/or tool names and LLM config keys. See <a href="../user-guide/usage-and-token-allocation.html">Usage Metering and Token Allocation</a>.</p>
 </div>
 <div class="paragraph">
-<p>See the implementation design (<code>docs/design/AI_AGENT_INTEGRATION_DESIGN.md</code>) for the data model (e.g. AgentTenantConfig), storage options, and runAs resolution.</p>
+<p>See the implementation design (<code>docs/design/AI_AGENT_INTEGRATION_DESIGN.md</code>) for the proposed data model, storage options, and runAs resolution.</p>
 </div>
 </div>
 </div>
@@ -1166,7 +1176,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p><strong>Endpoint:</strong> <code>GET /api/agent/tools</code>. The default catalog contains the twelve tools below; realm-specific configuration can restrict the returned set.</p>
 </div>
 <div class="paragraph">
-<p><strong>Response shape (conceptual):</strong></p>
+<p><strong>Response shape:</strong> <code>{ "tools": [&#8230;&#8203;], "count": 12 }</code>.</p>
 </div>
 <div class="ulist">
 <ul>
@@ -1198,19 +1208,19 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p><code>query_export</code> — export entities (maps to <code>POST /api/query/export</code>).</p>
 </li>
 <li>
-<p><code>query_import_analyze</code> — analyze CSV for import (maps to <code>POST /api/query/importAnalyze</code>).</p>
+<p><code>query_import_analyze</code> — analyze CSV for import (maps to <code>POST /api/query/import/analyze</code>).</p>
 </li>
 <li>
-<p><code>query_import_rows</code> — list import rows (maps to <code>POST /api/query/importRows</code>).</p>
+<p><code>query_import_rows</code> — list import rows (maps to <code>POST /api/query/import/rows</code>).</p>
 </li>
 <li>
-<p><code>query_import_commit</code> — commit import (maps to <code>POST /api/query/importCommit</code>).</p>
+<p><code>query_import_commit</code> — commit import (maps to <code>POST /api/query/import/commit</code>).</p>
 </li>
 <li>
-<p><code>query_import_cancel</code> — cancel import (maps to <code>POST /api/query/importCancel</code>).</p>
+<p><code>query_import_cancel</code> — cancel import (maps to <code>POST /api/query/import/cancel</code>).</p>
 </li>
 <li>
-<p>Each tool includes: <code>name</code>, <code>description</code> (for the LLM), <code>parameters</code> (JSON Schema for the request body), and optional <code>area</code>/<code>domain</code>/<code>action</code> for permission alignment.</p>
+<p>Each tool includes: <code>name</code>, <code>description</code> (for the LLM), <code>parameters</code> (a list of <code>{ name, type, description }</code> entries, not a JSON Schema), and <code>area</code> (<code>integration</code>) and <code>domain</code> (<code>query</code>) for permission alignment. The entry has no <code>action</code> field; the functional actions are <code>listRootTypes</code>, <code>plan</code>, <code>find</code>, <code>count</code>, <code>save</code>, <code>delete</code>, <code>deleteMany</code>, <code>export</code>, <code>importAnalyze</code>, <code>importRows</code>, <code>importCommit</code> and <code>importCancel</code>.</p>
 </li>
 </ul>
 </div>
@@ -1223,15 +1233,15 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p><code>AgentToolsProvider</code> defines the discovery catalog and <code>AgentExecuteHandler</code> dispatches these gateway operations using their request DTOs.</p>
 </li>
 <li>
-<p>Discovery is not an authorization grant. Each execution still requires the principal to pass the gateway action and realm checks.</p>
+<p>Discovery is not an authorization grant, and the catalog is not filtered by the caller&#8217;s permissions. Each execution still requires the principal to pass the gateway&#8217;s realm and data-scope checks.</p>
 </li>
 <li>
-<p>Response format can align with OpenAI function calling or MCP tool definitions so agents and MCP bridges consume it directly.</p>
+<p>A bridge converts the <code>parameters</code> list into the tool-definition format its client expects (for example an MCP input schema).</p>
 </li>
 </ul>
 </div>
 <div class="paragraph">
-<p><strong>Why:</strong> Agents discover a single CRUDL surface (the gateway) instead of many domain endpoints; aligns with "Tools" in Palantir AIP while keeping integration simple.</p>
+<p><strong>Why:</strong> Agents discover a single CRUDL surface (the gateway) instead of many domain endpoints.</p>
 </div>
 <hr>
 </div>
@@ -1241,18 +1251,18 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p><strong>Purpose:</strong> Expose type schemas (and optional ontology metadata) so the agent can build valid gateway payloads: <code>rootType</code>, <code>query</code>, and entity bodies. All schema is <strong>gateway-derived</strong>—the same types the gateway already uses.</p>
 </div>
 <div class="paragraph">
-<p><strong>Suggested endpoints:</strong></p>
+<p><strong>Endpoints:</strong></p>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p><code>GET /api/agent/schema</code> — list of entity types; <strong>reuse or wrap <code>GET /api/query/rootTypes</code></strong> so there is a single source of truth. Optionally add per-type field metadata (name, type, required).</p>
+<p><code>GET /api/agent/schema</code> — list of entity types. It returns the same response as <code>GET /api/query/rootTypes</code> (<code>rootTypes</code> with <code>className</code>, <code>simpleName</code>, <code>collectionName</code>, and <code>count</code>), so there is a single source of truth.</p>
 </li>
 <li>
-<p><code>GET /api/agent/schema/{rootType}</code> — JSON Schema (or equivalent) for one root type (fields, types, constraints) so the agent can construct valid <code>find</code>/<code>save</code> bodies. Derive from the same Morphia <code>EntityModel</code> the gateway uses.</p>
+<p><code>GET /api/agent/schema/{rootType}</code> — a JSON Schema-like structure for one root type (simple name or fully qualified class name): <code>type</code> (<code>object</code>), <code>title</code> (the simple class name) and <code>properties</code>, one entry per non-static field of the class and its superclasses with a <code>type</code> of <code>string</code>, <code>integer</code>, <code>number</code>, <code>boolean</code>, <code>array</code> or <code>object</code>. It carries no required-field or constraint information. An unknown or ambiguous <code>rootType</code> returns HTTP 400.</p>
 </li>
 <li>
-<p>Optional: <code>GET /api/agent/ontology</code> — high-level ontology summary (entity kinds, relations) for retrieval context; can wrap ontology modules if present, but CRUDL schema stays gateway-centric.</p>
+<p>Proposal (not implemented): <code>GET /api/agent/ontology</code> — a high-level ontology summary (entity kinds, relations) for retrieval context. Over MCP, the <code>query_predicates</code> and <code>query_relationships</code> tools already expose the ontology&#8217;s relation types and an entity&#8217;s edges.</p>
 </li>
 </ul>
 </div>
@@ -1262,7 +1272,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div class="ulist">
 <ul>
 <li>
-<p>Schema should be derived from the same Morphia mapping the gateway uses (e.g. <code>EntityModel</code>, <code>@Property</code>, <code>@Reference</code>); no separate schema store.</p>
+<p><code>SchemaService</code> resolves the type through the same Morphia mapping the gateway uses and reads the fields by reflection; there is no separate schema store.</p>
 </li>
 <li>
 <p>Keep responses concise so they fit in LLM context windows.</p>
@@ -1283,10 +1293,10 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p><strong>Purpose:</strong> Single HTTP entry point for the agent to execute a gateway "tool" by name and arguments, so the agent does not need to know individual gateway paths. The implementation <strong>delegates only to the Query Gateway</strong>.</p>
 </div>
 <div class="paragraph">
-<p><strong>Suggested endpoint:</strong> <code>POST /api/agent/execute</code> (or <code>POST /api/agent/tools/execute</code>).</p>
+<p><strong>Endpoint:</strong> <code>POST /api/agent/execute</code>.</p>
 </div>
 <div class="paragraph">
-<p><strong>Request shape (conceptual):</strong></p>
+<p><strong>Request shape:</strong></p>
 </div>
 <div class="ulist">
 <ul>
@@ -1297,12 +1307,12 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p><code>arguments</code> (or <code>params</code>): JSON object matching the gateway request body for that operation (e.g. <code>rootType</code>, <code>query</code>, <code>page</code> for <code>query_find</code>; <code>rootType</code>, <code>entity</code> for <code>query_save</code>).</p>
 </li>
 <li>
-<p>Optional: <code>sessionId</code>, <code>traceId</code> for audit and multi-turn correlation.</p>
+<p>Optional: <code>sessionId</code>, <code>traceId</code>. They are accepted in the body but not used yet.</p>
 </li>
 </ul>
 </div>
 <div class="paragraph">
-<p><strong>Response:</strong> Same as the underlying gateway operation (e.g. find result, save result, delete result, or error).</p>
+<p><strong>Response:</strong> Same as the underlying gateway operation (e.g. find result, save result, delete result, or error). A missing tool name returns HTTP 400 <code>{"error":"ToolRequired"}</code>; an unknown one returns HTTP 400 <code>{"error":"UnknownTool", "availableTools":[&#8230;&#8203;]}</code>.</p>
 </div>
 <div class="paragraph">
 <p><strong>Implementation notes:</strong></p>
@@ -1310,13 +1320,13 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div class="ulist">
 <ul>
 <li>
-<p><strong>Delegate only to <code>QueryGatewayResource</code></strong> — no branching to domain resources. Map <code>tool</code> to the corresponding gateway method (plan, find, save, delete, deleteMany, rootTypes) and pass <code>arguments</code> as the request body. One integration point, one security surface.</p>
+<p><code>AgentExecuteHandler</code> <strong>delegates only to <code>QueryGatewayResource</code></strong> — no branching to domain resources. It maps <code>tool</code> to the corresponding gateway method and converts <code>arguments</code> to that method&#8217;s request type. One integration point, one security surface.</p>
 </li>
 <li>
-<p>Security: same realm resolution, permission checks (<code>@FunctionalAction</code>), and data scoping as the gateway.</p>
+<p>Security: same realm resolution and row- and field-level data scoping as the gateway. The endpoint itself is <code>@FunctionalAction("execute")</code> in area <code>integration</code>, domain <code>query</code>.</p>
 </li>
 <li>
-<p>Optional: validate <code>tool</code> and <code>arguments</code> against the schema from <code>GET /api/agent/tools</code> to return clear errors.</p>
+<p><code>arguments</code> are not validated against the catalog from <code>GET /api/agent/tools</code>; the gateway&#8217;s own validation applies (for example <code>rootType is required</code>).</p>
 </li>
 </ul>
 </div>
@@ -1327,6 +1337,18 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </div>
 <div class="sect2">
 <h3 id="_4_session_trace_headers_audit_and_multi_turn">7.4. 4. Session / Trace Headers (Audit and Multi-Turn)</h3>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+Proposal. The framework does not read <code>X-Agent-Session-Id</code> or <code>X-Agent-Trace-Id</code> today.
+</td>
+</tr>
+</table>
+</div>
 <div class="paragraph">
 <p><strong>Purpose:</strong> Allow agent runtimes to pass a session and/or trace ID so that all requests belonging to one conversation or run can be correlated and audited.</p>
 </div>
@@ -1366,6 +1388,18 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </div>
 <div class="sect2">
 <h3 id="_5_retrieval_context_endpoint_optional_rag_like">7.5. 5. Retrieval Context Endpoint (Optional, RAG-Like)</h3>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+Proposal. <code>/api/agent/context</code> is not implemented; use <code>query_find</code> for retrieval context today.
+</td>
+</tr>
+</table>
+</div>
 <div class="paragraph">
 <p><strong>Purpose:</strong> Allow the agent to request a chunk of "context" (e.g. entities or ontology neighborhood) to inject into the LLM. Prefer <strong>gateway-based</strong> context where possible.</p>
 </div>
@@ -1422,13 +1456,37 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </div>
 <div class="sect2">
 <h3 id="_how_mcp_maps_to_the_framework_gateway_centric">8.1. How MCP Maps to the Framework (Gateway-Centric)</h3>
-<div class="paragraph">
-<p>| MCP concept | Purpose | Framework equivalent (native or bridge) |
-|-------------|---------|------------------------------------------------|
-| <strong>Tools</strong> | Actions the LLM can call (<code>tools/list</code>, <code>tools/call</code>) | 12+ tools: <code>query_rootTypes</code>, <code>query_plan</code>, <code>query_find</code>, <code>query_save</code>, <code>query_delete</code>, <code>query_deleteMany</code>, <code>query_count</code>, <code>query_export</code>, <code>query_import_*</code> → <code>QueryGatewayResource</code> (or <code>POST /api/agent/execute</code>) |
-| <strong>Resources</strong> | Read-only data for context (<code>resources/list</code>, <code>resources/read</code>) | <code>quantum://schema</code>, <code>quantum://query-hints</code>, <code>quantum://permission-hints</code>. |
-| <strong>Prompts</strong> (optional) | Parameterized prompt templates | Domain prompts that invoke the six gateway tools (e.g. "List active locations", "Find orders for customer X") |</p>
-</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 16.6666%;">
+<col style="width: 33.3333%;">
+<col style="width: 50.0001%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">MCP concept</th>
+<th class="tableblock halign-left valign-top">Purpose</th>
+<th class="tableblock halign-left valign-top">Framework equivalent (native or bridge)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Tools</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Actions the LLM can call (<code>tools/list</code>, <code>tools/call</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Twelve gateway tools: <code>query_rootTypes</code>, <code>query_plan</code>, <code>query_find</code>, <code>query_save</code>, <code>query_delete</code>, <code>query_deleteMany</code>, <code>query_count</code>, <code>query_export</code>, <code>query_import_*</code> → <code>QueryGatewayResource</code> (or <code>POST /api/agent/execute</code>). The native MCP server adds <code>query_relationships</code>, <code>query_predicates</code> and four <code>defect_*</code> tools.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Resources</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Read-only data for context (<code>resources/list</code>, <code>resources/read</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum://schema</code>, <code>quantum://query-hints</code>, <code>quantum://permission-hints</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Prompts</strong> (optional)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Parameterized prompt templates</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">None are defined by the framework. A bridge or application can add domain prompts that invoke the gateway tools (e.g. "List active locations", "Find orders for customer X").</p></td>
+</tr>
+</tbody>
+</table>
 <div class="paragraph">
 <p>MCP uses JSON-RPC over stdio (local) or HTTP (SSE / Streamable HTTP) for remote servers. Cursor and Claude support both; ChatGPT and Gemini can use remote MCP when they support the protocol.</p>
 </div>
@@ -1521,12 +1579,39 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div class="paragraph">
 <p>The bridge must be configured with at least the backend base URL and an auth token. All HTTP requests from the bridge to the backend use these values.</p>
 </div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 20%;">
+<col style="width: 20%;">
+<col style="width: 60%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Variable</th>
+<th class="tableblock halign-left valign-top">Required</th>
+<th class="tableblock halign-left valign-top">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>QUANTUM_BASE_URL</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Yes</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Base URL of the Quantum REST API (e.g. <code><a href="https://your-app.example.com" class="bare">https://your-app.example.com</a></code>). No trailing slash.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>QUANTUM_AUTH_TOKEN</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Yes</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Bearer token for authentication. Sent as <code>Authorization: Bearer &lt;token&gt;</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>QUANTUM_REALM</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">No</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Realm the bridge passes as the <code>realm</code> query parameter of <code>GET /api/agent/tools</code> to get that realm&#8217;s tool list. It need not be added to execute payloads: execution runs in the token&#8217;s effective realm, and a <code>realm</code> argument that differs from it is refused.</p></td>
+</tr>
+</tbody>
+</table>
 <div class="paragraph">
-<p>| Variable | Required | Description |
-|----------|----------|-------------|
-| <code>QUANTUM_BASE_URL</code> | Yes | Base URL of the Quantum REST API (e.g. <code><a href="https://your-app.example.com" class="bare">https://your-app.example.com</a></code>). No trailing slash. |
-| <code>QUANTUM_AUTH_TOKEN</code> | Yes | Bearer token or API key for authentication. Sent as <code>Authorization: Bearer &lt;token&gt;</code> (or as required by the app). |
-| <code>QUANTUM_REALM</code> | No | Default realm for tool calls when the user/agent does not pass <code>realm</code> in arguments. When set, the bridge can add <code>realm</code> to every execute payload. |</p>
+<p>These variables are a convention for a bridge you write; the framework does not ship a bridge and does not read them.</p>
 </div>
 </div>
 <div class="sect3">
@@ -1538,8 +1623,8 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <ul>
 <li>
 <p><strong>MCP <code>tools/list</code></strong> → <code>GET {baseUrl}/api/agent/tools?realm={realm}</code>
-Returns <code>{ "tools": [ { "name", "description", "parameters", "area", "domain", "action" }, &#8230;&#8203; ], "count" }</code>.
-Use optional <code>realm</code> when <code>QUANTUM_REALM</code> is set or the client requests a tenant.</p>
+Returns <code>{ "tools": [ { "name", "description", "parameters", "area", "domain" }, &#8230;&#8203; ], "count" }</code>.
+Use optional <code>realm</code> when <code>QUANTUM_REALM</code> is set, to apply that realm&#8217;s <code>enabledTools</code> filter.</p>
 </li>
 <li>
 <p><strong>MCP <code>tools/call</code></strong> → <code>POST {baseUrl}/api/agent/execute</code>
@@ -1562,7 +1647,7 @@ Returns JSON Schema-like <code>{ "type", "title", "properties", &#8230;&#8203; }
 </ul>
 </div>
 <div class="paragraph">
-<p>All requests must include the auth header (e.g. <code>Authorization: Bearer &lt;QUANTUM_AUTH_TOKEN&gt;</code>). Optional headers for audit: <code>X-Agent-Session-Id</code>, <code>X-Agent-Trace-Id</code>.</p>
+<p>All requests must include the auth header (e.g. <code>Authorization: Bearer &lt;QUANTUM_AUTH_TOKEN&gt;</code>).</p>
 </div>
 </div>
 <div class="sect3">
@@ -1578,11 +1663,11 @@ Authorization: Bearer &lt;token&gt;
 Response 200:
 {
   "tools": [
-    { "name": "query_rootTypes", "description": "...", "parameters": { "type": "object", "properties": {}, "required": [] }, "area": "integration", "domain": "query", "action": "listRootTypes" },
-    { "name": "query_find", "description": "...", "parameters": { ... }, "area": "integration", "domain": "query", "action": "find" },
+    { "name": "query_rootTypes", "description": "List available entity types (root types) that can be used with the gateway", "parameters": [], "area": "integration", "domain": "query" },
+    { "name": "query_plan", "description": "Returns query execution plan (FILTER vs AGGREGATION mode) for a rootType and query", "parameters": [ { "name": "rootType", "type": "string", "description": "Entity type simple or FQCN" }, { "name": "query", "type": "string", "description": "BIAPI query string" } ], "area": "integration", "domain": "query" },
     ...
   ],
-  "count": 6
+  "count": 12
 }</pre>
 </div>
 </div>
@@ -1600,11 +1685,8 @@ Content-Type: application/json
   "arguments": {
     "rootType": "CodeList",
     "query": "refName:ACTIVE",
-    "realm": "my-tenant",
     "page": { "limit": 10, "skip": 0 }
-  },
-  "sessionId": "sess-123",
-  "traceId": "trace-456"
+  }
 }
 
 Response 200: (same as POST /api/query/find; Collection envelope)
@@ -1709,13 +1791,11 @@ Response 200:
 <div class="literalblock">
 <div class="content">
 <pre># Per-tenant agent config (optional)
-quantum.agent.tenant.defaultRealm.runAsUserId=agent-service-user
-quantum.agent.tenant.defaultRealm.enabledTools=query_rootTypes,query_plan,query_find,query_save
-quantum.agent.tenant.defaultRealm.maxFindLimit=100</pre>
+quantum.agent.tenant.defaultRealm.enabledTools=query_rootTypes,query_plan,query_find,query_save</pre>
 </div>
 </div>
 <div class="paragraph">
-<p>The bridge does not need to know these values; the backend applies them when handling <code>/api/agent/tools</code> and <code>/api/agent/execute</code>.</p>
+<p>The bridge does not need to know this value; the backend applies it when handling <code>GET /api/agent/tools?realm=defaultRealm</code>. It does not restrict <code>/api/agent/execute</code> (see <a href="#multi-tenancy-and-tenant-specific-configuration">Multi-Tenancy and Tenant-Specific Configuration</a>).</p>
 </div>
 </div>
 <div class="sect3">
@@ -1735,16 +1815,13 @@ quantum.agent.tenant.defaultRealm.maxFindLimit=100</pre>
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p>Implement the <strong>agent REST APIs</strong> (tools discovery, schema, optional execute) as in the Summary Table.</p>
+<p>The <strong>agent REST APIs</strong> (tools discovery, schema, hints, execute) are implemented; see the <a href="#agent-api-summary">Summary Table</a>.</p>
 </li>
 <li>
-<p>Build and document a <strong>bridge</strong> (Option A): one MCP server that implements tools (and optionally resources) by calling those REST APIs; document base URL and auth env vars.</p>
+<p><strong>Native MCP</strong> (Option A) is implemented by the <code>quantum-mcp-server</code> module.</p>
 </li>
 <li>
-<p>Add <strong>Cursor/Claude config examples</strong> to the framework docs (e.g. in this guide or a dedicated MCP section).</p>
-</li>
-<li>
-<p>Optionally add <strong>native MCP</strong> in the backend (Option B) later for a single-deployment story.</p>
+<p>A <strong>bridge</strong> (Option B) is something you build when you need one: an MCP server that implements tools (and optionally resources) by calling the agent REST APIs, configured with a base URL and an auth token.</p>
 </li>
 </ol>
 </div>
@@ -1778,26 +1855,107 @@ quantum.agent.tenant.defaultRealm.maxFindLimit=100</pre>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_summary_table">9. Summary Table</h2>
+<h2 id="agent-api-summary">9. Summary Table</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p><strong>CRUDL is fully covered by the Query Gateway</strong> (<code>/api/query</code>). The agent APIs below are a thin discovery/schema/execute layer on top of the gateway; they do not introduce a second CRUDL surface or require integration across domain REST resources.</p>
 </div>
-<div class="paragraph">
-<p>| API | Method | Purpose |
-|-----|--------|--------|
-| <code>/api/query/<strong></code> (existing) | GET/POST | <strong>Single integration point:</strong> rootTypes, plan, find, count, save, delete, deleteMany, export, import for all entity types. |
-| <code>/api/agent/tools</code> | GET | Discover the 12+ gateway tools (names, descriptions, parameters); permission-filtered. |
-| <code>/api/agent/schema</code> | GET | List entity types (wrap or reuse <code>GET /api/query/rootTypes</code>) and optional field metadata. |
-| <code>/api/agent/schema/{rootType}</code> | GET | JSON Schema for one root type (gateway-derived Morphia metadata). |
-| <code>/api/agent/query-hints</code> | GET | Query grammar summary, example queries by intent, and "did you know" hints (expand, ontology). |
-| <code>/api/agent/permission-hints</code> | GET | Permission check/evaluate API summary, area/domain/action mapping. |
-| <code>/api/agent/ontology</code> | GET | Optional: ontology summary for retrieval context. |
-| <code>/api/agent/execute</code> | POST | Execute one of the gateway tools by name + arguments (delegate to <code>QueryGatewayResource</code>). |
-| <code>/api/agent/config/</strong></code> | GET/POST/DELETE | CRUD for Agent configuration (LLM reference, prompt context, enabled tools). Realm-scoped. See <a href="../user-guide/mcp-server-and-client.html#agent-config-api">Agent Configuration API</a>. |
-| <code>/api/agent/context</code> | POST/GET | Optional: retrieval context (gateway find or optional ontology). |
-| (headers) | - | <code>X-Agent-Session-Id</code>, <code>X-Agent-Trace-Id</code> for audit and multi-turn. |</p>
-</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 50%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">API</th>
+<th class="tableblock halign-left valign-top">Method</th>
+<th class="tableblock halign-left valign-top">Status</th>
+<th class="tableblock halign-left valign-top">Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/api/query/*</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">GET/POST</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implemented</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Single integration point:</strong> rootTypes, plan, find, count, save, delete, deleteMany, export, import for all entity types.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/api/agent/tools</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">GET</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implemented</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Discover the twelve gateway tools (names, descriptions, parameters). Optional <code>realm</code> query parameter applies that realm&#8217;s <code>enabledTools</code> filter. Not filtered by the caller&#8217;s permissions.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/api/agent/schema</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">GET</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implemented</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">List entity types (same response as <code>GET /api/query/rootTypes</code>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/api/agent/schema/{rootType}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">GET</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implemented</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">JSON Schema-like field list for one root type.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/api/agent/query-hints</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">GET</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implemented</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Query grammar summary, example queries by intent, and "did you know" hints (expand, ontology).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/api/agent/permission-hints</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">GET</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implemented</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Permission check/evaluate API summary, area/domain/action mapping.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/api/agent/execute</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">POST</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implemented</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Execute one of the gateway tools by name + arguments (delegates to <code>QueryGatewayResource</code>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/api/agent/config/*</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">GET/POST/DELETE</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implemented</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">CRUD for Agent configuration (LLM reference, prompt context, enabled tools). Realm-scoped; stored, not applied by the framework. See <a href="../user-guide/mcp-server-and-client.html#agent-config-api">Agent Configuration API</a>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/mcp</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">JSON-RPC</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implemented</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Native MCP server (<code>quantum-mcp-server</code>): 18 tools and three resources.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/api/agent/ontology</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">GET</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Proposal</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ontology summary for retrieval context.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/api/agent/context</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">POST/GET</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Proposal</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Retrieval context (gateway find or optional ontology).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">(headers)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">-</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Proposal</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>X-Agent-Session-Id</code>, <code>X-Agent-Trace-Id</code> for audit and multi-turn.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Tenant <code>runAsUserId</code>, <code>maxFindLimit</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">-</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Proposal</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Properties are read; execution does not apply them.</p></td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
 <div class="sect1">
@@ -1809,13 +1967,13 @@ quantum.agent.tenant.defaultRealm.maxFindLimit=100</pre>
 <p><strong>Treat the gateway as the single CRUDL integration point</strong> — agents and MCP use only <code>/api/query</code> (and optional agent layer) for CRUDL; no per-domain REST integration.</p>
 </li>
 <li>
-<p><strong>Tools discovery</strong> (<code>GET /api/agent/tools</code>) — enumerate the six gateway operations; enables agents to know what they can call.</p>
+<p><strong>Tools discovery</strong> (<code>GET /api/agent/tools</code>) — enumerate the twelve gateway operations; enables agents to know what they can call.</p>
 </li>
 <li>
 <p><strong>Schema for agents</strong> (<code>GET /api/agent/schema</code>, <code>GET /api/agent/schema/{rootType}</code>) — gateway-derived from <code>rootTypes</code> and Morphia metadata.</p>
 </li>
 <li>
-<p><strong>Session/trace headers</strong> — low effort, high value for audit and debugging.</p>
+<p><strong>Session/trace headers</strong> — not built yet; low effort, high value for audit and debugging.</p>
 </li>
 <li>
 <p><strong>Unified execute</strong> (<code>POST /api/agent/execute</code>) — delegate only to <code>QueryGatewayResource</code>.</p>
@@ -1824,9 +1982,12 @@ quantum.agent.tenant.defaultRealm.maxFindLimit=100</pre>
 <p><strong>Agent configuration</strong> (<code>/api/agent/config/*</code>) — CRUD for Agent entities (LLM ref, prompt context, tool filter); realm-scoped.</p>
 </li>
 <li>
-<p><strong>Retrieval context</strong> (<code>POST /api/agent/context</code>) and <strong>ontology summary</strong> — optional; prefer gateway find for context.</p>
+<p><strong>Retrieval context</strong> (<code>POST /api/agent/context</code>) and <strong>ontology summary</strong> — not built yet; optional; prefer gateway find for context.</p>
 </li>
 </ol>
+</div>
+<div class="paragraph">
+<p>Steps 1-3, 5 and 6 are implemented.</p>
 </div>
 </div>
 </div>
@@ -1836,16 +1997,19 @@ quantum.agent.tenant.defaultRealm.maxFindLimit=100</pre>
 <div class="ulist">
 <ul>
 <li>
-<p>All new agent endpoints delegate to the <strong>Query Gateway</strong> for CRUDL; they use the same security filter, realm resolution, and data scoping as <code>QueryGatewayResource</code>.</p>
+<p>All agent endpoints require an authenticated caller (<code>@Authenticated</code> on <code>AgentResource</code>) and delegate to the <strong>Query Gateway</strong> for CRUDL; they use the same realm resolution and data scoping as <code>QueryGatewayResource</code>.</p>
 </li>
 <li>
-<p>Tools discovery lists only the six gateway tools and only if the current principal is allowed (e.g. integration/query area and corresponding action).</p>
+<p>The gateway fails closed: without an established <code>PrincipalContext</code> and <code>ResourceContext</code> it refuses the request (<code>SecurityContextMissing</code>) rather than run an unscoped query.</p>
 </li>
 <li>
-<p>Unified execute must not bypass <code>@FunctionalAction</code> or permission checks; it calls the same gateway logic—no delegation to domain resources for CRUDL.</p>
+<p>Tools discovery lists the twelve gateway tools (or a realm&#8217;s <code>enabledTools</code> subset). The list is static and is not filtered by the caller&#8217;s permissions. The agent endpoints declare the functional actions <code>listTools</code>, <code>listSchema</code>, <code>getSchema</code>, <code>getQueryHints</code>, <code>getPermissionHints</code> and <code>execute</code> in area <code>integration</code>, domain <code>query</code>, so permission rules can target them.</p>
 </li>
 <li>
-<p>Prefer existing patterns: <code>PrincipalContext</code>, <code>SecurityContext</code>, and optional <code>X-Realm</code> for tenant isolation.</p>
+<p>Unified execute calls the same gateway logic as the REST gateway—no delegation to domain resources for CRUDL.</p>
+</li>
+<li>
+<p>Prefer existing patterns: <code>PrincipalContext</code>, <code>SecurityContext</code>, and the principal&#8217;s realm for tenant isolation.</p>
 </li>
 </ul>
 </div>
@@ -1863,13 +2027,7 @@ quantum.agent.tenant.defaultRealm.maxFindLimit=100</pre>
 <p><strong>Implementation design:</strong> <code>docs/design/AI_AGENT_INTEGRATION_DESIGN.md</code> in the framework repo — API specs, DTOs, backend classes, MCP bridge, implementation phases, and testing strategy.</p>
 </li>
 <li>
-<p>Palantir Foundry – Use AIP Agents through Foundry APIs: <a href="https://palantir.com/docs/foundry/agent-studio/foundry-apis/" class="bare">https://palantir.com/docs/foundry/agent-studio/foundry-apis/</a></p>
-</li>
-<li>
-<p>AIP Agent Studio overview: <a href="https://www.palantir.com/docs/foundry/agent-studio/overview" class="bare">https://www.palantir.com/docs/foundry/agent-studio/overview</a></p>
-</li>
-<li>
-<p>Video: <a href="https://www.youtube.com/watch?v=SePXznjZ-1A">"Agentic Operating System for the Enterprise | Palantir&#8217;s AIP Lead Jack Dobson at AIPCon 6"</a></p>
+<p><strong>Reference:</strong> <a href="../user-guide/mcp-server-and-client.html">MCP Server and Client</a> — tools, resources, agent REST API and configuration as implemented.</p>
 </li>
 </ul>
 </div>
@@ -1879,7 +2037,7 @@ quantum.agent.tenant.defaultRealm.maxFindLimit=100</pre>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

@@ -541,12 +541,11 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <ul class="sectlevel3">
 <li><a href="#_single_reference_expandcustomer">1.7.1. Single reference: expand(customer)</a></li>
 <li><a href="#_array_of_references_expanditems_product">1.7.2. Array of references: expand(items[*].product)</a></li>
-<li><a href="#_nested_arrays_expandpatient_visits_diagnoses">1.7.3. Nested arrays: expand(patient.visits[<strong>].diagnoses[</strong>])</a></li>
-<li><a href="#_multi_hop_reference_traversal_chains_expandhop1_expandhop1_hop2">1.7.4. Multi-Hop Reference Traversal Chains: expand(hop1) &amp;&amp; expand(hop1.hop2)</a></li>
-<li><a href="#_when_is_aggregation_used_vs_filter">1.7.5. When is AGGREGATION used vs FILTER?</a></li>
+<li><a href="#_multi_hop_reference_traversal_chains_expandhop1_expandhop1_hop2">1.7.3. Multi-Hop Reference Traversal Chains: expand(hop1) &amp;&amp; expand(hop1.hop2)</a></li>
+<li><a href="#_when_is_aggregation_used_vs_filter">1.7.4. When is AGGREGATION used vs FILTER?</a></li>
 </ul>
 </li>
-<li><a href="#_expanding_a_named_relation_expandrelation">1.8. Expanding a named relation: expand(@relation)</a></li>
+<li><a href="#expand-relation">1.8. Expanding a named relation: expand(@relation)</a></li>
 </ul>
 </li>
 </ul>
@@ -557,8 +556,8 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h2 id="query-expansion">1. Relationship hydration with expand(path)</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>This section documents the new relationship traversal and hydration capability added to the BIAPI query language.
-It preserves backward compatibility and introduces no SQL-like syntax.</p>
+<p>This section documents relationship traversal and hydration in the BIAPI query language: <code>expand(path)</code>, which follows a reference field, and <code>expand(@relation)</code>, which follows a named ontology relation.
+Hydration means that the related document is fetched and placed in the result row. Queries without <code>expand(&#8230;&#8203;)</code> behave as before, and no SQL-like syntax is introduced.</p>
 </div>
 <div class="sect2">
 <h3 id="_how_it_works">1.1. How it works</h3>
@@ -574,10 +573,10 @@ It preserves backward compatibility and introduces no SQL-like syntax.</p>
 <p>In FILTER mode, the system converts the query to a Morphia Filter and queries a single MongoDB collection.</p>
 </li>
 <li>
-<p>In AGGREGATION mode, the system constructs an aggregation pipeline (with $lookup, $unwind, etc.) to materialize related documents. Execution may be guarded by a feature flag in the QueryGatewayResource.</p>
+<p>In AGGREGATION mode, the system constructs an aggregation pipeline with one <code>$lookup</code> per expand path to materialize related documents. Through the REST gateway, execution is guarded by the feature flag <code>feature.queryGateway.execution.enabled</code>, which is <code>false</code> by default; while it is off, <code>POST /api/query/find</code> answers an expand query with HTTP 501.</p>
 </li>
 <li>
-<p>Projection can be applied at the root and per expansion using fields:[+/-] syntax. Unknown projection paths are hard errors.</p>
+<p>A root projection can be applied with the fields:[+/-] directive. Unknown projection paths are hard errors.</p>
 </li>
 </ul>
 </div>
@@ -598,8 +597,16 @@ It preserves backward compatibility and introduces no SQL-like syntax.</p>
 <div class="sect2">
 <h3 id="_what_is_expandpath">1.2. What is expand(path)?</h3>
 <div class="paragraph">
-<p>Use expand(path) to hydrate properties that are modeled as EntityReference or ontology-annotated relations.
-The path is dot-based and may include array wildcards [*] between segments.</p>
+<p>Use expand(path) to hydrate a property that is modeled as an <code>EntityReference</code> (the framework&#8217;s stored reference to another entity). The field must also declare its target with <code>@ReferenceTarget</code>, which tells the planner which collection and model the reference points to:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="java"><span class="annotation">@ReferenceTarget</span>(target = MultiHopOrder.class, collection = <span class="string"><span class="delimiter">&quot;</span><span class="content">multihop_orders</span><span class="delimiter">&quot;</span></span>)
+<span class="directive">protected</span> EntityReference orderRef;</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The path is dot-based and may include array wildcards [*] between segments.</p>
 </div>
 <div class="ulist">
 <ul>
@@ -607,60 +614,74 @@ The path is dot-based and may include array wildcards [*] between segments.</p>
 <p>Single reference: expand(customer)</p>
 </li>
 <li>
-<p>Array of references: expand(items[*].product)</p>
+<p>A reference reached through an earlier expand: expand(orderRef) &amp;&amp; expand(orderRef.supplierRef)</p>
 </li>
 <li>
-<p>Nested arrays: expand(patient.visits[<strong>].diagnoses[</strong>])</p>
+<p>Array of references: expand(items[*].product)</p>
 </li>
 </ul>
 </div>
 <div class="paragraph">
-<p>Expansion is a query-time operation: the related document(s) are materialized and embedded at the specified path in the result.</p>
+<p>Expansion is a query-time operation: the related document replaces the stored reference at the specified path in the result. Nothing is written back.</p>
+</div>
+<div class="paragraph">
+<p>A path that is not an <code>EntityReference</code> field, or whose field has no <code>@ReferenceTarget(target = &#8230;&#8203;)</code>, is rejected (HTTP 400 <code>InvalidQuery</code> from <code>POST /api/query/find</code>). To follow an ontology relation instead of a reference field, use <a href="#expand-relation">Expanding a named relation: expand(@relation)</a>.</p>
 </div>
 </div>
 <div class="sect2">
 <h3 id="_filtering_related_entities_inline">1.3. Filtering related entities (inline)</h3>
 <div class="paragraph">
-<p>Continue to use your existing filter primitives in the same query string to filter the root collection.
-Filtering on related entities will be supported via either:</p>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p>Inline path blocks: path { key:value, key2:^[v1,v2] }</p>
-</li>
-<li>
-<p>Or filters inside expand(&#8230;&#8203;): expand(customer, status:active)</p>
-</li>
-</ul>
+<p>Continue to use your existing filter primitives in the same query string to filter the root collection.</p>
 </div>
 <div class="paragraph">
-<p>Note: In v1, parsing of expand(path) is enabled; related-entity filters inside expand and inline path blocks will be introduced with the planner/compiler work.</p>
+<p>Filtering on related entities inside the query is not supported. The grammar accepts only a path inside <code>expand(&#8230;&#8203;)</code>: forms such as <code>expand(customer, status:active)</code> or an inline block <code>items[*].product{ active:true }</code> are syntax errors. Which related documents are returned is decided by the caller&#8217;s row policy on the target type, not by the query.</p>
+</div>
+<div class="paragraph">
+<p>To restrict the root rows by a relationship, use the ontology operators <code>hasEdge(&#8230;&#8203;)</code> and <code>hasIncomingEdge(&#8230;&#8203;)</code>; see <a href="../user-guide/query-language.html#ontology-query-language">Expressing Ontology Constraints in Queries</a>.</p>
 </div>
 </div>
 <div class="sect2">
 <h3 id="_projection_with_fields">1.4. Projection with fields:[+/-]</h3>
 <div class="paragraph">
-<p>A unified projection syntax can be used both at the root and per expansion.</p>
+<p>A projection directive can be applied to the root documents of an expand query.</p>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p>Inclusion mode: fields:[+_id,+total,+customer.name]</p>
+<p>Inclusion mode: fields:[+_id,+total,+customer]</p>
 </li>
 <li>
 <p>Exclusion mode: fields:[-internalNotes,-secret]</p>
 </li>
-<li>
-<p>Inside expand: expand(customer, fields:[+name,+tier,-ssn])</p>
-</li>
 </ul>
 </div>
 <div class="paragraph">
-<p>Rules:
-- If any + appears → include only those paths, then apply - as carve-outs.
-- If only - appears → include all by default and remove listed paths.
-- _id keeps current default behavior unless explicitly set.</p>
+<p>Rules:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>If any + appears → include only those paths, then apply - as carve-outs. An entry with neither sign counts as an include.</p>
+</li>
+<li>
+<p>If only - appears → include all by default and remove listed paths.</p>
+</li>
+<li>
+<p>_id is kept unless explicitly excluded.</p>
+</li>
+<li>
+<p>Paths are checked against the root model; an unknown path fails the request.</p>
+</li>
+<li>
+<p>The directive is handled by the planner in AGGREGATION mode only. It is not part of the filter grammar, so a query with <code>fields:[&#8230;&#8203;]</code> and no <code>expand(&#8230;&#8203;)</code> is rejected as a syntax error.</p>
+</li>
+<li>
+<p>A projection inside expand, such as <code>expand(customer, fields:[+name])</code>, is not supported. Fields of a related document are removed only by the caller&#8217;s field policy on the target type.</p>
+</li>
+<li>
+<p>The projection never widens what field policy allows: the gateway removes the root type&#8217;s policy-excluded fields in a final stage, after the projection.</p>
+</li>
+</ul>
 </div>
 </div>
 <div class="sect2">
@@ -668,37 +689,37 @@ Filtering on related entities will be supported via either:</p>
 <div class="ulist">
 <ul>
 <li>
-<p>Hydrate a single reference and keep a few fields</p>
+<p>Hydrate a single reference and keep a few root fields</p>
 </li>
 </ul>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code>q = &quot;realm:acme &amp;&amp; expand(customer, fields:[+name,+tier]) &amp;&amp; fields:[+_id,+total,+customer.name]&quot;</code></pre>
+<pre class="CodeRay highlight"><code>q = &quot;expand(customer) &amp;&amp; status:active &amp;&amp; fields:[+_id,+total,+customer]&quot;</code></pre>
 </div>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p>Hydrate array of product references inside line items, filter to active products, project a couple of fields</p>
+<p>Hydrate a reference and filter the root with a wildcard (from the gateway&#8217;s integration tests, root type <code>UserProfile</code>)</p>
 </li>
 </ul>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code>q = &quot;expand(items[*].product, active:true, fields:[+sku,+title]) &amp;&amp; fields:[+_id,+items.product.sku]&quot;</code></pre>
+<pre class="CodeRay highlight"><code>q = &quot;expand(credentialUserIdPasswordRef) &amp;&amp; email:*agg-user*&quot;</code></pre>
 </div>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p>Filter by a related product without projecting it (inline block form)</p>
+<p>Hydrate two hops</p>
 </li>
 </ul>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code>q = &quot;items[*].product{ active:true, sku:^[A123,B456] } &amp;&amp; fields:[+_id,+total]&quot;</code></pre>
+<pre class="CodeRay highlight"><code>q = &quot;expand(orderRef) &amp;&amp; expand(orderRef.supplierRef) &amp;&amp; customerName:Cust-1&quot;</code></pre>
 </div>
 </div>
 </div>
@@ -707,13 +728,28 @@ Filtering on related entities will be supported via either:</p>
 <div class="ulist">
 <ul>
 <li>
-<p>Backward compatible: if no expand(&#8230;&#8203;) or related-path filters are present, queries run as they do today (single-collection).</p>
+<p>Backward compatible: if no expand(&#8230;&#8203;) is present, queries run as they do today (single-collection).</p>
 </li>
 <li>
-<p>Depth for nested paths is bounded; on mixed array/object hops, traversal stops at the first non-reference boundary.</p>
+<p>A multi-hop path needs one expand per hop, parent first: <code>expand(orderRef) &amp;&amp; expand(orderRef.supplierRef)</code>. Each hop looks up the id stored in the reference at that path, so the parent must already be hydrated.</p>
+</li>
+<li>
+<p>Paging and sorting apply to the root rows, before any lookup.</p>
+</li>
+<li>
+<p>Every hop must be governable: the target must be a model collection whose row and field policy can be resolved for the caller, otherwise the query is refused (HTTP 403 <code>ExpandPolicyUnresolved</code>) and nothing runs.</p>
+</li>
+<li>
+<p>A reference whose target the caller may not see, or that points into another tenant, comes back as <code>null</code>; the response does not reveal whether the target exists.</p>
 </li>
 <li>
 <p>Unknown projection paths are hard errors (the request fails with a clear message).</p>
+</li>
+<li>
+<p><code>expand(&#8230;&#8203;)</code> cannot be used with <code>count</code> or <code>deleteMany</code>; both reject it with HTTP 400 (<code>InvalidQuery</code>).</p>
+</li>
+<li>
+<p>Array paths with <code>[<strong>]</code> are accepted by the grammar and reported by the planner. Single references and multi-hop chains are covered by the framework&#8217;s integration tests; array expansion is not, so verify it against your own model before relying on it. Nested array paths such as <code>visits[</strong>].diagnoses[*]</code> parse, but the compiler handles one array level.</p>
 </li>
 </ul>
 </div>
@@ -724,7 +760,7 @@ Filtering on related entities will be supported via either:</p>
 <div class="sect2">
 <h3 id="aggregation-examples">1.7. Aggregation examples: what expand(&#8230;&#8203;) compiles to</h3>
 <div class="paragraph">
-<p>This section shows typical MongoDB aggregation stages the planner emits when expand(path) is present. Exact collection names and field names depend on your model mapping. If the collection cannot be resolved at plan-time, the planner will emit a placeholder from: "<em>unknown</em>"; the REST gateway returns HTTP 422 on execution in that case.</p>
+<p>This section shows the MongoDB aggregation stages the compiler (<code>MongoAggregationCompiler</code>) emits when expand(path) is present. Collection names and field names depend on your model mapping. The examples show the pipeline as the REST gateway runs it, with the caller&#8217;s policies included; the concrete policy documents depend on your rules, so they are shown here as a tenant match.</p>
 </div>
 <div class="paragraph">
 <p>Tip: You can inspect the chosen mode and expand paths with POST /api/query/plan. See <a href="../user-guide/planner-and-query-gateway.html#query-gateway-rest">QueryGateway REST endpoints</a>.</p>
@@ -736,25 +772,34 @@ Filtering on related entities will be supported via either:</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code>q = &quot;status:active &amp;&amp; expand(customer, fields:[+name,+tier]) &amp;&amp; fields:[+_id,+total,+customer]&quot;</code></pre>
+<pre class="CodeRay highlight"><code>q = &quot;status:active &amp;&amp; expand(customer) &amp;&amp; fields:[+_id,+total,+customer]&quot;</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>Typical pipeline skeleton</p>
+<p>Pipeline</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="json">[
+  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$match</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">dataDomain.tenantId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">acme</span><span class="delimiter">&quot;</span></span> } },
   { <span class="key"><span class="delimiter">&quot;</span><span class="content">$match</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">status</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">active</span><span class="delimiter">&quot;</span></span> } },
+  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$limit</span><span class="delimiter">&quot;</span></span>: <span class="integer">10</span> },
   { <span class="key"><span class="delimiter">&quot;</span><span class="content">$lookup</span><span class="delimiter">&quot;</span></span>: {
       <span class="key"><span class="delimiter">&quot;</span><span class="content">from</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">customers</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">localField</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">customerId</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">foreignField</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">_id</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">let</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">id</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$customer.entityId</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">tenant</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$dataDomain.tenantId</span><span class="delimiter">&quot;</span></span> },
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">pipeline</span><span class="delimiter">&quot;</span></span>: [
+        { <span class="key"><span class="delimiter">&quot;</span><span class="content">$match</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$expr</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$and</span><span class="delimiter">&quot;</span></span>: [
+            { <span class="key"><span class="delimiter">&quot;</span><span class="content">$eq</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">$_id</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">$$id</span><span class="delimiter">&quot;</span></span>] },
+            { <span class="key"><span class="delimiter">&quot;</span><span class="content">$eq</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">$dataDomain.tenantId</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">$$tenant</span><span class="delimiter">&quot;</span></span>] }
+        ] } } },
+        { <span class="key"><span class="delimiter">&quot;</span><span class="content">$match</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">dataDomain.tenantId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">acme</span><span class="delimiter">&quot;</span></span> } },
+        { <span class="key"><span class="delimiter">&quot;</span><span class="content">$project</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">ssn</span><span class="delimiter">&quot;</span></span>: <span class="integer">0</span> } }
+      ],
       <span class="key"><span class="delimiter">&quot;</span><span class="content">as</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">__exp_customer</span><span class="delimiter">&quot;</span></span>
   }},
-  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$unwind</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">path</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$__exp_customer</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">preserveNullAndEmptyArrays</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span> }},
-  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$set</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">customer</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$__exp_customer</span><span class="delimiter">&quot;</span></span> }},
-  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$project</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">_id</span><span class="delimiter">&quot;</span></span>: <span class="integer">1</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">total</span><span class="delimiter">&quot;</span></span>: <span class="integer">1</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">customer</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">name</span><span class="delimiter">&quot;</span></span>: <span class="integer">1</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">tier</span><span class="delimiter">&quot;</span></span>: <span class="integer">1</span> } } }
+  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$set</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">customer</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$first</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$__exp_customer</span><span class="delimiter">&quot;</span></span> } } },
+  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$project</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">__exp_customer</span><span class="delimiter">&quot;</span></span>: <span class="integer">0</span> } },
+  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$project</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">_id</span><span class="delimiter">&quot;</span></span>: <span class="integer">1</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">total</span><span class="delimiter">&quot;</span></span>: <span class="integer">1</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">customer</span><span class="delimiter">&quot;</span></span>: <span class="integer">1</span> } }
 ]</code></pre>
 </div>
 </div>
@@ -771,9 +816,32 @@ Filtering on related entities will be supported via either:</p>
 </div>
 </div>
 <div class="paragraph">
-<p>Notes
-- The intermediate field __exp_customer is an internal staging alias; the planner may omit it in future.
-- Per-expansion projection fields:[+name,+tier] narrows the embedded document via $project.</p>
+<p>Notes</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>The first <code>$match</code> is the root row policy (DataDomain scope and rule filters), added by the gateway. The second is the caller&#8217;s own filter.</p>
+</li>
+<li>
+<p><code>$sort</code>, <code>$skip</code> and <code>$limit</code> come from the request&#8217;s <code>sort</code> and <code>page</code> and run before the lookup. A <code>$limit</code> is added only when <code>page.limit</code> is sent.</p>
+</li>
+<li>
+<p>The lookup is correlated: <code>let</code> binds the id stored in the reference (<code>&lt;path&gt;.entityId</code>) and the root document&#8217;s tenant; the inner <code>$expr</code> matches both.</p>
+</li>
+<li>
+<p>The inner <code>$match</code> is the target&#8217;s row policy and the inner <code>$project</code> removes the target&#8217;s policy-excluded fields (<code>ssn</code> here is an example of such a field). Both are present only when the policy has something to add.</p>
+</li>
+<li>
+<p>The intermediate field <code><em>_exp</em>&lt;path&gt;</code> (dots replaced by underscores) is an internal staging alias; it is removed again.</p>
+</li>
+<li>
+<p><code>$first</code> yields no value when the lookup matched nothing, so the reference field is absent (read as <code>null</code>) in that row.</p>
+</li>
+<li>
+<p>When the root type has policy-excluded fields, the gateway appends a final <code>$project</code> that removes them, after the <code>fields:[&#8230;&#8203;]</code> projection.</p>
+</li>
+</ul>
 </div>
 </div>
 <div class="sect3">
@@ -783,109 +851,30 @@ Filtering on related entities will be supported via either:</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code>q = &quot;expand(items[*].product, fields:[+sku,+title]) &amp;&amp; fields:[+_id,+items.product]&quot;</code></pre>
+<pre class="CodeRay highlight"><code>q = &quot;expand(items[*].product)&quot;</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>Typical pipeline patterns (two common strategies)</p>
+<p>For a path with <code>[*]</code> the compiler binds the list of referenced ids (<code>let: { "ids": &#8230;&#8203; }</code>), matches them with <code>$in</code> in the inner pipeline under the same target policy, and then rebuilds the array with a <code>$set</code> / <code>$map</code> over the first path segment that merges each element with its looked-up document under the last segment. The array order is kept and no <code>$unwind</code> or <code>$group</code> is used.</p>
 </div>
 <div class="paragraph">
-<p>1) Unwind-and-regroup (easy to read)</p>
+<p>Caveats</p>
 </div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="json">[
-  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$unwind</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">path</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$items</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">preserveNullAndEmptyArrays</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span> }},
-  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$lookup</span><span class="delimiter">&quot;</span></span>: {
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">from</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">products</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">localField</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">items.productId</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">foreignField</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">_id</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">as</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">__exp_product</span><span class="delimiter">&quot;</span></span>
-  }},
-  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$unwind</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">path</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$__exp_product</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">preserveNullAndEmptyArrays</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span> }},
-  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$set</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">items.product</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$__exp_product</span><span class="delimiter">&quot;</span></span> }},
-  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$group</span><span class="delimiter">&quot;</span></span>: {
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">_id</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$_id</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">doc</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$first</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$$ROOT</span><span class="delimiter">&quot;</span></span> },
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">items</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$push</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$items</span><span class="delimiter">&quot;</span></span> }
-  }},
-  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$replaceRoot</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">newRoot</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$mergeObjects</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">$doc</span><span class="delimiter">&quot;</span></span>, { <span class="key"><span class="delimiter">&quot;</span><span class="content">items</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$items</span><span class="delimiter">&quot;</span></span> }] } }},
-  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$project</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">_id</span><span class="delimiter">&quot;</span></span>: <span class="integer">1</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">items.product</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">sku</span><span class="delimiter">&quot;</span></span>: <span class="integer">1</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">title</span><span class="delimiter">&quot;</span></span>: <span class="integer">1</span> } } }
-]</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>2) Map-with-lookup (keeps array order without grouping; requires $lookup with pipeline + $map)</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="json">[
-  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$set</span><span class="delimiter">&quot;</span></span>: {
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">items</span><span class="delimiter">&quot;</span></span>: {
-        <span class="key"><span class="delimiter">&quot;</span><span class="content">$map</span><span class="delimiter">&quot;</span></span>: {
-          <span class="key"><span class="delimiter">&quot;</span><span class="content">input</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$items</span><span class="delimiter">&quot;</span></span>,
-          <span class="key"><span class="delimiter">&quot;</span><span class="content">as</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">it</span><span class="delimiter">&quot;</span></span>,
-          <span class="key"><span class="delimiter">&quot;</span><span class="content">in</span><span class="delimiter">&quot;</span></span>: {
-            <span class="key"><span class="delimiter">&quot;</span><span class="content">$let</span><span class="delimiter">&quot;</span></span>: {
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">vars</span><span class="delimiter">&quot;</span></span>: {
-                <span class="key"><span class="delimiter">&quot;</span><span class="content">p</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$first</span><span class="delimiter">&quot;</span></span>: {
-                  <span class="key"><span class="delimiter">&quot;</span><span class="content">$lookup</span><span class="delimiter">&quot;</span></span>: {
-                    <span class="key"><span class="delimiter">&quot;</span><span class="content">from</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">products</span><span class="delimiter">&quot;</span></span>,
-                    <span class="key"><span class="delimiter">&quot;</span><span class="content">let</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">pid</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$$it.productId</span><span class="delimiter">&quot;</span></span> },
-                    <span class="key"><span class="delimiter">&quot;</span><span class="content">pipeline</span><span class="delimiter">&quot;</span></span>: [ { <span class="key"><span class="delimiter">&quot;</span><span class="content">$match</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$expr</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$eq</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">$_id</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">$$pid</span><span class="delimiter">&quot;</span></span>] } } } ],
-                    <span class="key"><span class="delimiter">&quot;</span><span class="content">as</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">p</span><span class="delimiter">&quot;</span></span>
-                  }
-                }}
-              },
-              <span class="key"><span class="delimiter">&quot;</span><span class="content">in</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$mergeObjects</span><span class="delimiter">&quot;</span></span>: [ <span class="string"><span class="delimiter">&quot;</span><span class="content">$$it</span><span class="delimiter">&quot;</span></span>, { <span class="key"><span class="delimiter">&quot;</span><span class="content">product</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$p</span><span class="delimiter">&quot;</span></span> } ] }
-            }
-          }
-        }
-      }
-  }},
-  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$project</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">_id</span><span class="delimiter">&quot;</span></span>: <span class="integer">1</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">items.product</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">sku</span><span class="delimiter">&quot;</span></span>: <span class="integer">1</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">title</span><span class="delimiter">&quot;</span></span>: <span class="integer">1</span> } } }
-]</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Notes
-- The actual compiler may choose either strategy based on simplicity; behavior is equivalent for most cases.
-- Null or missing productId yields product: null due to preserveNullAndEmptyArrays.</p>
+<div class="ulist">
+<ul>
+<li>
+<p>As noted under Semantics and limits, array expansion is not covered by the framework&#8217;s integration tests in this release.</p>
+</li>
+<li>
+<p>For very large arrays, prefer targeted filtering of the root before expansion to reduce fan-out.</p>
+</li>
+</ul>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_nested_arrays_expandpatient_visits_diagnoses">1.7.3. Nested arrays: expand(patient.visits[<strong>].diagnoses[</strong>])</h4>
+<h4 id="_multi_hop_reference_traversal_chains_expandhop1_expandhop1_hop2">1.7.3. Multi-Hop Reference Traversal Chains: expand(hop1) &amp;&amp; expand(hop1.hop2)</h4>
 <div class="paragraph">
-<p>Query</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code>q = &quot;expand(patient.visits[*].diagnoses[*]) &amp;&amp; fields:[+_id,+patient.visits.diagnoses]&quot;</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Typical staged pipeline (high level)</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code>1. $lookup patient -&gt; __exp_patient; $set patient
-2. $unwind visits (preserveNullAndEmptyArrays)
-3. $unwind visits.diagnoses
-4. $lookup diagnosis -&gt; set visits.diagnoses[*]
-5. $group back by root _id while reconstructing visits and diagnoses arrays in original order
-6. optional $project to constrain fields</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Caveats
-- Depth and mixed object/array hops are bounded; traversal stops at a non-reference boundary.
-- For very large arrays, prefer targeted filtering before expansion to reduce fan-out.</p>
-</div>
-</div>
-<div class="sect3">
-<h4 id="_multi_hop_reference_traversal_chains_expandhop1_expandhop1_hop2">1.7.4. Multi-Hop Reference Traversal Chains: expand(hop1) &amp;&amp; expand(hop1.hop2)</h4>
-<div class="paragraph">
-<p>Multiple relationship hops can be chained together using standard logical conjunction (<code>&amp;&amp;</code>). For example, traversing from a Customer to their Orders, and from each Order to its Supplier:</p>
+<p>Multiple relationship hops can be chained together using standard logical conjunction (<code>&amp;&amp;</code>). For example, traversing from a Customer to its Order, and from the Order to its Supplier:</p>
 </div>
 <div class="paragraph">
 <p>Query</p>
@@ -899,34 +888,43 @@ Filtering on related entities will be supported via either:</p>
 <p>Pipeline Architecture with Inner-Pipeline Pushdown</p>
 </div>
 <div class="paragraph">
-<p>Instead of simple uncorrelated lookups, the compiler generates correlated <code>$lookup</code> stages with dedicated inner pipelines:</p>
+<p>The compiler generates one correlated <code>$lookup</code> stage per hop, each with its own inner pipeline. The second hop reads the reference inside the document the first hop put in place:</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="json">[
-  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$match</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">dataDomain.tenantId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">acme</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">customerName</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">Cust-1</span><span class="delimiter">&quot;</span></span> } },
+  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$match</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">dataDomain.tenantId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">acme</span><span class="delimiter">&quot;</span></span> } },
+  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$match</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">customerName</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">Cust-1</span><span class="delimiter">&quot;</span></span> } },
   { <span class="key"><span class="delimiter">&quot;</span><span class="content">$lookup</span><span class="delimiter">&quot;</span></span>: {
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">from</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">orders</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">let</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">ref_id</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$orderRef._id</span><span class="delimiter">&quot;</span></span> },
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">from</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">multihop_orders</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">let</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">id</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$orderRef.entityId</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">tenant</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$dataDomain.tenantId</span><span class="delimiter">&quot;</span></span> },
       <span class="key"><span class="delimiter">&quot;</span><span class="content">pipeline</span><span class="delimiter">&quot;</span></span>: [
-        { <span class="key"><span class="delimiter">&quot;</span><span class="content">$match</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$expr</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$eq</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">$_id</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">$$ref_id</span><span class="delimiter">&quot;</span></span>] } } },
+        { <span class="key"><span class="delimiter">&quot;</span><span class="content">$match</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$expr</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$and</span><span class="delimiter">&quot;</span></span>: [
+            { <span class="key"><span class="delimiter">&quot;</span><span class="content">$eq</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">$_id</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">$$id</span><span class="delimiter">&quot;</span></span>] },
+            { <span class="key"><span class="delimiter">&quot;</span><span class="content">$eq</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">$dataDomain.tenantId</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">$$tenant</span><span class="delimiter">&quot;</span></span>] }
+        ] } } },
         { <span class="key"><span class="delimiter">&quot;</span><span class="content">$match</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">dataDomain.tenantId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">acme</span><span class="delimiter">&quot;</span></span> } },
         { <span class="key"><span class="delimiter">&quot;</span><span class="content">$project</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">secretDiscount</span><span class="delimiter">&quot;</span></span>: <span class="integer">0</span> } }
       ],
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">as</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">orderRef</span><span class="delimiter">&quot;</span></span>
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">as</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">__exp_orderRef</span><span class="delimiter">&quot;</span></span>
   }},
-  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$unwind</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">path</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$orderRef</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">preserveNullAndEmptyArrays</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span> } },
+  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$set</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">orderRef</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$first</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$__exp_orderRef</span><span class="delimiter">&quot;</span></span> } } },
+  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$project</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">__exp_orderRef</span><span class="delimiter">&quot;</span></span>: <span class="integer">0</span> } },
   { <span class="key"><span class="delimiter">&quot;</span><span class="content">$lookup</span><span class="delimiter">&quot;</span></span>: {
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">from</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">suppliers</span><span class="delimiter">&quot;</span></span>,
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">let</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">ref_id</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$orderRef.supplierRef._id</span><span class="delimiter">&quot;</span></span> },
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">from</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">multihop_suppliers</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">let</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">id</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$orderRef.supplierRef.entityId</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">tenant</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$dataDomain.tenantId</span><span class="delimiter">&quot;</span></span> },
       <span class="key"><span class="delimiter">&quot;</span><span class="content">pipeline</span><span class="delimiter">&quot;</span></span>: [
-        { <span class="key"><span class="delimiter">&quot;</span><span class="content">$match</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$expr</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$eq</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">$_id</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">$$ref_id</span><span class="delimiter">&quot;</span></span>] } } },
+        { <span class="key"><span class="delimiter">&quot;</span><span class="content">$match</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$expr</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$and</span><span class="delimiter">&quot;</span></span>: [
+            { <span class="key"><span class="delimiter">&quot;</span><span class="content">$eq</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">$_id</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">$$id</span><span class="delimiter">&quot;</span></span>] },
+            { <span class="key"><span class="delimiter">&quot;</span><span class="content">$eq</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">$dataDomain.tenantId</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">$$tenant</span><span class="delimiter">&quot;</span></span>] }
+        ] } } },
         { <span class="key"><span class="delimiter">&quot;</span><span class="content">$match</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">dataDomain.tenantId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">acme</span><span class="delimiter">&quot;</span></span> } },
-        { <span class="key"><span class="delimiter">&quot;</span><span class="content">$project</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">costMargin</span><span class="delimiter">&quot;</span></span>: <span class="integer">0</span> } }
+        { <span class="key"><span class="delimiter">&quot;</span><span class="content">$project</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">wholesaleCost</span><span class="delimiter">&quot;</span></span>: <span class="integer">0</span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">taxId</span><span class="delimiter">&quot;</span></span>: <span class="integer">0</span> } }
       ],
-      <span class="key"><span class="delimiter">&quot;</span><span class="content">as</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">orderRef.supplierRef</span><span class="delimiter">&quot;</span></span>
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">as</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">__exp_orderRef_supplierRef</span><span class="delimiter">&quot;</span></span>
   }},
-  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$unwind</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">path</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$orderRef.supplierRef</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">preserveNullAndEmptyArrays</span><span class="delimiter">&quot;</span></span>: <span class="value">true</span> } }
+  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$set</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">orderRef.supplierRef</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">$first</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">$__exp_orderRef_supplierRef</span><span class="delimiter">&quot;</span></span> } } },
+  { <span class="key"><span class="delimiter">&quot;</span><span class="content">$project</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">__exp_orderRef_supplierRef</span><span class="delimiter">&quot;</span></span>: <span class="integer">0</span> } }
 ]</code></pre>
 </div>
 </div>
@@ -936,36 +934,39 @@ Filtering on related entities will be supported via either:</p>
 <div class="ulist">
 <ul>
 <li>
-<p><strong>Per-Stage Row Security</strong>: Each inner pipeline injects a <code>$match</code> stage enforcing target collection <code>DataDomain</code> constraints and rule filters.</p>
+<p><strong>Per-Stage Row Security</strong>: Each inner pipeline carries a <code>$match</code> with the target collection&#8217;s row policy: the rules of the request&#8217;s functional area and the rules of the target&#8217;s own functional area together.</p>
 </li>
 <li>
-<p><strong>Monotonic Restriction Accumulation</strong>: Security restrictions strictly accumulate. Upstream constraints are preserved and compounded down the traversal tree, preventing privilege escalation.</p>
+<p><strong>Tenant Correlation</strong>: Each lookup also requires the target&#8217;s <code>dataDomain.tenantId</code> to equal the root document&#8217;s.</p>
 </li>
 <li>
-<p><strong>Cross-Tenant Pruning</strong>: If an entity reference points across tenant boundaries or to a document forbidden by target security rules, the inner pipeline produces 0 matches, evaluating to <code>null</code> or <code>[]</code> without leaking document existence.</p>
+<p><strong>Pruning</strong>: If a reference points across tenant boundaries or to a document the target policy hides, the inner pipeline produces 0 matches and the field is <code>null</code>, without leaking that the document exists. A later hop under a pruned field is <code>null</code> as well.</p>
 </li>
 <li>
 <p><strong>Field Exclusions (<code>$project</code>)</strong>: Target entity field exclusions defined in <code>RuleContext</code> are pushed down into each inner pipeline so sensitive fields never leave MongoDB.</p>
+</li>
+<li>
+<p><strong>Fail Closed</strong>: The gateway refuses the query (HTTP 403 <code>ExpandPolicyUnresolved</code>) when a hop&#8217;s policy cannot be resolved, or when a compiled <code>$lookup</code> does not carry its target&#8217;s row filter.</p>
 </li>
 </ul>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_when_is_aggregation_used_vs_filter">1.7.5. When is AGGREGATION used vs FILTER?</h4>
+<h4 id="_when_is_aggregation_used_vs_filter">1.7.4. When is AGGREGATION used vs FILTER?</h4>
 <div class="ulist">
 <ul>
 <li>
 <p>FILTER: no expand(&#8230;&#8203;). Planner returns a Morphia Filter and the gateway executes find with dev.morphia.query.Query.</p>
 </li>
 <li>
-<p>AGGREGATION: one or more expand(&#8230;&#8203;) or expand(@relation). Planner returns an aggregation pipeline with per-stage $lookup inner pipelines, $unwind, and $project stages. Execution requires <code>feature.queryGateway.execution.enabled=true</code>; otherwise, POST /api/query/find returns HTTP 501. If any $lookup.from is "<em>unknown</em>", execution returns HTTP 422.</p>
+<p>AGGREGATION: one or more expand(&#8230;&#8203;) or expand(@relation). Planner returns an aggregation pipeline with one <code>$lookup</code> (with an inner pipeline), <code>$set</code> and <code>$project</code> per expand path. Execution requires <code>feature.queryGateway.execution.enabled=true</code>; otherwise, POST /api/query/find returns HTTP 501.</p>
 </li>
 </ul>
 </div>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_expanding_a_named_relation_expandrelation">1.8. Expanding a named relation: expand(@relation)</h3>
+<h3 id="expand-relation">1.8. Expanding a named relation: expand(@relation)</h3>
 <div class="paragraph">
 <p><code>expand(path)</code> follows reference fields. <code>expand(@relation)</code> follows a relation of the ontology by
 name instead, whatever its derivation: an asserted edge, an inverse, a sub-property or a property
@@ -973,8 +974,14 @@ chain. The leading <code>@</code> marks the relation; it is not a field path. Bo
 </div>
 <div class="listingblock">
 <div class="content">
-<pre>expand(@hasShipment) &amp;&amp; expand(customer) &amp;&amp; status:active</pre>
+<pre class="CodeRay highlight"><code>expand(@hasShipment) &amp;&amp; expand(customer) &amp;&amp; status:active</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>A relation expand alone also selects AGGREGATION mode, so through the REST gateway it needs
+<code>feature.queryGateway.execution.enabled=true</code> like any other expand. The ontology module
+(<code>quantum-ontology-mongo</code>) must be installed; without it the expand is refused with
+<code>expand_not_available</code>.</p>
 </div>
 <div class="paragraph">
 <p>Each row of the page gets the relation&#8217;s targets under <code>_rel.&lt;relation&gt;</code>: a list, or a single
@@ -1059,7 +1066,9 @@ rows. Every REST surface answers:</p>
 </tbody>
 </table>
 <div class="paragraph">
-<p>The body is <code>{"error": "RelationExpandRefused", "code": &#8230;&#8203;, "relation": &#8230;&#8203;, "message": &#8230;&#8203;}</code>.
+<p>The body is <code>{"error": "RelationExpandRefused", "code": &#8230;&#8203;, "message": &#8230;&#8203;, "relation": &#8230;&#8203;}</code>;
+<code>relation</code> is omitted when the refusal is not about one relation. Each row must keep its <code>_id</code>:
+do not exclude it in a <code>fields:[&#8230;&#8203;]</code> projection of a relation expand.
 Repository callers (<code>getSecuredAggregationDocuments</code>) get a <code>RelationExpansionException</code> with the
 same codes; <code>RelationExpansionExceptionMapper</code> gives any resource that lets it through the same
 status and body. <code>POST /api/query/plan</code> lists the relations under <code>relationExpands</code>, apart from
@@ -1072,7 +1081,7 @@ status and body. <code>POST /api/query/plan</code> lists the relations under <co
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-11-10 20:39:55 -0500
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

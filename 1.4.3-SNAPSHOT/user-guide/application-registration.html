@@ -529,7 +529,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h1>Application Registration</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-11-15T13:28:44Z</span>
+<span id="revdate">2026-12-11T15:52:14Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -569,6 +569,36 @@ An application announces itself to its environment at startup, and the environme
 <p>This is an <strong>optional</strong> capability.
 The framework defines the contract and never the control plane: with registration disabled, which is the default, nothing here runs and the framework starts exactly as it does without it.</p>
 </div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p>Three things share the word "application" and are separate:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Application registration</strong> (this page): a running service announces itself to its environment at startup. It is infrastructure and grants nothing.</p>
+</li>
+<li>
+<p><strong>Application declaration</strong>: the <code>Application</code> record in which an application declares its roles, tenancy and vocabulary (see <a href="../user-guide/identity-and-membership.html#application-declarations">Application declarations</a>).</p>
+</li>
+<li>
+<p><strong>Application access</strong>: installs and bindings (<code>ApplicationInstall</code>, <code>UserAppRole</code>) that say which tenants and users may use an application (see <a href="../user-guide/tenant-models.html#application-bindings">Application bindings</a>).</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The <code>/onboarding/registrationRequest</code> endpoints and the <code>ApplicationRegistration</code> model belong to tenant onboarding and are unrelated to this SPI.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
 </div>
 </div>
 <div class="sect1">
@@ -585,6 +615,12 @@ quantum.application-registration.application-id=my-app
 quantum.application-registration.environment=production
 quantum.application-registration.realms=my-app-P1,my-app-P2</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p><code>application-version</code> is optional (<code>quantum.application-registration.application-version</code>); when unset the version is sent as <code>unspecified</code>, so set it if a new build should register again (the version is part of the fingerprint below). <code>realms</code> lists the realms the application requires.</p>
+</div>
+<div class="paragraph">
+<p><code>quantum.application-registration.application-id</code> is read even when registration is disabled: it is the fallback for the receiving application id of the remote principal source when <code>quantum.security.session.application-id</code> is unset (see <a href="../user-guide/auth.html#remote-principal-source">Remote principal source</a>).</p>
 </div>
 <div class="paragraph">
 <p><code>provider</code> selects the implementation.
@@ -826,7 +862,7 @@ Deciding what a given severity gates is the consuming control plane&#8217;s call
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>

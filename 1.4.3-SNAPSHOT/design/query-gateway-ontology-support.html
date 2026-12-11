@@ -440,7 +440,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <h1>Query Gateway Ontology Support — Design</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-11-15T13:28:44Z</span>
+<span id="revdate">2026-12-11T15:52:14Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -492,14 +492,16 @@ than running ungoverned. <code>delete</code> ANDs the <code>_id</code> filter wi
 entity outside the caller&#8217;s DataDomain returns HTTP 404 (no row-existence leak).</p>
 </div>
 <div class="paragraph">
-<p><strong>AGGREGATION/expand still ungoverned (501-gated):</strong> The <code>expand(&#8230;&#8203;)</code> / AGGREGATION path
-is NOT yet governed and is intentionally gated. <code>POST /api/query/find</code> returns HTTP 501
-for an AGGREGATION-mode query even when <code>feature.queryGateway.execution.enabled=true</code>,
-because a leading secured <code>$match</code> stage and an <code>excludedFields</code> <code>$project</code> have not yet
-been wired into the aggregation pipeline. <code>count</code> and <code>deleteMany</code> reject <code>expand(&#8230;&#8203;)</code>
-with HTTP 400 (<code>InvalidQuery</code>). Re-enabling governed aggregation execution is the
-tracked follow-up below; see also
-<a href="../user-guide/planner-and-query-gateway.html#query-gateway-governance">Planner and QueryGateway: row- and field-level governance</a>.</p>
+<p><strong>Aggregation execution (status on <code>1.4.3-SNAPSHOT</code>):</strong> <code>POST /api/query/find</code> executes an
+AGGREGATION-mode query (one that uses <code>expand(&#8230;&#8203;)</code>) when
+<code>feature.queryGateway.execution.enabled=true</code>. The property defaults to <code>false</code>; the gateway then
+answers HTTP 501 with error <code>NotImplemented</code>. Before it plans the query the gateway resolves a
+policy for each expand stage, and it refuses the query when a stage&#8217;s policy cannot be resolved.
+An earlier revision of this note said the aggregation path was ungoverned and always answered 501;
+that is no longer the case. See
+<a href="../user-guide/planner-and-query-gateway.html#query-gateway-governance">Planner and QueryGateway: row- and field-level governance</a>
+for current behaviour. The sections below are the original design analysis and describe the code
+as it was before the work was done.</p>
 </div>
 <div class="paragraph">
 <p>This document describes how to add ontology support to the Query Gateway API (<code>POST /api/query/find</code>, <code>POST /api/query/plan</code>, and related endpoints) so that callers can use ontology edge predicates (<code>hasEdge</code>, <code>hasOutgoingEdge</code>, <code>hasIncomingEdge</code>, and optionally <code>hasEdgeAny</code>, <code>notHasEdge</code>) in the query string and get correct, tenant-scoped results.</p>
@@ -934,7 +936,7 @@ tracked follow-up below; see also
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-10-25 05:10:59 -0400
+Last updated 2026-12-11 15:52:07 UTC
 </div>
 </div>
 </body>
