@@ -51,6 +51,9 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
    @Inject
    SecurityUtils securityUtils;
 
+   @Inject
+   com.e2eq.framework.security.runtime.PolicyBaselineReporter baselineReporter;
+
    protected PolicyResource (PolicyRepo repo) {
       super(repo);
    }
@@ -83,7 +86,14 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
       io.quarkus.logging.Log.infof("PolicyResource: policy saved (refName=%s), refreshing rule context for realm=%s",
           saved.getRefName(), effectiveRealm);
       ruleContext.reloadFromRepo(effectiveRealm);
+      addBaselineWarnings(saved, effectiveRealm);
       return saved;
+   }
+
+   void addBaselineWarnings(Policy saved, String effectiveRealm) {
+      if (baselineReporter != null && baselineReporter.enabled()) {
+         saved.setWarnings(baselineReporter.report(() -> repo.getAllList(effectiveRealm)));
+      }
    }
 
    /**
