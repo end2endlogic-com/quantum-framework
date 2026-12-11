@@ -529,7 +529,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h1>Quantum Framework Documentation</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-12-11T15:52:14Z</span>
+<span id="revdate">2026-12-11T18:25:34Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -786,7 +786,12 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_rule_structure_illustrative">22.5. Rule Structure (Illustrative)</a></li>
 <li><a href="#_matching_algorithm">22.6. Matching Algorithm</a></li>
 <li><a href="#_priorities">22.7. Priorities</a></li>
-<li><a href="#_grant_based_vs_deny_based_rule_sets">22.8. Grant-based vs Deny-based Rule Sets</a></li>
+<li><a href="#_grant_based_vs_deny_based_rule_sets">22.8. Grant-based vs Deny-based Rule Sets</a>
+<ul class="sectlevel3">
+<li><a href="#_declared_baseline_opt_in_reporting_f1">22.8.1. Declared baseline (opt-in reporting, F1)</a></li>
+<li><a href="#_writing_a_policy_set">22.8.2. Writing a policy set</a></li>
+</ul>
+</li>
 <li><a href="#_row_filter_computation_data_scoping">22.9. Row Filter Computation (Data Scoping)</a>
 <ul class="sectlevel3">
 <li><a href="#_the_pipeline">22.9.1. The pipeline</a></li>
@@ -13234,26 +13239,7 @@ Ontology- and label-aware policy helpers are available to postconditionScript wh
   <span class="key">postconditionScript</span>:
   <span class="key">effect</span>: <span class="string"><span class="content">ALLOW</span></span>
   <span class="key">priority</span>: <span class="string"><span class="content">300</span></span>
-  <span class="key">finalRule</span>: <span class="string"><span class="content">false</span></span>
-
-- <span class="string"><span class="content">name: default-deny</span></span>
-  <span class="key">description</span>: <span class="string"><span class="content">Fallback deny when nothing else matches</span></span>
-  <span class="key">securityURI</span>:
-    <span class="key">header</span>:
-      <span class="key">identity</span>: <span class="string"><span class="content">'*'</span></span>
-      <span class="key">area</span>: <span class="string"><span class="content">'*'</span></span>
-      <span class="key">functionalDomain</span>: <span class="string"><span class="content">'*'</span></span>
-      <span class="key">action</span>: <span class="string"><span class="content">'*'</span></span>
-    <span class="key">body</span>:
-      <span class="key">realm</span>: <span class="string"><span class="content">'*'</span></span>
-      <span class="key">accountNumber</span>: <span class="string"><span class="content">'*'</span></span>
-      <span class="key">tenantId</span>: <span class="string"><span class="content">'*'</span></span>
-      <span class="key">dataSegment</span>: <span class="string"><span class="content">'*'</span></span>
-      <span class="key">ownerId</span>: <span class="string"><span class="content">'*'</span></span>
-      <span class="key">resourceId</span>: <span class="string"><span class="content">'*'</span></span>
-  <span class="key">effect</span>: <span class="string"><span class="content">DENY</span></span>
-  <span class="key">priority</span>: <span class="string"><span class="content">10000</span></span>
-  <span class="key">finalRule</span>: <span class="string"><span class="content">true</span></span></code></pre>
+  <span class="key">finalRule</span>: <span class="string"><span class="content">false</span></span></code></pre>
 </div>
 </div>
 <div class="ulist">
@@ -13370,7 +13356,7 @@ Ontology- and label-aware policy helpers are available to postconditionScript wh
 <div class="ulist">
 <ul>
 <li>
-<p>Lower integer = higher priority. Example: priority 1 overrides priority 10.</p>
+<p>Lower integers run first. The LAST matching rule wins unless an earlier matching <code>finalRule: true</code> stops evaluation. Priority 1 alone does not override priority 10.</p>
 </li>
 <li>
 <p>Use tight scopes with low priority for critical protections (e.g., denies), and broader ALLOWs with higher numeric priority.</p>
@@ -13388,7 +13374,7 @@ Ontology- and label-aware policy helpers are available to postconditionScript wh
 <p>500–999: standard ALLOW policies</p>
 </li>
 <li>
-<p>1000+: defaults and catch-alls</p>
+<p>1000+: broad, explicitly scoped rules (not a substitute for a baseline)</p>
 </li>
 </ul>
 </div>
@@ -13417,47 +13403,109 @@ Ontology- and label-aware policy helpers are available to postconditionScript wh
 </li>
 </ul>
 </div>
+<div class="sect3">
+<h4 id="_declared_baseline_opt_in_reporting_f1">22.8.1. Declared baseline (opt-in reporting, F1)</h4>
 <div class="paragraph">
-<p>Example defaults:</p>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p>Grant-based (recommended):</p>
-</li>
-</ul>
+<p>A baseline is a separate policy document, not a priority-10000 final catch-all.
+A late catch-all overrides earlier non-final rules; it is not a no-match default.
+Declare the application&#8217;s starting posture explicitly:</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="yaml">- <span class="string"><span class="content">name: default-deny</span></span>
-  <span class="key">priority</span>: <span class="string"><span class="content">10000</span></span>
-  <span class="key">securityURI</span>:
-    <span class="key">header</span>: <span class="string"><span class="content">{ identity: '*', area: '*', functionalDomain: '*', action: '*' }</span></span>
-    <span class="key">body</span>:   <span class="string"><span class="content">{ realm: '*', accountNumber: '*', tenantId: '*', dataSegment: '*', ownerId: '*', resourceId: '*'}</span></span>
-  <span class="key">effect</span>: <span class="string"><span class="content">DENY</span></span>
-  <span class="key">finalRule</span>: <span class="string"><span class="content">true</span></span></code></pre>
-</div>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p>Deny-based (use with caution):</p>
-</li>
-</ul>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="yaml">- <span class="string"><span class="content">name: default-allow</span></span>
-  <span class="key">priority</span>: <span class="string"><span class="content">10000</span></span>
-  <span class="key">securityURI</span>:
-    <span class="key">header</span>: <span class="string"><span class="content">{ identity: '*', area: '*', functionalDomain: '*', action: '*' }</span></span>
-    <span class="key">body</span>:   <span class="string"><span class="content">{ realm: '*', accountNumber: '*', tenantId: '*', dataSegment: '*', ownerId: '*', resourceId: '*'}</span></span>
-  <span class="key">effect</span>: <span class="string"><span class="content">ALLOW</span></span>
-  <span class="key">finalRule</span>: <span class="string"><span class="content">true</span></span></code></pre>
+<pre class="CodeRay highlight"><code data-lang="json">{
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">refName</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">my-app.baseline</span><span class="delimiter">&quot;</span></span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">applicationId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">my-app</span><span class="delimiter">&quot;</span></span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">realmRefName</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">principalId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">kind</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">BASELINE</span><span class="delimiter">&quot;</span></span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">baseline</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">DENY</span><span class="delimiter">&quot;</span></span> },
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">rules</span><span class="delimiter">&quot;</span></span>: []
+}</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>Tip: Even in a deny-based set, author low‑number DENY rules for critical protections. In most production systems, prefer the grant-based model and layer specific ALLOWs for each capability.</p>
+<p><code>kind</code> absent or null means <code>RULES</code>, preserving existing documents. A BASELINE
+has no rules and must declare an effect. An ALLOW baseline must also declare a
+nonblank <code>baseline.scope</code> in <code>andFilterString</code> syntax, for example
+<code>dataDomain.tenantId:${pTenantId}</code>. DENY is recommended for multi-tenant systems.
+Resolution prefers <code>(applicationId, realm)</code> over <code>(applicationId, "<strong>")</code>.
+A <code>("</strong>", "*")</code> baseline never satisfies an application&#8217;s own declaration.</p>
+</div>
+<div class="admonitionblock important">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-important" title="Important"></i>
+</td>
+<td class="content">
+F1 records and validates the declaration only. The engine still starts
+from each call site&#8217;s default: unannotated HTTP resources, repository operations,
+UI actions and permission checks use DENY; <code>@Authenticated</code> HTTP resources use
+ALLOW. BASELINE policies are excluded from rule collection even if malformed
+and carrying rules. Baseline-driven evaluation and strict refusals are later work.
+</td>
+</tr>
+</table>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="properties"># Default: no baseline checks, queries, metrics or logs.
+quantum.security.baseline.enforcement=off
+# Applications opt in explicitly:
+# quantum.security.baseline.enforcement=warn</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Values are <code>off</code>, <code>warn</code>, <code>strict</code>. WARN reports at startup after default rules
+are initialized, before seed packs are applied (combined with stored policies),
+and on policy create/update. Policy responses expose findings in <code>warnings</code>.
+Findings are logged once per distinct finding per process and increment
+<code>quantum.security.baseline.findings</code>, tagged by <code>code</code>. STRICT currently behaves
+like WARN and logs that strict refusal arrives later. Reporting failures are
+logged and do not refuse the operation. No baseline is seeded automatically.
+Explain responses add <code>decidedBy: RULE | DEFAULT</code>, describing what set
+<code>finalEffect</code>; a merely scoped candidate in LEGACY mode leaves <code>decidedBy=DEFAULT</code>.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_writing_a_policy_set">22.8.2. Writing a policy set</h4>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p>Declare the application&#8217;s baseline first; use DENY for multi-tenant systems.</p>
+</li>
+<li>
+<p>A DENY that must hold must use <code>finalRule: true</code>.</p>
+</li>
+<li>
+<p>Stay within the documented priority bands; zero and negatives produce warnings.</p>
+</li>
+<li>
+<p>Scope rules explicitly; avoid an all-wildcard header as a hidden baseline.</p>
+</li>
+<li>
+<p>Run <code>policy lint &lt;dir&gt;</code> over the seed packs, or call
+<code>PolicySeedAssertions.assertValid(Path)</code> in your application&#8217;s tests.</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p>Lint reports <code>BASELINE_MISSING</code>, <code>BASELINE_DUPLICATE</code>, <code>BASELINE_SHAPE</code>, and
+<code>HIDDEN_BASELINE</code> as errors; <code>SHADOWED_RULE</code> and <code>PRIORITY_BAND</code> as warnings.
+Shadow checks use case-insensitive SecurityURI wildcard subsumption and the same
+identity; conditional scripts/row filters and intervening final rules prevent a
+claim of unconditional shadowing. Findings are deterministic. Lint fails on any
+ERROR and prints all findings; it is never invoked automatically by startup or
+by the framework build.</p>
+</div>
+<div class="paragraph">
+<p>The helper is published in <code>com.end2endlogic:quantum-seed-core:tests</code> (type
+<code>test-jar</code>, test scope); include the regular <code>quantum-seed-core</code> artifact at test
+scope as well. It reads policy datasets declared by seed-pack <code>manifest.yaml</code>
+files, supporting JSON arrays, JSONL and NDJSON. It is a static authoring check;
+seed-time reporting additionally sees transformed records and stored policies.
+See <code>quantum-cli/README.adoc</code> for the standalone CLI invocation.</p>
+</div>
 </div>
 </div>
 <div class="sect2">
@@ -29366,7 +29414,7 @@ coarse-gate exclusions and rollout verification requirements.</p>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-11 15:52:07 UTC
+Last updated 2026-12-11 18:25:30 UTC
 </div>
 </div>
 </body>
