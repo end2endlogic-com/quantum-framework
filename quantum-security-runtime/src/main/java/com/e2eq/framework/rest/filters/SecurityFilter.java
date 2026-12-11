@@ -1933,6 +1933,83 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
     }
 
     /**
+     * The principal and resource the pre-authorization check evaluates. Auth's identity
+     * operations ({@code security/identity}) and its decision operation do not admit by
+     * application: a service token resolves for none, and a decision's principal is the
+     * application the decision is about, which is not the application of the endpoint.
+     * Either one is {@code 400 APPLICATION_SCOPE_REQUIRED} or {@code APPLICATION_SCOPE_MISMATCH}
+     * once {@code @Authenticated} endpoints are checked. The check runs as Auth's own
+     * application, so a DENY still wins and the request contexts the operation reads stay
+     * as they were resolved.
+     */
+    record Admission(PrincipalContext principal, ResourceContext resource) {}
+
+    Admission contextsForAdmission(PrincipalContext principal, ResourceContext resource) {
+        String authorityApplication = identityAuthorityApplicationId();
+        if (authorityApplication == null || !authorityOperation()
+                || !applicationScopeWouldRefuse(principal, resource)) {
+            return new Admission(principal, resource);
+        }
+        ResourceContext checked = resource;
+        if (resource != null) {
+            checked = resource.withDataDomain(resource.getDataDomain());
+            checked.setApplicationId(authorityApplication);
+        }
+        return new Admission(withApplicationId(principal, authorityApplication), checked);
+    }
+
+    /** Identity directory and the delegated decision operation: Auth does not admit these by application. */
+    private boolean authorityOperation() {
+        if (!identityAuthority || resourceInfo == null || resourceInfo.getResourceClass() == null) {
+            return false;
+        }
+        return hasIdentityDirectoryMapping(resourceInfo.getResourceClass()) || delegatedDecisionOperation();
+    }
+
+    /**
+     * The two refusals {@link com.e2eq.framework.securityrules.RuleContext} raises before it
+     * evaluates a rule: no application on either side, or two different ones.
+     */
+    static boolean applicationScopeWouldRefuse(PrincipalContext principal, ResourceContext resource) {
+        String principalApplication = normalizeApplication(principal == null ? null : principal.getApplicationId());
+        String resourceApplication = normalizeApplication(resource == null ? null : resource.getApplicationId());
+        if (principalApplication != null && resourceApplication != null) {
+            return !principalApplication.equals(resourceApplication);
+        }
+        return principalApplication == null && resourceApplication == null;
+    }
+
+    private static String normalizeApplication(String value) {
+        return value == null || value.isBlank() ? null : value.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** A principal identical to {@code source} except for the application the check is made for. */
+    static PrincipalContext withApplicationId(PrincipalContext source, String applicationId) {
+        if (source == null) {
+            return null;
+        }
+        return new PrincipalContext.Builder()
+                .withDefaultRealm(source.getDefaultRealm())
+                .withApplicationId(applicationId)
+                .withDataDomain(source.getDataDomain())
+                .withDomainContext(source.getDomainContext())
+                .withUserId(source.getUserId())
+                .withSubjectId(source.getSubjectId())
+                .withRoles(source.getRoles())
+                .withScope(source.getScope())
+                .withArea2RealmOverrides(source.getArea2RealmOverrides())
+                .withDataDomainPolicy(source.getDataDomainPolicy())
+                .withImpersonatedByUserId(source.getImpersonatedByUserId())
+                .withImpersonatedBySubject(source.getImpersonatedBySubject())
+                .withActingOnBehalfOfUserId(source.getActingOnBehalfOfUserId())
+                .withActingOnBehalfOfSubject(source.getActingOnBehalfOfSubject())
+                .withRealmOverrideActive(source.isRealmOverrideActive())
+                .withOriginalDataDomain(source.getOriginalDataDomain())
+                .withCustomProperties(source.getCustomProperties())
+                .build();
+    }
+
+    /**
      * Enforces pre-authorization by checking security rules before endpoint execution.
      * Prevents unauthorized access when endpoints bypass Morphia repo filtering.
      *
@@ -1942,6 +2019,10 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
     private void enforcePreAuthorization(PrincipalContext principalContext, ResourceContext resourceContext,
                                          ContainerRequestContext requestContext,
                                          com.e2eq.framework.model.securityrules.RuleEffect defaultEffect) {
+        // The request keeps the principal and resource it resolved. Only the check is retargeted.
+        Admission admission = contextsForAdmission(principalContext, resourceContext);
+        principalContext = admission.principal();
+        resourceContext = admission.resource();
         try {
             // Log principal and resource context for debugging
             if (Log.isDebugEnabled()) {
