@@ -19,3 +19,8 @@ before opting into response warnings. No generated client is hand-edited here.
 
 The CLI and test-jar lint helper are invoked explicitly by applications. No
 baseline documents are seeded by this change.
+
+The packaged CLI accepts `java -jar quarkus-run.jar policy lint <dir>`
+without token credentials. It exits 0 with no ERROR findings, 1 on policy errors,
+and 2 on invalid input. The legacy token invocation remains
+`java -jar quarkus-run.jar -u <user> -p ... [opts]`, with credentials required.

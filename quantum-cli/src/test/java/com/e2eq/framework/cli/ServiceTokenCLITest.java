@@ -71,26 +71,40 @@ class ServiceTokenCLITest {
         return new ServiceTokenCLI() {
             @Override
             AuthEndpoint createClient() {
-                return new AuthEndpoint() {
-                    public LoginResponse login(LoginRequest request) {
-                        LoginResponse result = new LoginResponse();
-                        result.setAccessToken("login");
-                        return result;
-                    }
-
-                    public ServiceTokenResponse mintServiceToken(String authorization, String xRealm,
-                                                                 ServiceTokenRequest request) {
-                        assertEquals("Bearer login", authorization);
-                        sentRealm.set(xRealm);
-                        try {
-                            sentBody.set(JSON.writeValueAsString(request));
-                        } catch (Exception e) {
-                            throw new IllegalStateException(e);
-                        }
-                        return response;
-                    }
-                };
+                return new StubAuthEndpoint(response, sentRealm, sentBody);
             }
         };
+    }
+
+    // A named static stub can be indexed by the Quarkus main-entry tests.
+    static class StubAuthEndpoint implements AuthEndpoint {
+        private final ServiceTokenResponse response;
+        private final AtomicReference<String> sentRealm;
+        private final AtomicReference<String> sentBody;
+
+        StubAuthEndpoint(ServiceTokenResponse response, AtomicReference<String> sentRealm,
+                         AtomicReference<String> sentBody) {
+            this.response = response;
+            this.sentRealm = sentRealm;
+            this.sentBody = sentBody;
+        }
+
+        public LoginResponse login(LoginRequest request) {
+            LoginResponse result = new LoginResponse();
+            result.setAccessToken("login");
+            return result;
+        }
+
+        public ServiceTokenResponse mintServiceToken(String authorization, String xRealm,
+                                                     ServiceTokenRequest request) {
+            assertEquals("Bearer login", authorization);
+            sentRealm.set(xRealm);
+            try {
+                sentBody.set(JSON.writeValueAsString(request));
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            return response;
+        }
     }
 }

@@ -13,7 +13,7 @@ import picocli.CommandLine.Option;
 import java.net.URI;
 
 @TopCommand
-@Command(name = "generate-token", mixinStandardHelpOptions = true, subcommands = PolicyCLI.class,
+@Command(name = "generate-token", mixinStandardHelpOptions = true,
          description = "Issues an identity-only service token (Auth contract 4.11.0). Run it as the realm admin.")
 public class ServiceTokenCLI implements java.util.concurrent.Callable<Integer> {
 
