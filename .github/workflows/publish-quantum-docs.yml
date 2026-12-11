@@ -79,6 +79,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_ACTOR: ${{ github.actor }}
         run: |
+          # scm-publish commits inside a fresh gh-pages clone. That repo has no
+          # local identity, and the runner refuses to invent one. Global config
+          # is what the plugin's git commit reads. The 1.4.3-SNAPSHOT branch
+          # selects -Pdocs-ghpages-1.4 (site under /1.4.3-SNAPSHOT/).
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           mvn -B -pl quantum-docs \
             -P"${{ steps.profile.outputs.profile }}" \
             -DskipTests \

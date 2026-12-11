@@ -52,3 +52,5 @@ Run `deploy` on its own: `package deploy` runs packaging twice and fails in `mav
 Preview what a publish would change (nothing is pushed) by adding `-Dscmpublish.dryRun=true`.
 
 SCM authentication: Maven `settings.xml`, e.g. `<server><id>github</id>…` matching `quantum-docs/pom.xml`. A git credential helper for `github.com` (for example `gh auth setup-git`) also works.
+
+The gh-pages commit uses the git identity of the process that runs Maven. A developer machine uses its existing `user.name` and `user.email`. GitHub Actions sets `github-actions[bot]` before `mvn deploy` (see `.github/workflows/publish-quantum-docs.yml`). The runner has no identity, and `git commit` fails without one. Pushes to `1.4.3-SNAPSHOT` use `-Pdocs-ghpages-1.4`, which publishes under `gh-pages/1.4.3-SNAPSHOT/`.
