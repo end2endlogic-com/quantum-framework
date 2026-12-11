@@ -41,3 +41,23 @@ java -jar quantum-cli/target/quarkus-app/quarkus-run.jar \
 ```bash
 java -jar quantum-cli/target/quarkus-app/quarkus-run.jar -u admin -p -r admin,system -e -1 -d "MCP Server Token"
 ```
+
+## Policy seed lint (opt-in)
+
+Run `policy lint <dir>` through the packaged CLI:
+
+```bash
+java -jar quantum-cli/target/quarkus-app/quarkus-run.jar policy lint path/to/seed-packs
+```
+
+For an entirely offline invocation without Quarkus startup or store access:
+
+```bash
+java -cp 'quantum-cli/target/quarkus-app/app/*:quantum-cli/target/quarkus-app/lib/main/*' \
+  com.e2eq.framework.cli.PolicyCLI lint path/to/seed-packs
+```
+
+The existing token-generator options remain unchanged. Lint reads policy datasets
+identified by seed-pack manifests, prints all findings, and exits 1 for policy
+errors (2 for invocation/input failures), 0 for no errors. This does not apply
+policies or enable runtime baseline enforcement.
