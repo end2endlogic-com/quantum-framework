@@ -40,6 +40,8 @@ public class SecurityCheckResponse {
    protected List<Rule> evaluatedRules = new ArrayList<>();
    protected List<RuleResult> matchedRuleResults = new ArrayList<>();
    protected RuleEffect finalEffect;
+   public enum DecidedBy { RULE, DEFAULT }
+   protected DecidedBy decidedBy;
 
    // New decision fields (additive)
    // Mirrors finalEffect for backward compatibility but provides a canonical top-level decision value
