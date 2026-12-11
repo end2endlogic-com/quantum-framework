@@ -13,7 +13,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
-/** Reporting only: no result from this bean is an authorization or seed admission decision. */
+/** Opt-in authoring diagnostics and decision telemetry; strict callers enforce ERROR findings. */
 @ApplicationScoped
 public class PolicyBaselineReporter {
     public enum Enforcement { OFF, WARN, STRICT }
@@ -21,19 +21,40 @@ public class PolicyBaselineReporter {
     @ConfigProperty(name = "quantum.security.baseline.enforcement", defaultValue = "off")
     Enforcement enforcement = Enforcement.OFF;
     private final Set<PolicyFinding> reported = ConcurrentHashMap.newKeySet();
-    private boolean strictReported;
+    private final Set<List<String>> missing = ConcurrentHashMap.newKeySet();
+    private final Set<List<String>> divergences = ConcurrentHashMap.newKeySet();
+
+    public boolean strict() { return enforcement == Enforcement.STRICT; }
+
+    public void decision(String app, String realm, String area, String domain, String action,
+                         com.e2eq.framework.model.securityrules.RuleEffect baseline,
+                         com.e2eq.framework.model.securityrules.RuleEffect callSite) {
+        app = String.valueOf(app); realm = String.valueOf(realm);
+        if (baseline == null) {
+            if (missing.add(List.of(app, realm))) {
+                Log.warnf("Policy baseline missing: app=%s realm=%s", app, realm);
+                Metrics.counter("quantum.security.baseline.missing", "app", app).increment();
+            }
+        } else if (baseline != callSite && divergences.add(List.of(app, realm,
+                String.valueOf(area), String.valueOf(domain), String.valueOf(action)))) {
+            Log.warnf("Policy baseline divergence: app=%s realm=%s area=%s domain=%s action=%s default=%s baseline=%s",
+                app, realm, area, domain, action, callSite, baseline);
+            Metrics.counter("quantum.security.baseline.divergence", "app", app,
+                "defaultEffect", callSite.name(), "baselineEffect", baseline.name()).increment();
+        }
+    }
 
     public boolean enabled() { return enforcement != Enforcement.OFF; }
 
     /** The supplier is deliberately lazy: OFF does not query, convert or validate anything. */
     public List<PolicyFinding> report(Supplier<? extends Collection<Policy>> policies) {
         if (!enabled()) return List.of();
-        reportStrictNotice();
         List<PolicyFinding> findings;
         try {
             findings = validate(policies.get());
         } catch (RuntimeException failure) {
-            // F1 is explicitly reporting-only, including unavailable stores or malformed datasets.
+            if (strict()) throw failure;
+            // WARN never refuses an operation.
             Log.warn("Policy baseline reporting failed; no operation was refused", failure);
             return List.of();
         }
@@ -52,10 +73,4 @@ public class PolicyBaselineReporter {
         return new PolicySetValidator().validate(policies);
     }
 
-    private synchronized void reportStrictNotice() {
-        if (enforcement == Enforcement.STRICT && !strictReported) {
-            strictReported = true;
-            Log.warn("quantum.security.baseline.enforcement=strict reports only in F1; strict refusals arrive in a later slice.");
-        }
-    }
 }

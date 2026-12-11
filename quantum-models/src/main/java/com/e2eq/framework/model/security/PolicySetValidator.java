@@ -90,6 +90,22 @@ public final class PolicySetValidator {
         return List.copyOf(out);
     }
 
+    /** New errors only; removing an application's last declaration is also a missing baseline. */
+    public List<PolicyFinding> validateChange(Collection<Policy> before, Collection<Policy> after) {
+        Set<PolicyFinding> existing = new HashSet<>(validate(before));
+        List<PolicyFinding> errors = new ArrayList<>(validate(after).stream()
+            .filter(f -> f.level() == ERROR && !existing.contains(f)).toList());
+        for (Policy p : before) {
+            if (p.getKind() == PolicyKind.BASELINE
+                    && BaselineResolver.resolve(after, p.getApplicationId(), p.getRealmRefName()).isEmpty()) {
+                add(errors, BASELINE_MISSING, ERROR, p, null, null,
+                    "Change removes the baseline for application " + p.getApplicationId() + " in realm " + p.getRealmRefName(),
+                    "Retain a baseline for this application and realm.");
+            }
+        }
+        return List.copyOf(errors);
+    }
+
     private static boolean covers(String broad, String narrow) {
         return "*".equals(broad) || Objects.equals(axis(broad), axis(narrow));
     }

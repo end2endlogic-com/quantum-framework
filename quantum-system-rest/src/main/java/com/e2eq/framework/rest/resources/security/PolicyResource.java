@@ -34,6 +34,11 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.eclipse.microprofile.openapi.annotations.security.SecurityRequirement;
 
 import java.io.IOException;
+import org.apache.commons.lang3.tuple.Pair;
+import org.bson.types.ObjectId;
+import dev.morphia.query.filters.Filter;
+import dev.morphia.query.filters.Filters;
+import com.e2eq.framework.model.persistent.InvalidStateTransitionException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -53,6 +58,9 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
 
    @Inject
    com.e2eq.framework.security.runtime.PolicyBaselineReporter baselineReporter;
+
+   @Inject
+   com.fasterxml.jackson.databind.ObjectMapper baselineMapper;
 
    protected PolicyResource (PolicyRepo repo) {
       super(repo);
@@ -79,6 +87,7 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
    @Override
    public Policy save(@Context HttpHeaders headers, Policy model) {
       String realmId = headers.getHeaderString("X-Realm");
+      checkBaselineChange(realmId, model, null, null);
       Policy saved = super.save(headers, model);
       // Refresh rule context for the affected realm
       // Use X-Realm if provided, otherwise use the realm from SecurityContext (where the policy was actually saved)
@@ -90,9 +99,97 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
       return saved;
    }
 
+   void checkBaselineChange(String realm, Policy incoming, String deletedRef, String deletedId) {
+      if (baselineReporter == null || !baselineReporter.strict()) return;
+      String effectiveRealm = realm == null || realm.isBlank() ? repo.getSecurityContextRealmId() : realm;
+      // Validate the complete policy-store snapshot, as RuleContext hydration does; business-row
+      // visibility must not hide a conflicting baseline. The mutation still uses BaseResource authorization.
+      List<Policy> before = repo.getAllListIgnoreRules(effectiveRealm);
+      List<Policy> after = new ArrayList<>(before);
+      after.removeIf(p -> (incoming != null && incoming.getId() != null && incoming.getId().equals(p.getId()))
+          || (deletedRef != null && deletedRef.equals(p.getRefName()))
+          || (deletedId != null && p.getId() != null && deletedId.equals(p.getId().toHexString())));
+      if (incoming != null) after.add(incoming);
+      refuseNewBaselineErrors(before, after);
+   }
+
+   private void refuseNewBaselineErrors(List<Policy> before, List<Policy> after) {
+      var findings = new com.e2eq.framework.model.security.PolicySetValidator().validateChange(before, after);
+      if (!findings.isEmpty()) {
+         throw new jakarta.ws.rs.WebApplicationException(Response.status(Response.Status.CONFLICT)
+             .entity(Map.of("error", "POLICY_BASELINE_REFUSED", "findings", findings)).build());
+      }
+   }
+
+   private boolean strictBaseline() { return baselineReporter != null && baselineReporter.strict(); }
+
+   private String policyRealm(HttpHeaders headers) {
+      String realm = headers.getHeaderString("X-Realm");
+      return realm == null || realm.isBlank() ? repo.getSecurityContextRealmId() : realm;
+   }
+
+   /** Preview field-pair updates on full stored records; selection remains repository-governed. */
+   void checkBaselinePatch(String realm, List<Filter> filters, Pair<String, Object>... pairs) {
+      List<Policy> selected = repo.getList(realm, 0, 0, filters, null);
+      List<Policy> before = repo.getAllListIgnoreRules(realm);
+      List<Policy> after = new ArrayList<>(before);
+      for (Policy current : selected) {
+         com.fasterxml.jackson.databind.node.ObjectNode tree = baselineMapper.valueToTree(current);
+         // Field-pair updates support top-level fields only, as MorphiaRepo's field lookup does.
+         for (Pair<String, Object> pair : pairs) tree.set(pair.getKey(), baselineMapper.valueToTree(pair.getValue()));
+         Policy changed = baselineMapper.convertValue(tree, Policy.class);
+         after.removeIf(p -> current.getId().equals(p.getId()));
+         after.add(changed);
+      }
+      refuseNewBaselineErrors(before, after);
+   }
+
+   private Response refreshAfterPatch(String realm, Response response) {
+      if (response.getStatus() == Response.Status.OK.getStatusCode()) ruleContext.reloadFromRepo(realm);
+      return response;
+   }
+
+   @Override
+   public Response update(HttpHeaders headers, String id, Pair<String, Object>... pairs) throws InvalidStateTransitionException {
+      if (!strictBaseline()) return super.update(headers, id, pairs);
+      String realm = policyRealm(headers);
+      checkBaselinePatch(realm, List.of(Filters.eq("id", new ObjectId(id))), pairs);
+      return refreshAfterPatch(realm, super.update(headers, id, pairs));
+   }
+
+   @Override
+   public Response updateManyByIds(HttpHeaders headers, List<String> ids, Pair<String, Object>... pairs) {
+      if (!strictBaseline() || ids == null || ids.isEmpty()) return super.updateManyByIds(headers, ids, pairs);
+      String realm = policyRealm(headers);
+      checkBaselinePatch(realm, List.of(Filters.in("id", ids.stream().map(ObjectId::new).toList())), pairs);
+      return refreshAfterPatch(realm, super.updateManyByIds(headers, ids, pairs));
+   }
+
+   @Override
+   public Response updateManyByQuery(HttpHeaders headers, String filter, boolean ignoreRules, Pair<String, Object>... pairs) {
+      // BaseResource already refuses ignoreRules=true; retain that refusal without any policy reads.
+      if (!strictBaseline() || ignoreRules) return super.updateManyByQuery(headers, filter, ignoreRules, pairs);
+      String realm = policyRealm(headers);
+      List<Filter> filters = filter == null || filter.isBlank() ? List.of() : List.of(
+          com.e2eq.framework.model.persistent.morphia.MorphiaUtils.convertToFilter(filter, Policy.class));
+      checkBaselinePatch(realm, filters, pairs);
+      return refreshAfterPatch(realm, super.updateManyByQuery(headers, filter, false, pairs));
+   }
+
+   @Override
+   public Response updateManyByRefAndDomain(HttpHeaders headers, List<EntityRefDomainSelector> selectors, Pair<String, Object>... pairs) {
+      if (!strictBaseline() || selectors == null || selectors.isEmpty()) return super.updateManyByRefAndDomain(headers, selectors, pairs);
+      String realm = policyRealm(headers);
+      Filter[] alternatives = selectors.stream().map(selector -> Filters.and(
+          Filters.eq("refName", selector.refName), Filters.eq("dataDomain", selector.dataDomain))).toArray(Filter[]::new);
+      checkBaselinePatch(realm, List.of(Filters.or(alternatives)), pairs);
+      return refreshAfterPatch(realm, super.updateManyByRefAndDomain(headers, selectors, pairs));
+   }
+
    void addBaselineWarnings(Policy saved, String effectiveRealm) {
       if (baselineReporter != null && baselineReporter.enabled()) {
-         saved.setWarnings(baselineReporter.report(() -> repo.getAllList(effectiveRealm)));
+         saved.setWarnings(baselineReporter.report(() -> baselineReporter.strict()
+             ? repo.getAllListIgnoreRules(effectiveRealm) : repo.getAllList(effectiveRealm)));
       }
    }
 
@@ -103,6 +200,7 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
    public Response deleteByRefName(@Context HttpHeaders headers, String refName)
            throws com.e2eq.framework.exceptions.ReferentialIntegrityViolationException {
       String realmId = headers.getHeaderString("X-Realm");
+      checkBaselineChange(realmId, null, refName, null);
       Response response = super.deleteByRefName(headers, refName);
       // Only refresh if delete was successful (status 200)
       if (response.getStatus() == Response.Status.OK.getStatusCode()) {
@@ -122,6 +220,7 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
    public Response delete(@Context HttpHeaders headers, String id)
            throws com.e2eq.framework.exceptions.ReferentialIntegrityViolationException {
       String realmId = headers.getHeaderString("X-Realm");
+      checkBaselineChange(realmId, null, null, id);
       Response response = super.delete(headers, id);
       // Only refresh if delete was successful (status 200)
       if (response.getStatus() == Response.Status.OK.getStatusCode()) {
@@ -398,7 +497,9 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
       }
       policy.setRules(new ArrayList<>(rules));
 
+      checkBaselineChange(realm, policy, null, null);
       repo.save(realm, policy);
+      if (baselineReporter != null && baselineReporter.strict()) ruleContext.reloadFromRepo(realm);
 
       return new PolicyImportResult(policy, created);
    }
