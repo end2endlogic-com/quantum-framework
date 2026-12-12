@@ -213,7 +213,7 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
 
         boolean isAuthenticatedEndPoint = isAuthenticatedEndpoint();
         if (isAuthenticatedEndPoint && Log.isDebugEnabled()) {
-            Log.debugf("@Authenticated endpoint detected: %s - setting contexts but bypassing policy checks",
+            Log.debugf("@Authenticated endpoint detected: %s - requiring sign-in; unmatched policy defaults to ALLOW",
                 requestContext.getUriInfo().getPath());
         }
 
@@ -243,12 +243,15 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
         SecurityContext.setResourceContext(resourceContext);
 
         // Pre-authorization check: enforce policy rules before endpoint execution
-        boolean skipPreAuth = isPermitAllEndPoint || isAuthenticatedEndPoint;
+        boolean skipPreAuth = isPermitAllEndPoint;
 
         // For system-level endpoints with bypassDataScoping=true, we trust Jakarta Security's
         // @RolesAllowed check and skip the policy rule evaluation entirely.
         // This avoids issues where rule matching depends on complex role resolution that may
         // differ between the permission check API and the actual request flow.
+        // Preserve this full bypass for @Authenticated too: these operations already
+        // admitted signed-in callers without policy checks; evaluating rules here would
+        // newly refuse them. Quarkus authentication and existing admission still apply.
         if (!skipPreAuth && isBypassDataScoping()) {
             if (Log.isInfoEnabled()) {
                 Log.infof("Bypassing policy rules for system operation: user=%s, area=%s, domain=%s, action=%s, " +
@@ -263,7 +266,9 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
         }
 
         if (!skipPreAuth && enforcePreAuth) {
-            enforcePreAuthorization(principalContext, resourceContext, requestContext);
+            enforcePreAuthorization(principalContext, resourceContext, requestContext,
+                    isAuthenticatedEndPoint ? com.e2eq.framework.model.securityrules.RuleEffect.ALLOW
+                            : com.e2eq.framework.model.securityrules.RuleEffect.DENY);
         }
 
         // Note: @PermitAll endpoints bypass policy checks at the Jakarta Security level,
@@ -1928,16 +1933,96 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
     }
 
     /**
+     * The principal and resource the pre-authorization check evaluates. Auth's identity
+     * operations ({@code security/identity}) and its decision operation do not admit by
+     * application: a service token resolves for none, and a decision's principal is the
+     * application the decision is about, which is not the application of the endpoint.
+     * Either one is {@code 400 APPLICATION_SCOPE_REQUIRED} or {@code APPLICATION_SCOPE_MISMATCH}
+     * once {@code @Authenticated} endpoints are checked. The check runs as Auth's own
+     * application, so a DENY still wins and the request contexts the operation reads stay
+     * as they were resolved.
+     */
+    record Admission(PrincipalContext principal, ResourceContext resource) {}
+
+    Admission contextsForAdmission(PrincipalContext principal, ResourceContext resource) {
+        String authorityApplication = identityAuthorityApplicationId();
+        if (authorityApplication == null || !authorityOperation()
+                || !applicationScopeWouldRefuse(principal, resource)) {
+            return new Admission(principal, resource);
+        }
+        ResourceContext checked = resource;
+        if (resource != null) {
+            checked = resource.withDataDomain(resource.getDataDomain());
+            checked.setApplicationId(authorityApplication);
+        }
+        return new Admission(withApplicationId(principal, authorityApplication), checked);
+    }
+
+    /** Identity directory and the delegated decision operation: Auth does not admit these by application. */
+    private boolean authorityOperation() {
+        if (!identityAuthority || resourceInfo == null || resourceInfo.getResourceClass() == null) {
+            return false;
+        }
+        return hasIdentityDirectoryMapping(resourceInfo.getResourceClass()) || delegatedDecisionOperation();
+    }
+
+    /**
+     * The two refusals {@link com.e2eq.framework.securityrules.RuleContext} raises before it
+     * evaluates a rule: no application on either side, or two different ones.
+     */
+    static boolean applicationScopeWouldRefuse(PrincipalContext principal, ResourceContext resource) {
+        String principalApplication = normalizeApplication(principal == null ? null : principal.getApplicationId());
+        String resourceApplication = normalizeApplication(resource == null ? null : resource.getApplicationId());
+        if (principalApplication != null && resourceApplication != null) {
+            return !principalApplication.equals(resourceApplication);
+        }
+        return principalApplication == null && resourceApplication == null;
+    }
+
+    private static String normalizeApplication(String value) {
+        return value == null || value.isBlank() ? null : value.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** A principal identical to {@code source} except for the application the check is made for. */
+    static PrincipalContext withApplicationId(PrincipalContext source, String applicationId) {
+        if (source == null) {
+            return null;
+        }
+        return new PrincipalContext.Builder()
+                .withDefaultRealm(source.getDefaultRealm())
+                .withApplicationId(applicationId)
+                .withDataDomain(source.getDataDomain())
+                .withDomainContext(source.getDomainContext())
+                .withUserId(source.getUserId())
+                .withSubjectId(source.getSubjectId())
+                .withRoles(source.getRoles())
+                .withScope(source.getScope())
+                .withArea2RealmOverrides(source.getArea2RealmOverrides())
+                .withDataDomainPolicy(source.getDataDomainPolicy())
+                .withImpersonatedByUserId(source.getImpersonatedByUserId())
+                .withImpersonatedBySubject(source.getImpersonatedBySubject())
+                .withActingOnBehalfOfUserId(source.getActingOnBehalfOfUserId())
+                .withActingOnBehalfOfSubject(source.getActingOnBehalfOfSubject())
+                .withRealmOverrideActive(source.isRealmOverrideActive())
+                .withOriginalDataDomain(source.getOriginalDataDomain())
+                .withCustomProperties(source.getCustomProperties())
+                .build();
+    }
+
+    /**
      * Enforces pre-authorization by checking security rules before endpoint execution.
      * Prevents unauthorized access when endpoints bypass Morphia repo filtering.
      *
-     * <p>When the endpoint is annotated with {@code @FunctionalAction(bypassDataScoping=true)},
-     * SCOPED constraints (data-level filters like {@code dataDomain.tenantId:${pTenantId}}) are
-     * ignored. This is intended for system-level operations that don't operate on tenant-scoped
-     * data entities.</p>
+     * <p>The caller selects ALLOW as the no-match default for {@code @Authenticated},
+     * DENY otherwise. PermitAll and bypassDataScoping endpoints skip this check.</p>
      */
     private void enforcePreAuthorization(PrincipalContext principalContext, ResourceContext resourceContext,
-                                         ContainerRequestContext requestContext) {
+                                         ContainerRequestContext requestContext,
+                                         com.e2eq.framework.model.securityrules.RuleEffect defaultEffect) {
+        // The request keeps the principal and resource it resolved. Only the check is retargeted.
+        Admission admission = contextsForAdmission(principalContext, resourceContext);
+        principalContext = admission.principal();
+        resourceContext = admission.resource();
         try {
             // Log principal and resource context for debugging
             if (Log.isDebugEnabled()) {
@@ -1953,7 +2038,7 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
             }
 
             com.e2eq.framework.model.securityrules.SecurityCheckResponse response =
-                ruleContext.checkRules(principalContext, resourceContext, com.e2eq.framework.model.securityrules.RuleEffect.DENY);
+                ruleContext.checkRules(principalContext, resourceContext, defaultEffect);
 
             boolean bypassDataScoping = isBypassDataScoping();
 
@@ -2090,10 +2175,10 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
     }
 
     /**
-     * Checks if the current endpoint is annotated with @PermitAll.
-     * @Authenticated endpoints bypass all policy checks and are handled entirely by Jakarta Security.
+     * Checks for Quarkus's signed-in-principal requirement. Matching policies still apply;
+     * only the no-match default changes to ALLOW.
      *
-     * @return true if the method or class is annotated with @PermitAll, false otherwise
+     * @return true if the method or class is annotated with @Authenticated, false otherwise
      */
     private boolean isAuthenticatedEndpoint() {
         if (resourceInfo == null) {

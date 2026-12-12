@@ -39,6 +39,16 @@ public class Policy extends FullBaseModel {
    protected String applicationId;
    /** Operating realm this policy targets; {@code *} means every realm. Policies remain centrally stored. */
    protected String realmRefName;
+   /** Null preserves legacy persisted policies as RULES. */
+   protected PolicyKind kind;
+   protected PolicyBaseline baseline;
+
+   public PolicyKind getKind() { return kind == null ? PolicyKind.RULES : kind; }
+
+   @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+   @JsonProperty(value = "warnings", access = JsonProperty.Access.READ_ONLY)
+   protected transient List<PolicyFinding> warnings;
+
    protected @NotNull String principalId;
    protected PrincipalType principalType = PrincipalType.ROLE;
    protected String description;

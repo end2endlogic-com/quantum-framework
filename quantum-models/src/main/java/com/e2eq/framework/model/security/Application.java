@@ -37,6 +37,20 @@ public class Application extends FullBaseModel {
    /** Where the application's tenants live. */
    protected ApplicationTenancy tenancy;
 
+   /** {@link #authorizationDecisions} value: the issuer holds the policies and decides (the default). */
+   public static final String DECISIONS_DELEGATED = "delegated";
+   /** {@link #authorizationDecisions} value: the application holds its own policies and decides. */
+   public static final String DECISIONS_LOCAL = "local";
+
+   /**
+    * Where the application declares its access is decided: {@code delegated} (unset means this) when the
+    * issuer holds its policies, {@code local} when the application holds and evaluates them itself
+    * ({@code quantum.authorization.decisions=local}). A local declaration's roles need no policy in the
+    * issuer. The running application stays the authority on what it does
+    * ({@code GET /system/permissions/decisions}).
+    */
+   protected String authorizationDecisions;
+
    /** Functional domains borrowed from other applications' vocabularies. */
    protected List<VocabularyReference> uses = new ArrayList<>();
 

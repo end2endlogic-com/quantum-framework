@@ -82,6 +82,7 @@ public class TenantProvisioningService implements TenantLifecycle {
     @Inject MigrationService migrationService;
     @Inject AuthProviderFactory authProviderFactory;
     @Inject EnvConfigUtils envConfigUtils;
+    @Inject com.e2eq.framework.service.access.TenantInviteIdentities tenantInviteIdentities;
     // Realm catalog operations go through the control-plane catalog service;
     // SystemDirectory is retained only for the credential (identity) lookup,
     // which is not a catalog concern (it gets its own seam in Phase D).
@@ -808,6 +809,10 @@ public class TenantProvisioningService implements TenantLifecycle {
             context.getDesiredRoles(),
             context.getDomainContext()
         );
+
+        // Every tenant has an invite identity: the principal its new users are created as, so they
+        // are filed in the tenant's domain. Pooled tenants need one as much as dedicated ones.
+        tenantInviteIdentities.ensure(context.getDomainContext());
 
         if (context.getDeploymentTopology() == TenantDeploymentTopology.POOLED_REALM) {
             // Pooled admission creates only the requested administrator and its

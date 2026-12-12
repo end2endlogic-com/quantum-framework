@@ -115,7 +115,7 @@ What happens on `deploy` (with a profile):
 - Asciidoctor builds HTML/PDF into `quantum-docs/target/site` during `package`.
 - `maven-scm-publish-plugin` checks out `gh-pages`, copies the site to **root** (LTS) or **`1.4.3-SNAPSHOT/`** (preview), and commits/pushes.
 
-CI: pushes to branch `1.4.3-SNAPSHOT` can run the matching profile via `.github/workflows/publish-quantum-docs.yml` (see that file for exact steps).
+CI: pushes to branch `1.4.3-SNAPSHOT` run `-Pdocs-ghpages-1.4` via `.github/workflows/publish-quantum-docs.yml`. That workflow sets a `github-actions[bot]` git identity before `deploy`, which the gh-pages commit requires.
 
 More detail: [PUBLISHING.md](./PUBLISHING.md).
 

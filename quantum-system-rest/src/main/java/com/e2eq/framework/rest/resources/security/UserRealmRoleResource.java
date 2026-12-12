@@ -6,6 +6,9 @@ import com.e2eq.framework.model.persistent.morphia.RealmRepo;
 import com.e2eq.framework.model.persistent.morphia.UserRealmRoleRepo;
 import com.e2eq.framework.model.security.CredentialUserIdPassword;
 import com.e2eq.framework.model.security.UserRealmRole;
+import com.e2eq.framework.model.securityrules.ResourceContext;
+import com.e2eq.framework.model.securityrules.SecurityCallScope;
+import com.e2eq.framework.model.securityrules.SecurityContext;
 import com.e2eq.framework.rest.models.ApplicationAccessEvaluation;
 import com.e2eq.framework.rest.models.ApplicationGrantRequest;
 import com.e2eq.framework.rest.models.RestError;
@@ -116,12 +119,30 @@ public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealm
                               Optional.ofNullable(principalContextResolver.realmApplication(owned))).orElse(null),
                       assignment.getAuthorizedApplications(), application,
                       () -> credentials.computeIfAbsent(assignment.getUserId(), userId ->
-                              credentialRepo.findByUserId(userId, systemRealm, true)).orElse(null)));
+                              visibleCredential(userId, systemRealm)).orElse(null)));
       com.e2eq.framework.rest.models.Collection<UserRealmRole> collection =
               new com.e2eq.framework.rest.models.Collection<>(
                       granted, 0, granted.size(), null, (long) granted.size());
       collection.setRealm(realm == null ? systemRealm : realm);
       return Response.ok(collection).build();
+   }
+
+   private Optional<CredentialUserIdPassword> visibleCredential(String userId, String systemRealm) {
+      ResourceContext current = SecurityContext.getResourceContext().orElse(null);
+      if (current == null) {
+         return Optional.empty();
+      }
+      CredentialUserIdPassword model = new CredentialUserIdPassword();
+      ResourceContext read = new ResourceContext.Builder()
+              .withRealm(current.getRealm())
+              .withApplicationId(current.getApplicationId())
+              .withArea(model.bmFunctionalArea())
+              .withFunctionalDomain(model.bmFunctionalDomain())
+              .withAction("VIEW")
+              .build();
+      try (SecurityCallScope.Scope ignored = SecurityCallScope.openResourceOnly(read)) {
+         return credentialRepo.findByUserId(userId, systemRealm);
+      }
    }
 
    /** Active assignments, in order, that {@code admitted} admits. */
@@ -144,6 +165,34 @@ public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealm
          }
       }
       return granted;
+   }
+
+   /** PermissionResource reports explicit grants separately from effective sign-in admission. */
+   static List<UserRealmRole> assignmentsGrantingApplication(
+           List<UserRealmRole> assignments, String applicationId) {
+      if (assignments == null || assignments.isEmpty()) {
+         return List.of();
+      }
+      List<UserRealmRole> granted = new ArrayList<>();
+      for (UserRealmRole assignment : assignments) {
+         if (assignment == null || UserRealmRole.STATUS_SUSPENDED.equalsIgnoreCase(
+                 assignment.getStatus() == null ? "" : assignment.getStatus())) {
+            continue;
+         }
+         if (grantsApplication(assignment, applicationId)) {
+            granted.add(assignment);
+         }
+      }
+      return granted;
+   }
+
+   static boolean grantsApplication(UserRealmRole assignment, String applicationId) {
+      List<String> granted = assignment.getAuthorizedApplications();
+      if (granted == null || granted.isEmpty()) {
+         return false;
+      }
+      return granted.stream().anyMatch(app ->
+              app != null && ApplicationAuthorizationResolver.matches(app.trim(), applicationId));
    }
 
    /** Read the current application grant for a (user, realm) membership. */

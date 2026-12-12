@@ -21,6 +21,11 @@ class PermissionResourceAuthorizationTest {
         public boolean mayInspectPermissions(String realm, String user, String tenant) {
             return false;
         }
+
+        @Override
+        public java.util.Set<String> platformRoles(PrincipalContext caller) {
+            return java.util.Set.of();
+        }
     }
 
     @Test
