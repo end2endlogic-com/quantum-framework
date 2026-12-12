@@ -665,18 +665,21 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div class="sect2">
 <h3 id="_authorization_layers_in_rest_crud">1.3. Authorization Layers in REST CRUD</h3>
 <div class="paragraph">
-<p>Quantum combines static, identity-based checks with dynamic, domain-aware policy evaluation. In practice you will often use both:</p>
+<p>Every REST CRUD call is authorized by policy. The endpoint annotation only says whether a signed-in user is needed:</p>
 </div>
 <div class="paragraph">
-<p>1) Hard-coded permissions via annotations</p>
+<p>1) Endpoint annotations</p>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p>Use standard Jakarta annotations like @RolesAllowed (or the framework’s @RoleAllow if present) on resource classes or methods to declare role-based checks that must pass before executing an endpoint.</p>
+<p><code>@Authenticated</code> on application resources: a signed-in user is needed. The request still gets a principal context with the user&#8217;s resolved roles, and every repository read and write the endpoint makes is checked against policy.</p>
 </li>
 <li>
-<p>These checks are fast and decisive. They rely on the caller’s roles as established by the current SecurityIdentity.</p>
+<p><code>@PermitAll</code> on public endpoints.</p>
+</li>
+<li>
+<p><code>@RolesAllowed</code> is an override for the rare endpoint that must require a role regardless of policy. It hard-codes the role into the service; do not use it as the normal way to grant access.</p>
 </li>
 </ul>
 </div>
@@ -685,50 +688,44 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="java"><span class="keyword">import</span> <span class="include">jakarta.annotation.security.RolesAllowed</span>;
+<pre class="CodeRay highlight"><code data-lang="java"><span class="keyword">import</span> <span class="include">io.quarkus.security.Authenticated</span>;
 
-<span class="annotation">@RolesAllowed</span>({<span class="string"><span class="delimiter">&quot;</span><span class="content">ADMIN</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">CATALOG_EDITOR</span><span class="delimiter">&quot;</span></span>})
+<span class="annotation">@Authenticated</span>
 <span class="annotation">@Path</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">/products</span><span class="delimiter">&quot;</span></span>)
 <span class="directive">public</span> <span class="type">class</span> <span class="class">ProductResource</span> <span class="directive">extends</span> BaseResource&lt;Product, ProductRepo&gt; {
-    <span class="comment">// Only ADMIN or CATALOG_EDITOR can access all inherited CRUD endpoints</span>
+    <span class="comment">// Every inherited CRUD endpoint is checked against the caller's role policies</span>
 }</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>2) JWT groups and role mapping</p>
+<p>2) Where roles come from</p>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p>When using the JWT provider, the token’s groups/roles claims are mapped into the Quarkus SecurityIdentity (see the Authentication guide).</p>
-</li>
-<li>
-<p>Groups in JWT typically become roles on SecurityIdentity; these roles are what @RolesAllowed/@RoleAllow checks evaluate.</p>
-</li>
-<li>
-<p>You can augment or transform roles using a SecurityIdentityAugmentor (see RolesAugmentor in the framework) to add derived roles based on claims or external lookups.</p>
+<p>Identity-only resolution derives roles from the application&#8217;s records (the credential&#8217;s roles, the user&#8217;s realm assignment, user groups, application bindings). Legacy local credentials can also contribute token roles even when <code>trust-token-claims=false</code>. See <a href="../user-guide/permissions.html#role-sources">How roles are defined for an identity</a>.</p>
 </li>
 </ul>
 </div>
 <div class="paragraph">
-<p>3) RuleContext layered authorization (dynamic policies)</p>
+<p>3) RuleContext authorization (policies)</p>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p>After annotation checks pass, RuleContext evaluates domain-aware permissions. This layer can:</p>
+<p>RuleContext evaluates the caller&#8217;s role policies for every repository operation. This layer:</p>
 </li>
 <li>
-<p>Enforce DataDomain scoping (tenant/org/owner)</p>
+<p>Decides ALLOW or DENY for the area, domain and action</p>
 </li>
 <li>
-<p>Allow cross-tenant reads for specific functional areas when policy permits</p>
+<p>Enforces DataDomain scoping (tenant/org/owner) through the rules' filters</p>
 </li>
 <li>
-<p>Contribute query predicates and projections to repositories</p>
+<p>Contributes query predicates to repositories</p>
 </li>
 <li>
-<p>Think of @RolesAllowed/@RoleAllow as the coarse-grained gate, and RuleContext as the fine-grained, context-sensitive policy engine.</p>
+<p>A role needs one policy; most roles need one broad rule. See <a href="../user-guide/permissions.html#role-based-security">Role-based security: static and dynamic</a>.</p>
 </li>
 </ul>
 </div>
@@ -1066,7 +1063,7 @@ referenceId:^[@@5f1e9b9c8a0b0c0d1e2f3a4b, @@6a7b8c9d0e1f2a3b4c5d6e7f]</code></pr
 <div class="ulist">
 <ul>
 <li>
-<p>All CSV endpoints are protected by the same @RolesAllowed("user", "admin") checks as other CRUD operations.</p>
+<p>All CSV endpoints are protected the same way as other CRUD operations: the caller must be signed in, and the caller&#8217;s role policies apply.</p>
 </li>
 <li>
 <p>RuleContext filters and DataDomain scoping apply the same way as list/find; exports stream only what the caller may see, and imports are saved under the same permissions.</p>
@@ -2587,7 +2584,7 @@ collection.find(rewritten).iterator();</code></pre>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-12 16:27:03 UTC
+Last updated 2026-12-12 16:30:02 UTC
 </div>
 </div>
 </body>

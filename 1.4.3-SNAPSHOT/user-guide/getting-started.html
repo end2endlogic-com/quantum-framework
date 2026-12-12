@@ -842,11 +842,11 @@ quarkus.http.cors.origins=http://localhost:3000</code></pre>
 <span class="keyword">import</span> <span class="include">com.e2eq.framework.rest.resources.BaseResource</span>;
 <span class="keyword">import</span> <span class="include">com.example.model.Product</span>;
 <span class="keyword">import</span> <span class="include">com.example.repository.ProductRepo</span>;
-<span class="keyword">import</span> <span class="include">jakarta.annotation.security.RolesAllowed</span>;
+<span class="keyword">import</span> <span class="include">io.quarkus.security.Authenticated</span>;
 <span class="keyword">import</span> <span class="include">jakarta.ws.rs.Path</span>;
 
 <span class="annotation">@Path</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">/products</span><span class="delimiter">&quot;</span></span>)
-<span class="annotation">@RolesAllowed</span>({<span class="string"><span class="delimiter">&quot;</span><span class="content">user</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">admin</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">system</span><span class="delimiter">&quot;</span></span>})
+<span class="annotation">@Authenticated</span>
 <span class="directive">public</span> <span class="type">class</span> <span class="class">ProductResource</span> <span class="directive">extends</span> BaseResource&lt;Product, ProductRepo&gt; {
 
     <span class="directive">protected</span> ProductResource(ProductRepo repo) {
@@ -864,6 +864,9 @@ quarkus.http.cors.origins=http://localhost:3000</code></pre>
 </div>
 <div class="paragraph">
 <p><code>BaseResource</code> has no default constructor: pass the repository to <code>super(repo)</code>.</p>
+</div>
+<div class="paragraph">
+<p><code>@Authenticated</code> requires a signed-in user; what that user may do with products is decided by the policies of their roles (see <a href="../user-guide/permissions.html#role-based-security">Role-based security</a>).</p>
 </div>
 </div>
 <div class="sect2">
@@ -1039,7 +1042,7 @@ quantum.ontology.scan.packages=com.example.model</code></pre>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-12 16:27:03 UTC
+Last updated 2026-12-12 16:30:02 UTC
 </div>
 </div>
 </body>
