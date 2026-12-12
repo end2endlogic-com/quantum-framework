@@ -102,6 +102,13 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
    void checkBaselineChange(String realm, Policy incoming, String deletedRef, String deletedId) {
       if (baselineReporter == null || !baselineReporter.strict()) return;
       String effectiveRealm = realm == null || realm.isBlank() ? repo.getSecurityContextRealmId() : realm;
+      // Resolve the target through the governed repository first: a record the caller cannot see is left
+      // to BaseResource, which answers not found, so a 409 can never confirm a hidden policy exists.
+      if (deletedRef != null && repo.findByRefName(deletedRef, effectiveRealm).isEmpty()) return;
+      if (deletedId != null && (!org.bson.types.ObjectId.isValid(deletedId)
+            || repo.findById(deletedId, effectiveRealm).isEmpty())) return;
+      if (incoming != null && incoming.getId() != null
+            && repo.findById(incoming.getId(), effectiveRealm).isEmpty()) return;
       // Validate the complete policy-store snapshot, as RuleContext hydration does; business-row
       // visibility must not hide a conflicting baseline. The mutation still uses BaseResource authorization.
       List<Policy> before = repo.getAllListIgnoreRules(effectiveRealm);

@@ -22,6 +22,15 @@ class PolicyResourceBaselineTest {
                     List<dev.morphia.query.filters.Filter> filters, List<com.e2eq.framework.model.persistent.base.SortField> sorts) {
                 return List.copyOf(stored);
             }
+            @Override public Optional<Policy> findByRefName(String refName, String realm) {
+                return stored.stream().filter(p -> refName.equals(p.getRefName())).findFirst();
+            }
+            @Override public Optional<Policy> findById(String id, String realm) {
+                return stored.stream().filter(p -> p.getId() != null && p.getId().toHexString().equals(id)).findFirst();
+            }
+            @Override public Optional<Policy> findById(org.bson.types.ObjectId id, String realm) {
+                return stored.stream().filter(p -> id.equals(p.getId())).findFirst();
+            }
         });
         resource.baselineReporter = new PolicyBaselineReporter() {
             @Override public boolean strict() { return true; }
@@ -64,6 +73,29 @@ class PolicyResourceBaselineTest {
         rules.setRules(List.of(new Rule.Builder().withName("warning").withPriority(0)
             .withEffect(com.e2eq.framework.model.securityrules.RuleEffect.ALLOW).build()));
         assertDoesNotThrow(() -> resource.checkBaselineChange("r", rules, null, null));
+    }
+    @Test void strictChecksOnlyRecordsTheCallerCanSee() {
+        Policy hidden = new Policy(); hidden.setRefName("hidden"); hidden.setApplicationId("app");
+        hidden.setRealmRefName("*"); hidden.setKind(PolicyKind.BASELINE);
+        hidden.setId(new org.bson.types.ObjectId());
+        PolicyBaseline b = new PolicyBaseline(); b.setEffect(com.e2eq.framework.model.securityrules.RuleEffect.DENY);
+        hidden.setBaseline(b);
+        PolicyResource resource = new PolicyResource(new PolicyRepo() {
+            @Override public List<Policy> getAllListIgnoreRules(String realm) { return List.of(hidden); }
+            @Override public Optional<Policy> findByRefName(String refName, String realm) { return Optional.empty(); }
+            @Override public Optional<Policy> findById(String id, String realm) { return Optional.empty(); }
+            @Override public Optional<Policy> findById(org.bson.types.ObjectId id, String realm) { return Optional.empty(); }
+        });
+        resource.baselineReporter = new PolicyBaselineReporter() {
+            @Override public boolean strict() { return true; }
+        };
+        // A governed lookup that cannot see the record must not answer 409: BaseResource answers not found.
+        assertDoesNotThrow(() -> resource.checkBaselineChange("r", null, "hidden", null));
+        assertDoesNotThrow(() -> resource.checkBaselineChange("r", null, null, hidden.getId().toHexString()));
+        assertDoesNotThrow(() -> resource.checkBaselineChange("r", null, null, "not-an-object-id"));
+        Policy overwrite = new Policy(); overwrite.setId(hidden.getId()); overwrite.setRefName("hidden");
+        overwrite.setKind(PolicyKind.BASELINE); overwrite.setApplicationId("app"); overwrite.setRealmRefName("*");
+        assertDoesNotThrow(() -> resource.checkBaselineChange("r", overwrite, null, null));
     }
     @Test void defaultOffLeavesResponseAndStoreUntouched() {
         PolicyResource resource = new PolicyResource(new PolicyRepo() {
