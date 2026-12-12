@@ -427,8 +427,31 @@ public class SecurityResource {
                 request.getDomainContext(),
                 request.getApplicationRegEx()
         );
-        ensureDirectoryProfile(request);
+        try {
+            ensureDirectoryProfile(request);
+        }
+        catch (RuntimeException e) {
+            // A credential without its directory profile is a half-created user (it can sign in and
+            // is invisible to the directory). The credential was made by this call, so take it back
+            // and report the refusal with nothing left behind.
+            removeCredentialCreatedFor(request.getUserId());
+            throw e;
+        }
         return Response.ok().build();
+    }
+
+    private void removeCredentialCreatedFor(String userId) {
+        String systemRealm = envConfigUtils.getSystemRealm();
+        try {
+            java.util.Optional<com.e2eq.framework.model.security.CredentialUserIdPassword> created =
+                    credentialRepo.findByUserId(userId, systemRealm, true);
+            if (created.isPresent()) {
+                credentialRepo.delete(systemRealm, created.get());
+            }
+        }
+        catch (RuntimeException | com.e2eq.framework.exceptions.ReferentialIntegrityViolationException cleanup) {
+            Log.errorf(cleanup, "createUser: could not remove the credential of %s after its directory profile was refused", userId);
+        }
     }
 
     /**
@@ -436,9 +459,10 @@ public class SecurityResource {
      * log in, but it is invisible to the global directory (admin user lists,
      * access assignments) and 404s on {@code /security/me}. Creating a user
      * therefore creates BOTH records in one operation. Idempotent: an existing
-     * profile is left untouched. Directory profiles carry the SYSTEM data
-     * domain — the global directory is a system-plane surface; per-tenant
-     * visibility remains the policy engine's job.
+     * profile is left untouched. The profile is filed in the same data domain
+     * as the credential it describes (the user's domain, which the credential
+     * took from the principal that created it), so a tenant's administrators
+     * see and manage the users of their tenant and nobody else's.
      */
     private void ensureDirectoryProfile(CreateUserRequest request) {
         String systemRealm = envConfigUtils.getSystemRealm();
@@ -467,11 +491,16 @@ public class SecurityResource {
                 ? request.getLastName() : "user");
         profile.setStatus(UserProfile.Status.ACTIVE);
         profile.setCredentialUserIdPasswordRef(credential.createEntityReference(systemRealm));
+        com.e2eq.framework.model.persistent.base.DataDomain userDomain = credential.getDataDomain();
+        if (userDomain == null) {
+            throw new IllegalStateException("Credential of " + request.getUserId()
+                    + " has no data domain; its directory profile cannot be filed");
+        }
         profile.setDataDomain(com.e2eq.framework.model.persistent.base.DataDomain.builder()
-                .orgRefName(envConfigUtils.getSystemOrgRefName())
-                .accountNum(envConfigUtils.getSystemAccountNumber())
-                .tenantId(envConfigUtils.getSystemTenantId())
-                .dataSegment(0)
+                .orgRefName(userDomain.getOrgRefName())
+                .accountNum(userDomain.getAccountNum())
+                .tenantId(userDomain.getTenantId())
+                .dataSegment(userDomain.getDataSegment())
                 .ownerId(request.getUserId())
                 .build());
         userProfileRepo.save(systemRealm, profile);

@@ -43,6 +43,8 @@ public final class ApplicationDeclarationValidator {
       ROLE_RESERVED,
       ROLE_GRANTABLE_BY_INVALID,
       ROLE_UNUSED,
+      /** authorizationDecisions is neither {@code local} nor {@code delegated}. */
+      AUTHORIZATION_DECISIONS_INVALID,
       OWNER_ROLE_UNDECLARED,
       MEMBER_ROLE_UNDECLARED,
       TENANCY_PLACEMENT_INVALID,
@@ -203,6 +205,7 @@ public final class ApplicationDeclarationValidator {
       }
 
       Set<String> declaredRoles = checkRoles(application, out);
+      boolean decidesLocally = decidesLocally(application, out);
       checkTenancy(application.getTenancy(), out);
       checkRealmOwnership(application.getTenancy(), applicationId, registry, vocabulary, out);
 
@@ -215,7 +218,9 @@ public final class ApplicationDeclarationValidator {
       for (Policy policy : declaration.policies()) {
          checkPolicy(policy, applicationId, owned, borrowed, declaredRoles, vocabulary, out, namedRoles);
       }
-      for (String role : declaredRoles) {
+      // An application that decides locally keeps its policies itself; the issuer holds only its role
+      // names, so a declared role with no policy here still grants what the application's own policies say.
+      for (String role : decidesLocally ? Set.<String>of() : declaredRoles) {
          if (!namedRoles.contains(role)) { // both keyed lowercase
             out.add(error(Code.ROLE_UNUSED, "Role '" + role + "' is declared but no policy of " + applicationId
                + " names it, so it would grant nothing."));
@@ -227,6 +232,16 @@ public final class ApplicationDeclarationValidator {
    /** True when any diagnostic must refuse the pack. */
    public static boolean refuses(List<Diagnostic> diagnostics) {
       return diagnostics.stream().anyMatch(d -> d.severity() == Severity.ERROR);
+   }
+
+   /** True for {@code authorizationDecisions: local}; unset or {@code delegated} is false; anything else is an error. */
+   private static boolean decidesLocally(Application application, List<Diagnostic> out) {
+      String value = trim(application.getAuthorizationDecisions());
+      if (value == null || Application.DECISIONS_DELEGATED.equalsIgnoreCase(value)) return false;
+      if (Application.DECISIONS_LOCAL.equalsIgnoreCase(value)) return true;
+      out.add(error(Code.AUTHORIZATION_DECISIONS_INVALID, "authorizationDecisions '" + application.getAuthorizationDecisions()
+         + "' must be '" + Application.DECISIONS_LOCAL + "' or '" + Application.DECISIONS_DELEGATED + "'."));
+      return false;
    }
 
    private static Set<String> checkRoles(Application application, List<Diagnostic> out) {

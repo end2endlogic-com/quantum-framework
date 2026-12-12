@@ -56,7 +56,7 @@ public class ProductResource extends BaseResource<Product, ProductRepo> {
 
 2) Where roles come from
 
-- Roles are resolved per request for the verified identity from the application's records (the credential's roles, the user's realm assignment, user groups, application bindings), never from token claims. See xref:{doc-root}/user-guide/permissions.adoc#role-sources[How roles are defined for an identity].
+- Identity-only resolution derives roles from the application's records (the credential's roles, the user's realm assignment, user groups, application bindings). Legacy local credentials can also contribute token roles even when `trust-token-claims=false`. See xref:{doc-root}/user-guide/permissions.adoc#role-sources[How roles are defined for an identity].
 
 3) RuleContext authorization (policies)
 

@@ -17,7 +17,10 @@ concurrency:
 jobs:
   snapshot:
     if: github.ref == 'refs/heads/1.4.3-SNAPSHOT'
-    runs-on: ubuntu-24.04
+    # QUANTUM_LINUX_RUNNER (organization variable) moves this job to the
+    # self-hosted arm64 VM, e.g. ["self-hosted","Linux","ARM64","quantum-linux"].
+    # Unset, it runs on GitHub-hosted ubuntu-24.04.
+    runs-on: ${{ fromJSON(vars.QUANTUM_LINUX_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 60
     env:
       MONGODB_CONNECTION_STRING: mongodb://127.0.0.1:27017/?replicaSet=quantumTests

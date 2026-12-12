@@ -287,6 +287,20 @@ class PrincipalContextApplicationBindingTest {
         refused(PrincipalResolutionError.TENANT_NOT_AUTHORIZED, () -> resolve(PLANNER, "pooled", "tenant-b"));
     }
 
+    @Test
+    void aTenantOptionalAnswerKeepsTheBaseDataDomainAndNoBindingRoles() {
+        // Platform-exempt operations ask this: binding roles granted for one tenant are never paired
+        // with another data domain. The coarse gate asks the tenant-selecting question instead.
+        world.bind(ALICE, PLANNER, "pooled", List.of("tenant-a", "tenant-b"), "tenant-b", "planner-admin");
+
+        PrincipalContext optional = world.resolver().resolve(world.identity(ALICE).applicationId(PLANNER)
+                .realm("pooled").tenantSelectionOptional(true).build()).context();
+
+        assertFalse(roles(optional).contains("planner-admin"), roles(optional).toString());
+        assertFalse("tenant-b".equals(optional.getDataDomain().getTenantId()));
+        assertTrue(roles(resolve(PLANNER, "pooled", null)).contains("planner-admin"));
+    }
+
     // --- fail closed -----------------------------------------------------------------------
 
     @Test

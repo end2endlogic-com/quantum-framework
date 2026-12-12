@@ -99,6 +99,17 @@ public class RuleContext {
      */
     private final java.util.concurrent.ConcurrentHashMap<String, List<Rule>> defaultSystemRules = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /**
+     * Rules that modules registered through {@link #addRule} (their access-policy beans do this once,
+     * at startup). They live only in memory, so a reload must put them back; without this a single
+     * policy save or delete silently dropped every one of them until the process restarted.
+     */
+    private final java.util.concurrent.CopyOnWriteArrayList<Map.Entry<String, Rule>> contributedRules =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** True on the thread that is rebuilding the built-in system rules, which are never "contributed". */
+    private final ThreadLocal<Boolean> loadingSystemRules = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
     // Optional compiled discrimination index (off by default)
     // When enabled, uses RuleIndex trie for faster rule lookups
     // When disabled, uses cachedEffectiveRules map for simple list-based lookups
@@ -145,6 +156,61 @@ public class RuleContext {
     @ConfigProperty(name = "quantum.security.policy-store-realm")
     Optional<String> policyStoreRealm = Optional.empty();
 
+    @ConfigProperty(name = "quantum.security.session.application-id")
+    Optional<String> baselineApplicationId = Optional.empty();
+
+    private record BaselineKey(String store, String application, String realm) {}
+    private record Baseline(String ref, RuleEffect effect, String scope) {}
+    private final java.util.concurrent.ConcurrentHashMap<BaselineKey, Optional<Baseline>> baselines = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private String baselineApplication(PrincipalContext principal) {
+        String app = normalizeScope(principal.getApplicationId());
+        return app != null ? app : baselineApplicationId.filter(s -> !s.isBlank()).orElse(null);
+    }
+
+    private Optional<Baseline> baseline(PrincipalContext principal, ResourceContext resource) {
+        String realm = getRealmId(principal, resource);
+        BaselineKey key = new BaselineKey(policyDatastoreRealm(realm), baselineApplication(principal), realm);
+        return baselines.computeIfAbsent(key, k -> com.e2eq.framework.model.security.BaselineResolver
+            .resolve(policyRepo.getAllListIgnoreRules(k.store()), k.application(), k.realm())
+            .filter(p -> p.getBaseline() != null && p.getBaseline().getEffect() != null
+                && (p.getBaseline().getEffect() != RuleEffect.ALLOW
+                    || (p.getBaseline().getScope() != null && !p.getBaseline().getScope().isBlank())))
+            .map(p -> new Baseline(p.getRefName(), p.getBaseline().getEffect(), p.getBaseline().getScope())));
+    }
+
+    private final Set<Rule> builtInSystemIdentityRules = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private boolean systemRuleDecided(SecurityCheckResponse response) {
+        return response.getMatchedRuleResults().stream().anyMatch(rr ->
+            rr.getDeterminedEffect() != RuleDeterminedEffect.NOT_APPLICABLE
+                && builtInSystemIdentityRules.contains(rr.getRule()));
+    }
+
+    private SecurityCheckResponse missingBaseline(PrincipalContext principal, ResourceContext resource) {
+        SecurityCheckResponse response = new SecurityCheckResponse(principal, resource);
+        response.setFinalEffect(RuleEffect.DENY);
+        response.setDecision("DENY");
+        response.setDecidedBy(SecurityCheckResponse.DecidedBy.BASELINE);
+        response.setDecisionScope("DEFAULT");
+        response.setReason("NO_BASELINE");
+        return response;
+    }
+
+    void validateBaselineStartup() {
+        if (baselineApplicationId.filter(s -> !s.isBlank()).isEmpty()) {
+            throw new IllegalStateException("Strict baseline enforcement requires quantum.security.session.application-id");
+        }
+        var policies = policyRepo.getAllListIgnoreRules(policyDatastoreRealm(defaultRealm));
+        var findings = baselineReporter.report(() -> policies);
+        boolean missing = com.e2eq.framework.model.security.BaselineResolver
+            .resolve(policies, baselineApplicationId.get(), defaultRealm).isEmpty();
+        if (missing || findings.stream().anyMatch(f -> f.level() == com.e2eq.framework.model.security.PolicyFinding.Level.ERROR)) {
+            throw new IllegalStateException("Strict baseline startup refused: " + (missing ? "NO_BASELINE for "
+                + baselineApplicationId.get() + " in " + defaultRealm + "; " : "") + findings);
+        }
+    }
+
     /** Fail closed when application-scoped policy evaluation has no application id. */
     @ConfigProperty(name = "quantum.security.policy-scope.require-application", defaultValue = "false")
     boolean requireApplicationScope;
@@ -162,6 +228,56 @@ public class RuleContext {
     // Enable/disable per-request memoization of permission checks
     @ConfigProperty(name = "quantum.security.rules.requestCache.enabled", defaultValue = "true")
     boolean requestCacheEnabled;
+
+    /**
+     * Where this application's access decisions are made when its sign-in provider can also
+     * decide (an {@link AuthorizationProvider}, such as Quantum Auth in remote mode):
+     * <ul>
+     *   <li>{@code delegated} (default): ask that provider, as before;</li>
+     *   <li>{@code local}: decide here, from this application's own policies, while sign-in and
+     *       role resolution still go through the provider.</li>
+     * </ul>
+     * A provider that cannot decide is unaffected: decisions are local either way. Any other value
+     * stops startup; there is no fallback from one model to the other.
+     */
+    @ConfigProperty(name = "quantum.authorization.decisions", defaultValue = "delegated")
+    String authorizationDecisions = "delegated";
+
+    /** The two places an access decision can be made; see {@code quantum.authorization.decisions}. */
+    public enum AuthorizationDecisions {
+        DELEGATED, LOCAL;
+
+        /** The configured value, or IllegalStateException naming the bad value. */
+        public static AuthorizationDecisions parse(String configured) {
+            String value = configured == null ? "" : configured.trim();
+            if ("delegated".equalsIgnoreCase(value)) return DELEGATED;
+            if ("local".equalsIgnoreCase(value)) return LOCAL;
+            throw new IllegalStateException("quantum.authorization.decisions must be 'delegated' or 'local', not '"
+                    + configured + "'");
+        }
+    }
+
+    /** The configured decision place, or IllegalStateException naming the bad value. */
+    public AuthorizationDecisions authorizationDecisions() {
+        return AuthorizationDecisions.parse(authorizationDecisions);
+    }
+
+    /**
+     * The provider that decides this application's access, or null when it decides locally: the
+     * sign-in provider, when that provider can decide and the setting is {@code delegated}.
+     */
+    public AuthorizationProvider decidingProvider() {
+        AuthorizationDecisions configured = authorizationDecisions();
+        AuthProvider selected = authProviderFactory == null ? null : authProviderFactory.getAuthProvider();
+        return selected instanceof AuthorizationProvider provider && configured == AuthorizationDecisions.DELEGATED
+                ? provider
+                : null;
+    }
+
+    /** Where access is actually decided as this application runs: the setting, as the sign-in provider allows. */
+    public AuthorizationDecisions effectiveAuthorizationDecisions() {
+        return decidingProvider() == null ? AuthorizationDecisions.LOCAL : AuthorizationDecisions.DELEGATED;
+    }
 
     // Policy for handling rules with filters when no concrete resource is provided on single-resource checks
     // Values: DEFER (legacy-compatible, default), CONSERVATIVE_NA (strict)
@@ -428,6 +544,9 @@ public class RuleContext {
 
 
 
+    @Inject
+    PolicyBaselineReporter baselineReporter;
+
     /**
      * this is called only by Quarkus upon startup if you create a rule context outside of injection
      * this will not be called
@@ -438,13 +557,19 @@ public class RuleContext {
         try {
             reloadFromRepo(defaultRealm);
         } catch (Exception e) {
+            if (baselineReporter != null && baselineReporter.strict()) throw new IllegalStateException("Strict policy hydration failed", e);
             // Fallback to system rules only if repo hydration fails
             Log.warn("Policy hydration failed during startup; using system rules only", e);
             if (securityUtils != null && (defaultSystemRules.isEmpty() || rulesForIdentity(securityUtils.getSystemSecurityHeader().getIdentity()).isEmpty())) {
-                addSystemRules();
+                loadSystemRules();
             }
         } finally {
             bootstrapping = false;
+        }
+        if (baselineReporter != null && baselineReporter.strict()) {
+            validateBaselineStartup();
+        } else if (baselineReporter != null && baselineReporter.enabled()) {
+            baselineReporter.report(() -> policyRepo.getAllListIgnoreRules(policyDatastoreRealm(defaultRealm)));
         }
     }
 
@@ -456,7 +581,7 @@ public class RuleContext {
 
         // Ensure default system rules are initialized
         if (defaultSystemRules.isEmpty() && securityUtils != null) {
-            addSystemRules();
+            loadSystemRules();
         }
 
         // Extract system rules grouped by identity
@@ -489,6 +614,22 @@ public class RuleContext {
     /**
      * Adds in the system rules regardless of any configuration that may be present and later added in
      */
+    /** Rebuilds the built-in system rules without recording them as module contributions. */
+    private void loadSystemRules() {
+        loadingSystemRules.set(Boolean.TRUE);
+        try {
+            addSystemRules();
+            if (baselineReporter != null && baselineReporter.strict()) {
+                builtInSystemIdentityRules.clear();
+                builtInSystemIdentityRules.addAll(rulesForIdentity("system").orElse(List.of()));
+                if (securityUtils != null) builtInSystemIdentityRules.addAll(
+                    rulesForIdentity(securityUtils.getSystemSecurityHeader().getIdentity()).orElse(List.of()));
+            }
+        } finally {
+            loadingSystemRules.remove();
+        }
+    }
+
     protected void addSystemRules() {
         // add default rules for the system USERID
         // first explicitly add the "root" for the configured system USERID only no role
@@ -590,7 +731,55 @@ public class RuleContext {
        addAnonymousAuthenticationRule();
        addApplicationServiceInstallRule("install");
        addApplicationServiceInstallRule("uninstall");
+       addTenantInviteIdentityRule();
 
+    }
+
+    /** The role a tenant's invite identity holds (see TenantInviteIdentities in quantum-system-management). */
+    public static final String TENANT_INVITE_ROLE = "tenant-invite";
+    /** The one resource a tenant invite identity acts on: creating a credential. */
+    public static final String TENANT_INVITE_AREA = "SECURITY";
+    public static final String TENANT_INVITE_FUNCTIONAL_DOMAIN = "CREDENTIAL_USERID_PASSWORD";
+    public static final String TENANT_INVITE_ACTION = "create";
+    /** Priority of the invite grant, in the module band (100–499) that realm policies can preempt. */
+    public static final int TENANT_INVITE_RULE_PRIORITY = 100;
+
+    /**
+     * A tenant's invite identity may create credentials in its own tenant, and nothing else. It is the
+     * principal a tenant's new users are created as, so a record left with a blank data domain lands
+     * in the tenant (not in the system domain). Only a service identity qualifies; a person holding
+     * the role does not.
+     */
+    private void addTenantInviteIdentityRule() {
+        SecurityURIHeader header = new SecurityURIHeader.Builder()
+                .withIdentity(TENANT_INVITE_ROLE)
+                .withArea(TENANT_INVITE_AREA)
+                .withFunctionalDomain(TENANT_INVITE_FUNCTIONAL_DOMAIN)
+                .withAction(TENANT_INVITE_ACTION)
+                .build();
+
+        SecurityURIBody body = new SecurityURIBody.Builder()
+                .withRealm("*")
+                .withOrgRefName("*")
+                .withAccountNumber("*")
+                .withTenantId("*")
+                .withOwnerId("*")
+                .withDataSegment("*")
+                .build();
+
+        Rule rule = new Rule.Builder()
+                .withName("Tenant invite identity can create its tenant's users")
+                .withDescription("A tenant's invite identity may create credentials in its own tenant only.")
+                .withSecurityURI(new SecurityURI(header, body))
+                .withPreconditionScript(SERVICE_IDENTITY_PRECONDITION)
+                .withAndFilterString("dataDomain.tenantId:${pTenantId}")
+                .withEffect(RuleEffect.ALLOW)
+                // A domain-specific priority, not a system one: a realm policy that restricts
+                // credential creation at a lower (earlier) priority still wins over this grant.
+                .withPriority(TENANT_INVITE_RULE_PRIORITY)
+                .withFinalRule(true)
+                .build();
+        this.addRule(header, rule);
     }
 
     /**
@@ -701,8 +890,11 @@ public class RuleContext {
      */
     public void clear() {
         defaultSystemRules.clear();
+        contributedRules.clear();
+        builtInSystemIdentityRules.clear();
         // Clear all per-realm caches
         compiledIndexes.clear();
+        baselines.clear();
         cachedEffectiveRules.clear();
         realmBuildLocks.clear();
         synchronized (evictionLock) {
@@ -720,6 +912,7 @@ public class RuleContext {
      */
     public void clearCacheForRealm(String realm) {
         if (realm != null) {
+            baselines.keySet().removeIf(k -> realm.equals(k.store()) || realm.equals(k.realm()));
             java.util.function.Predicate<String> matchesRealm = key -> key.equals(realm)
                     || key.startsWith(realm + "|")
                     || key.endsWith("|" + realm);
@@ -763,7 +956,12 @@ public class RuleContext {
         // Reset and reload default system rules only (these are shared across realms)
         // ConcurrentHashMap.clear() is atomic, safe for concurrent readers
         defaultSystemRules.clear();
-        addSystemRules();
+        loadSystemRules();
+        // Put back what modules registered at startup; the built-in rules alone are not the full set.
+        for (Map.Entry<String, Rule> contributed : contributedRules) {
+            defaultSystemRules.computeIfAbsent(contributed.getKey(), identity -> new ArrayList<>())
+                    .add(contributed.getValue());
+        }
 
         // Invalidate ONLY the specified realm's cache since only that realm's
         // database policies may have changed. Other realms keep their cache.
@@ -782,6 +980,7 @@ public class RuleContext {
      */
     public void invalidateAllCaches() {
         compiledIndexes.clear();
+        baselines.clear();
         cachedEffectiveRules.clear();
         realmBuildLocks.clear();
         synchronized (evictionLock) {
@@ -917,6 +1116,9 @@ public class RuleContext {
         }
 
         list.add(rule);
+        if (!loadingSystemRules.get()) {
+            contributedRules.add(Map.entry(key.getIdentity(), rule));
+        }
 
     }
 
@@ -1242,21 +1444,33 @@ public class RuleContext {
             Object resourceInstance,
             @NotNull RuleEffect defaultFinalEffect) {
 
-        AuthProvider selectedProvider = authProviderFactory == null
-                ? null
-                : authProviderFactory.getAuthProvider();
-        if (selectedProvider instanceof AuthorizationProvider authorizationProvider) {
+        boolean baselineEnabled = baselineReporter != null && baselineReporter.enabled();
+        boolean strictBaseline = baselineEnabled && baselineReporter.strict();
+        Optional<Baseline> resolvedBaseline = Optional.empty();
+        if (baselineEnabled) {
+            try {
+                resolvedBaseline = baseline(pcontext, rcontext);
+            } catch (RuntimeException failure) {
+                if (strictBaseline) throw failure;
+                Log.warn("Policy baseline reporting failed; decision remains unchanged", failure);
+            }
+        }
+        RuleEffect initialEffect = strictBaseline ? resolvedBaseline.map(Baseline::effect).orElse(RuleEffect.DENY) : defaultFinalEffect;
+        AuthorizationProvider authorizationProvider = decidingProvider();
+        if (authorizationProvider != null) {
+            if (strictBaseline && resolvedBaseline.isEmpty()) return missingBaseline(pcontext, rcontext);
             SecurityCheckResponse delegated = authorizationProvider.checkRules(
                     pcontext,
                     rcontext,
                     modelClass == null ? null : modelClass.getName(),
                     resourceInstance,
-                    defaultFinalEffect,
+                    initialEffect,
                     getEvalModeForThread());
             if (delegated == null) {
                 throw new IllegalStateException(
-                        "Authorization provider returned no decision: " + selectedProvider.getName());
+                        "Authorization provider returned no decision: " + authorizationProvider.getName());
             }
+            finishBaseline(delegated, pcontext, rcontext, resolvedBaseline, baselineEnabled, strictBaseline, defaultFinalEffect);
             return delegated;
         }
 
@@ -1292,11 +1506,16 @@ public class RuleContext {
         // the final effect is defined by the defaultFinalEffect being passed in.
         // typically this will be DENY unless we have rules that allow it.
         // the rule base will have a default set in it.
-        response.setFinalEffect(defaultFinalEffect);
+        response.setFinalEffect(initialEffect);
+        response.setDecidedBy(SecurityCheckResponse.DecidedBy.DEFAULT);
 
         // Get the applicable rules for this pcontext and rcontext this will include
         // the roles associated with the pcontext
         List<Rule> applicableRules = getApplicableRulesForPrincipalAndAssociatedRoles(pcontext, rcontext);
+        if (strictBaseline && resolvedBaseline.isEmpty()) {
+            // Only the unchanged built-in system identity rules can decide without a declaration.
+            applicableRules = applicableRules.stream().filter(builtInSystemIdentityRules::contains).toList();
+        }
 
         if (Log.isDebugEnabled()) {
             Log.debug("Applicable rules:" + applicableRules.size());
@@ -1602,6 +1821,7 @@ public class RuleContext {
                         if (scriptResult) {
                             result.setDeterminedEffect(RuleDeterminedEffect.valueOf(r.getEffect()));
                             response.setFinalEffect(r.getEffect());
+                            response.setDecidedBy(SecurityCheckResponse.DecidedBy.RULE);
                             // EXACT: record winning rule metadata
                             response.setWinningRuleName(r.getName());
                             response.setWinningRulePriority(r.getPriority());
@@ -1615,6 +1835,7 @@ public class RuleContext {
                     } else {
                         result.setDeterminedEffect(RuleDeterminedEffect.valueOf(r.getEffect()));
                         response.setFinalEffect(r.getEffect());
+                        response.setDecidedBy(SecurityCheckResponse.DecidedBy.RULE);
                         // EXACT (no post script): record winning rule
                         response.setWinningRuleName(r.getName());
                         response.setWinningRulePriority(r.getPriority());
@@ -1705,6 +1926,7 @@ public class RuleContext {
                 // In AUTO/STRICT modes, promote SCOPED effect to finalEffect so callers relying only on finalEffect see it.
                 if (mode != com.e2eq.framework.model.securityrules.EvalMode.LEGACY) {
                     response.setFinalEffect(scopedCandidateEffect);
+                    response.setDecidedBy(SecurityCheckResponse.DecidedBy.RULE);
                 }
             }
         } catch (Throwable ignored) { }
@@ -1765,6 +1987,10 @@ public class RuleContext {
             }
         } catch (Throwable ignored) { }
 
+        if (strictBaseline && resolvedBaseline.isEmpty() && !systemRuleDecided(response)) {
+            return missingBaseline(pcontext, rcontext);
+        }
+        finishBaseline(response, pcontext, rcontext, resolvedBaseline, baselineEnabled, strictBaseline, defaultFinalEffect);
         response.setExcludedFields(collectExcludedFieldPaths(response));
 
         // Store in request cache if enabled
@@ -1775,6 +2001,32 @@ public class RuleContext {
             } catch (Throwable ignored) {}
         }
         return response;
+    }
+
+    private void finishBaseline(SecurityCheckResponse response, PrincipalContext principal, ResourceContext resource,
+                                Optional<Baseline> baseline, boolean enabled, boolean strict, RuleEffect callSite) {
+        if (!enabled) return;
+        boolean noRule = response.getDecidedBy() == SecurityCheckResponse.DecidedBy.DEFAULT
+            && response.getMatchedRuleResults().stream().noneMatch(rr -> rr.getDeterminedEffect() != RuleDeterminedEffect.NOT_APPLICABLE);
+        if (!strict) {
+            if (baseline.isEmpty() || noRule) baselineReporter.decision(baselineApplication(principal),
+                getRealmId(principal, resource), resource.getArea(), resource.getFunctionalDomain(), resource.getAction(),
+                baseline.map(Baseline::effect).orElse(null), callSite);
+            return;
+        }
+        if (!noRule || baseline.isEmpty()) return;
+        Baseline b = baseline.get();
+        response.setDecidedBy(SecurityCheckResponse.DecidedBy.BASELINE);
+        response.setBaselineRef(b.ref());
+        response.setFinalEffect(b.effect());
+        response.setDecision(b.effect().name());
+        response.setDecisionScope(b.effect() == RuleEffect.ALLOW ? "SCOPED" : "DEFAULT");
+        if (b.effect() == RuleEffect.ALLOW) {
+            response.setFilterConstraintsPresent(true);
+            response.getFilterConstraints().add(new SecurityCheckResponse.RuleFilterInfo(b.ref(), b.scope(), null, "AND"));
+            response.setScopedConstraintsPresent(true);
+            response.getScopedConstraints().add(new SecurityCheckResponse.ScopedConstraint("FILTER", b.scope(), "AND"));
+        }
     }
 
     /**

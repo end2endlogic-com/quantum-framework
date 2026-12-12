@@ -1,0 +1,9 @@
+[
+  {
+    "refName": "app.rules",
+    "applicationId": "app",
+    "realmRefName": "*",
+    "principalId": "user",
+    "rules": []
+  }
+]

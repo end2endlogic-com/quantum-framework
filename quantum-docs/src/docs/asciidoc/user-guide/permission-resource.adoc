@@ -25,9 +25,18 @@ A caller may inspect their own request-context `userId` in their request-context
 realm. An omitted `realm` uses that context realm, including for role provenance.
 The successful response fields are unchanged.
 
-Another identity (including a role name), or a different realm, requires the
-framework system principal or a realm administrator of the requested realm.
-These are the same authorities used by access-invite management; a token role
+Another identity (including a role name), or a different realm, requires one of:
+
+* a platform policy: the caller's platform roles allow `system` / `permission` /
+  `inspect` in the platform (system) realm with an unscoped rule (no filter). Platform
+  roles are read from Auth's records, never the token: the roles on the caller's
+  credential plus its active assignment in the system realm. A role held only in another
+  realm does not count. Seed a rule such as `system-inspects-permissions` (identity
+  `system`, priority below the tenant-admin rules, final) so platform operators may
+  inspect any identity in any realm, pooled realms and role names included;
+* the framework system principal; or
+* a realm administrator of the requested realm.
+The last two are the authorities used by access-invite management; a token role
 named `system` alone or a membership-administrator role is insufficient.
 In a pooled/multi-tenant realm the administrator must be authorized for every
 tenant on the target's realm assignment and any explicitly requested tenant.
@@ -74,6 +83,40 @@ With `?applicationId=<app>` it answers that application's registered vocabulary 
 `GET /system/permissions/fd/areas?applicationId=<app>` lists that application's `FunctionalArea` records, sorted by `refName`. `applicationId` is required (`400` without it, `404 APPLICATION_UNKNOWN` for an unknown application).
 
 Both reads apply the caller's rules to the stored rows, the same as `/fd` always has. The rows reach a separate Auth through the application's identity contribution (`/v1/identity-contributions`: submit, activate, apply).
+
+=== GET /system/permissions/roles: the roles an application uses
+
+`GET /system/permissions/roles?applicationId=<app>` (operation `listApplicationRoleUse`) answers the distinct roles an application uses, read from the records rather than its declaration alone. An application that declares no roles can still have roles in use.
+
+Each role comes from one or more `sources`:
+
+* `DECLARED`: the application's own `roles`;
+* `ASSIGNMENT`: the roles of active realm assignments (`UserRealmRole`) that grant the application;
+* `CREDENTIAL`: the flat credential roles of the people those assignments name;
+* `POLICY`: a role policy that governs it, as follows.
+** Stored policies, kept centrally in the system realm, count when they are scoped to the application (`scope: APPLICATION`) or to every application (`ALL_APPLICATIONS`), and they name a realm the application runs in or no realm.
+** The framework's built-in policies have `scope: DEFAULT`.
+
+A role is the policy's principal and each of its rules' identities. `*` is never a role. User-principal policies name no roles.
+
+The answer is `{applicationId, realms, roles: [{name, declared, sources, holders, policies: [{refName, realm, scope, rules}]}]}`. `realms` are the application's tenancy realms plus the realms of the assignments that grant it. `holders` counts distinct people who hold the role through an assignment or their credential.
+
+Who holds what is cross-realm inspection, so only a caller whose platform roles are allowed `system/permission/inspect` may ask (see _Who may inspect permissions_). Anyone else gets `403 PERMISSION_INSPECTION_FORBIDDEN` before anything is read. The other answers are `400` without `applicationId` and `404 APPLICATION_UNKNOWN` for an application this service does not know.
+
+=== GET /system/permissions/decisions: where this application decides access
+
+`GET /system/permissions/decisions` (operation `getAuthorizationDecisions`) says where the application answering decides access. Any signed-in caller may ask.
+
+[source,json]
+----
+{ "decisions": "local", "configured": "local", "signInProvider": "quantum-auth-service" }
+----
+
+* `decisions`: `local` when this application's own policies decide, `delegated` when its sign-in provider (Quantum Auth) decides every check.
+* `configured`: the `quantum.authorization.decisions` setting. A sign-in provider that cannot decide makes `decisions` `local` whatever the setting.
+* `signInProvider`: the selected provider's name.
+
+An administration tool asks the running application this first. For `local` it reads the application's vocabulary, policies and evaluation from the application itself; for `delegated` it reads them from Quantum Auth. An application that does not serve this read is on an older framework and has not reported its model.
 
 === POST /system/permissions/check
 Performs a server-side permission check for a single request using the named identity and an optional data domain (organization/account/tenant/segment/owner). Data-domain fields that are omitted fall back to the caller's own principal.

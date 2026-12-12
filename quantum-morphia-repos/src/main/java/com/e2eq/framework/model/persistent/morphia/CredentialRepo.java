@@ -204,6 +204,22 @@ public class CredentialRepo extends MorphiaRepo<CredentialUserIdPassword> {
             .build())));
    }
 
+   /** The credentials of many people in one query, ignoring rules (for a caller that already authorized the read). */
+   public List<CredentialUserIdPassword> findByUserIdsIgnoreRules(@NotNull java.util.Collection<String> userIds, @NotNull String realmId) {
+      if (userIds == null || realmId == null) {
+         throw new IllegalArgumentException("userIds and realmId are required");
+      }
+      if (userIds.isEmpty()) {
+         return List.of();
+      }
+      try (dev.morphia.query.MorphiaCursor<CredentialUserIdPassword> cursor = morphiaDataStoreWrapper.getDataStore(realmId)
+              .find(CredentialUserIdPassword.class)
+              .filter(Filters.in("userId", userIds))
+              .iterator()) {
+         return cursor.toList();
+      }
+   }
+
    public Optional<CredentialUserIdPassword> findByUserId( @NotNull String userId, @NotNull String realmId, boolean ignoreRules) {
       if (userId == null) {
          throw new IllegalArgumentException("parameter refId can not be null");

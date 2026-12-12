@@ -66,6 +66,10 @@
 
   <dependencies>
     <dependency>
+      <groupId>io.micrometer</groupId>
+      <artifactId>micrometer-core</artifactId>
+    </dependency>
+    <dependency>
       <groupId>com.end2endlogic</groupId>
       <artifactId>quantum-query-runtime</artifactId>
       <version>${quantum.version}</version>

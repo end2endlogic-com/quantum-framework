@@ -300,7 +300,7 @@ public class PolicyRepo extends MorphiaRepo<Policy> {
       // First add default system policies (filter to matching identities)
       if (defaultSystemPolicies != null) {
          for (Policy p : defaultSystemPolicies) {
-            if (p.getRules() == null) continue;
+            if (p.getKind() == com.e2eq.framework.model.security.PolicyKind.BASELINE || p.getRules() == null) continue;
             for (Rule r : p.getRules()) {
                String identity = extractIdentity(r, p);
                if (identity == null || identity.isBlank()) continue;
@@ -317,7 +317,7 @@ public class PolicyRepo extends MorphiaRepo<Policy> {
       if (dbPolicies != null) {
          for (Policy p : dbPolicies) {
             p.setPolicySource("POLICY_COLLECTION");
-            if (p.getRules() == null) continue;
+            if (p.getKind() == com.e2eq.framework.model.security.PolicyKind.BASELINE || p.getRules() == null) continue;
             for (Rule r : p.getRules()) {
                String identity = extractIdentity(r, p);
                if (identity == null || identity.isBlank()) continue;
@@ -371,7 +371,7 @@ public class PolicyRepo extends MorphiaRepo<Policy> {
       // First add default system policies
       if (defaultSystemPolicies != null) {
          for (Policy p : defaultSystemPolicies) {
-            if (p.getRules() == null) continue;
+            if (p.getKind() == com.e2eq.framework.model.security.PolicyKind.BASELINE || p.getRules() == null) continue;
             for (Rule r : p.getRules()) {
                String identity = extractIdentity(r, p);
                if (identity == null || identity.isBlank()) continue;
@@ -385,7 +385,7 @@ public class PolicyRepo extends MorphiaRepo<Policy> {
       if (dbPolicies != null) {
          for (Policy p : dbPolicies) {
             p.setPolicySource("POLICY_COLLECTION");
-            if (p.getRules() == null) continue;
+            if (p.getKind() == com.e2eq.framework.model.security.PolicyKind.BASELINE || p.getRules() == null) continue;
             for (Rule r : p.getRules()) {
                String identity = extractIdentity(r, p);
                if (identity == null || identity.isBlank()) continue;
@@ -443,7 +443,7 @@ public class PolicyRepo extends MorphiaRepo<Policy> {
          .map(identity -> identity.toLowerCase(Locale.ROOT))
          .collect(Collectors.toSet());
       for (Policy policy : policies) {
-         if (policy == null || policy.getRules() == null) continue;
+         if (policy == null || policy.getKind() == com.e2eq.framework.model.security.PolicyKind.BASELINE || policy.getRules() == null) continue;
          if (databasePolicy) policy.setPolicySource("POLICY_COLLECTION");
          for (Rule rule : policy.getRules()) {
             String identity = extractIdentity(rule, policy);

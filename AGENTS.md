@@ -63,6 +63,14 @@ one, here or in a dependent repository.
   through governed repositories; realm means database placement, `DataDomain`
   means row visibility. "Not found" is the correct answer to a cross-tenant
   probe.
+- Policy authoring: declare the application's BASELINE first (DENY for
+  multi-tenant systems), make a DENY that must hold `finalRule: true`, stay in
+  priority bands (1-99, 100-499, 500-999, 1000+), and run `policy lint <dir>`.
+  Rules run in ascending priority; the LAST match wins unless a final rule stops
+  evaluation. A late catch-all is an override, never a baseline. Baseline
+  enforcement is opt-in via `quantum.security.baseline.enforcement`: `off`
+  preserves legacy behavior, `warn` reports without changing decisions, and
+  `strict` uses the declared baseline and refuses invalid policy sets.
 - Documentation of record: `quantum-docs/src/docs/asciidoc/user-guide/
   permissions.adoc` (variables, authoring, what is scoped by default),
   `domain-rule-context.adoc`, `tenant-models.adoc`, `query-language.adoc`

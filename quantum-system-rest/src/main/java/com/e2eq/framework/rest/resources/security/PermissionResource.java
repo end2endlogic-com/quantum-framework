@@ -82,10 +82,87 @@ public class PermissionResource {
    @Inject
    com.e2eq.framework.service.access.AccessInviteService accessInviteService;
 
+   @Inject
+   com.e2eq.framework.model.persistent.morphia.UserRealmRoleRepo userRealmRoleRepo;
+
+   @Inject
+   com.e2eq.framework.model.persistent.morphia.PolicyRepo policyRepo;
+
    private String inspectionRealm(String requested) {
       return requested != null && !requested.isBlank() ? requested :
               SecurityContext.getPrincipalContext().map(PrincipalContext::getDefaultRealm)
                       .orElse(ruleContext.getDefaultRealm());
+   }
+
+   /** The action a platform policy must allow for a caller to inspect any identity in any realm. */
+   static final String INSPECT_AREA = "system";
+   static final String INSPECT_DOMAIN = "permission";
+   static final String INSPECT_ACTION = "inspect";
+
+   /**
+    * Whether the caller's platform roles (on its credential, or in the system realm; never from its
+    * token or another realm) are allowed {@code system/permission/inspect} by policy in the platform
+    * realm. Only an unscoped allow counts: a rule with a filter (a tenant admin's rules are scoped to
+    * their own tenant) answers a different question, and the realm-admin check below decides those.
+    */
+   boolean platformPolicyAllowsInspection(PrincipalContext caller) {
+      if (caller == null) {
+         return false;
+      }
+      Set<String> roles = accessInviteService.platformRoles(caller);
+      if (roles.isEmpty()) {
+         return false;
+      }
+      String platformRealm = accessInviteService.platformRealm();
+      PrincipalContext platform = new PrincipalContext.Builder()
+              .withDefaultRealm(platformRealm)
+              .withDataDomain(caller.getDataDomain())
+              .withUserId(caller.getUserId())
+              .withRoles(roles.toArray(new String[0]))
+              .withScope(caller.getScope() != null ? caller.getScope() : "AUTHENTICATED")
+              .build();
+      // Decided under the application the request runs as, so application-scoped authorization
+      // (quantum.security.policy-scope.require-application) has a scope to resolve.
+      String applicationId = SecurityContext.getResourceContext().map(ResourceContext::getApplicationId)
+              .filter(id -> !isBlank(id))
+              .orElse(caller.getApplicationId());
+      ResourceContext inspect = new ResourceContext.Builder()
+              .withRealm(platformRealm)
+              .withApplicationId(applicationId)
+              .withArea(INSPECT_AREA)
+              .withFunctionalDomain(INSPECT_DOMAIN)
+              .withAction(INSPECT_ACTION)
+              .build();
+      SecurityCheckResponse decision = ruleContext.checkRules(platform, inspect);
+      return unscopedAllow(decision);
+   }
+
+   /**
+    * An ALLOW that no applicable rule narrows. The rule engine keeps the filters of every matched ALLOW
+    * rule, not only the winner's, so one filtered ALLOW anywhere in the decision scopes the answer to
+    * that filter and does not open inspection everywhere.
+    */
+   static boolean unscopedAllow(SecurityCheckResponse decision) {
+      if (decision == null || decision.getFinalEffect() != RuleEffect.ALLOW || decision.getMatchedRuleResults() == null) {
+         return false;
+      }
+      boolean allowed = false;
+      for (RuleResult result : decision.getMatchedRuleResults()) {
+         if (result == null || result.getRule() == null
+                 || result.getDeterminedEffect() == RuleDeterminedEffect.NOT_APPLICABLE
+                 || result.getRule().getEffect() != RuleEffect.ALLOW) {
+            continue;
+         }
+         if (!isBlank(result.getRule().getAndFilterString()) || !isBlank(result.getRule().getOrFilterString())) {
+            return false;
+         }
+         allowed = true;
+      }
+      return allowed;
+   }
+
+   private static boolean isBlank(String value) {
+      return value == null || value.isBlank();
    }
 
    /** Authorize before any target role, credential, profile or group resolution. */
@@ -97,6 +174,9 @@ public class PermissionResource {
               : new HashSet<>(Arrays.asList(caller.getRoles()));
       boolean heldExtras = extraRoles == null || held.containsAll(Arrays.asList(extraRoles));
       if (self && heldExtras) {
+         return;
+      }
+      if (platformPolicyAllowsInspection(caller)) {
          return;
       }
       if (accessInviteService.mayInspectPermissions(realm, identity, tenant)) {
@@ -527,6 +607,46 @@ public class PermissionResource {
       return Response.ok(shapeVocabulary(areaDomainActions, includeActions)).build();
    }
 
+   /** Where this application decides access; see {@code quantum.authorization.decisions}. */
+   @org.eclipse.microprofile.openapi.annotations.media.Schema(name = "AuthorizationDecisionsReport")
+   public static class AuthorizationDecisionsReport {
+      /** Where access is actually decided as this application runs: {@code local} or {@code delegated}. */
+      public String decisions;
+      /** The {@code quantum.authorization.decisions} setting, as configured. */
+      public String configured;
+      /** The sign-in provider's name, or null when none is selected. */
+      public String signInProvider;
+   }
+
+   /**
+    * Where this application decides access: {@code delegated} when it asks its sign-in provider (Quantum
+    * Auth) on every check, {@code local} when it decides from its own policies. Administrators read this
+    * to know whether this application or Quantum Auth holds the policies and vocabulary in force.
+    */
+   @GET
+   @Path("/decisions")
+   @Produces(MediaType.APPLICATION_JSON)
+   @Authenticated
+   @SecurityRequirement(name = "bearerAuth")
+   @org.eclipse.microprofile.openapi.annotations.Operation(operationId = "getAuthorizationDecisions",
+           summary = "Where this application decides access",
+           description = "local: this application's own policies decide; delegated: its sign-in provider decides. "
+                   + "configured is the quantum.authorization.decisions setting; a sign-in provider that cannot "
+                   + "decide makes the answer local whatever the setting.")
+   @org.eclipse.microprofile.openapi.annotations.responses.APIResponse(responseCode = "200", description = "Where access is decided",
+           content = @org.eclipse.microprofile.openapi.annotations.media.Content(mediaType = MediaType.APPLICATION_JSON,
+                   schema = @org.eclipse.microprofile.openapi.annotations.media.Schema(
+                           implementation = AuthorizationDecisionsReport.class)))
+   public Response authorizationDecisions() {
+      AuthorizationDecisionsReport report = new AuthorizationDecisionsReport();
+      report.decisions = ruleContext.effectiveAuthorizationDecisions().name().toLowerCase(Locale.ROOT);
+      report.configured = ruleContext.authorizationDecisions().name().toLowerCase(Locale.ROOT);
+      com.e2eq.framework.model.auth.AuthProvider provider =
+              authProviderFactory == null ? null : authProviderFactory.getAuthProvider();
+      report.signInProvider = provider == null ? null : provider.getName();
+      return Response.ok(report).build();
+   }
+
    /**
     * The functional areas an application owns, as registered with this service (its identity
     * contribution's {@code functionalArea} rows). {@code applicationId} is required: an area belongs
@@ -559,6 +679,68 @@ public class PermissionResource {
               FunctionalArea::getApplicationId, app));
       areas.sort(Comparator.comparing(a -> safe(a.getRefName()), String.CASE_INSENSITIVE_ORDER));
       return Response.ok(areas).build();
+   }
+
+   /**
+    * The roles an application uses, read from the records rather than its declaration alone: the roles
+    * it declares, the roles of active realm assignments granting it, the flat credential roles of the
+    * people those assignments name, and the role policies that govern it (scoped to it or to every
+    * application, in a realm where it runs, plus the framework defaults). {@code *} is never a role.
+    * Who holds a role is permission inspection across realms, so only a caller whose platform policy
+    * allows {@code system/permission/inspect} may ask.
+    */
+   @GET
+   @Path("/roles")
+   @Produces(MediaType.APPLICATION_JSON)
+   @Authenticated
+   @SecurityRequirement(name = "bearerAuth")
+   @org.eclipse.microprofile.openapi.annotations.Operation(operationId = "listApplicationRoleUse",
+           summary = "The roles an application uses",
+           description = "Distinct roles (never *) from the application's declaration, the active realm assignments "
+                   + "granting it, those people's credential roles, and the role policies governing it, each with "
+                   + "its sources, holder count and the policies naming it.")
+   @org.eclipse.microprofile.openapi.annotations.responses.APIResponse(responseCode = "200", description = "The roles",
+           content = @org.eclipse.microprofile.openapi.annotations.media.Content(mediaType = MediaType.APPLICATION_JSON,
+                   schema = @org.eclipse.microprofile.openapi.annotations.media.Schema(
+                           implementation = ApplicationRoleUse.Response.class)))
+   @org.eclipse.microprofile.openapi.annotations.responses.APIResponse(responseCode = "400", description = "applicationId is required")
+   @org.eclipse.microprofile.openapi.annotations.responses.APIResponse(responseCode = "403", description = "PERMISSION_INSPECTION_FORBIDDEN")
+   @org.eclipse.microprofile.openapi.annotations.responses.APIResponse(responseCode = "404", description = "APPLICATION_UNKNOWN")
+   public Response applicationRoles(@QueryParam("applicationId") String applicationId) {
+      if (applicationId == null || applicationId.isBlank()) {
+         return Response.status(Response.Status.BAD_REQUEST).entity("applicationId is required").build();
+      }
+      if (!platformPolicyAllowsInspection(SecurityContext.getPrincipalContext().orElse(null))) {
+         throw new ApplicationAccessException(ApplicationAccessException.Code.PERMISSION_INSPECTION_FORBIDDEN,
+                 "You may not inspect permissions for the requested scope.");
+      }
+      String app = applicationId.trim();
+      Response unknown = unknownApplication(app);
+      if (unknown != null) return unknown;
+      Application application = applicationRegistry.run(vocabularyResource("APPLICATION", "VIEW"),
+              () -> applicationRepo.findByRefName(app)).orElse(null);
+      if (application == null) {
+         return Response.status(Response.Status.NOT_FOUND)
+                 .entity(Map.of("code", "APPLICATION_UNKNOWN",
+                         "message", "application '" + app + "' is not registered with this service"))
+                 .build();
+      }
+
+      String systemRealm = envConfigUtils.getSystemRealm();
+      List<UserRealmRole> granting = ApplicationRoleUse.active(UserRealmRoleResource.assignmentsGrantingApplication(
+              userRealmRoleRepo.findAllWithIgnoreRules(systemRealm), app));
+      Set<String> people = new TreeSet<>();
+      granting.forEach(assignment -> { if (assignment.getUserId() != null) people.add(assignment.getUserId()); });
+      Map<String, List<String>> credentialRoles = new TreeMap<>();
+      for (CredentialUserIdPassword credential : credentialRepo.findByUserIdsIgnoreRules(people, systemRealm)) {
+         if (credential.getUserId() != null && credential.getRoles() != null) {
+            credentialRoles.put(credential.getUserId(), Arrays.asList(credential.getRoles()));
+         }
+      }
+      // Policies are stored centrally in the system realm, each naming the realm it applies to.
+      List<Policy> stored = policyRepo.getAllListIgnoreRules(systemRealm);
+      return Response.ok(ApplicationRoleUse.of(application, granting, credentialRoles, stored,
+              ruleContext.getDefaultSystemPolicies())).build();
    }
 
    /**
