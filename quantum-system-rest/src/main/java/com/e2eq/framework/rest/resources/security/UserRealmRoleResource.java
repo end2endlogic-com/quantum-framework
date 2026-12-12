@@ -6,11 +6,15 @@ import com.e2eq.framework.model.persistent.morphia.RealmRepo;
 import com.e2eq.framework.model.persistent.morphia.UserRealmRoleRepo;
 import com.e2eq.framework.model.security.CredentialUserIdPassword;
 import com.e2eq.framework.model.security.UserRealmRole;
+import com.e2eq.framework.model.securityrules.ResourceContext;
+import com.e2eq.framework.model.securityrules.SecurityCallScope;
+import com.e2eq.framework.model.securityrules.SecurityContext;
 import com.e2eq.framework.rest.models.ApplicationAccessEvaluation;
 import com.e2eq.framework.rest.models.ApplicationGrantRequest;
 import com.e2eq.framework.rest.models.RestError;
 import com.e2eq.framework.rest.models.TenantGrantRequest;
 import com.e2eq.framework.rest.core.BaseResource;
+import com.e2eq.framework.security.principal.PrincipalContextResolver;
 import com.e2eq.framework.service.application.ApplicationRegistryUnavailableException;
 import com.e2eq.framework.service.application.ApplicationRegistryValidator;
 import com.e2eq.framework.util.EnvConfigUtils;
@@ -32,9 +36,12 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * Admin surface for per-realm role assignments (the GitHub-model membership list),
@@ -66,14 +73,21 @@ public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealm
    @Inject
    RealmMembershipService realmMembershipService;
 
+   @Inject
+   PrincipalContextResolver principalContextResolver;
+
    protected UserRealmRoleResource(UserRealmRoleRepo repo) {
       super(repo);
    }
 
    /**
-    * Users granted {@code applicationId} in the identity store (system realm
-    * UserRealmRole), not tenant userProfile collections. Optional
-    * {@code realmRefName} limits the directory to one operating realm.
+    * The realm members who may use {@code applicationId}: each active realm assignment
+    * (system realm UserRealmRole, not tenant userProfile collections) whose identity
+    * {@link PrincipalContextResolver#applicationAdmitted the one admission rule} admits to
+    * the application in that realm. That is the rule sign-in and application sessions
+    * apply: the realm's own application, the assignment's application list, or the
+    * credential's application pattern. Optional {@code realmRefName} limits the list to
+    * one realm. An invited or suspended assignment admits no one.
     */
    @GET
    @Path("assigned-users")
@@ -94,7 +108,18 @@ public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealm
       List<UserRealmRole> assignments = realm == null
               ? repo.findAllWithIgnoreRules(systemRealm)
               : repo.findByRealmRefNameWithIgnoreRules(realm, systemRealm);
-      List<UserRealmRole> granted = assignmentsGrantingApplication(assignments, application);
+      // One admission rule, fed what this listing already holds: each realm's application is
+      // read once, the assignment's own application list is used as loaded, and a credential is
+      // read once per user and only when the rule needs its pattern.
+      Map<String, Optional<String>> realmApplications = new HashMap<>();
+      Map<String, Optional<CredentialUserIdPassword>> credentials = new HashMap<>();
+      List<UserRealmRole> granted = assignmentsAdmittedTo(assignments, assignment ->
+              PrincipalContextResolver.applicationAdmittedBy(
+                      realmApplications.computeIfAbsent(assignment.getRealmRefName(), owned ->
+                              Optional.ofNullable(principalContextResolver.realmApplication(owned))).orElse(null),
+                      assignment.getAuthorizedApplications(), application,
+                      () -> credentials.computeIfAbsent(assignment.getUserId(), userId ->
+                              visibleCredential(userId, systemRealm)).orElse(null)));
       com.e2eq.framework.rest.models.Collection<UserRealmRole> collection =
               new com.e2eq.framework.rest.models.Collection<>(
                       granted, 0, granted.size(), null, (long) granted.size());
@@ -102,6 +127,47 @@ public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealm
       return Response.ok(collection).build();
    }
 
+   private Optional<CredentialUserIdPassword> visibleCredential(String userId, String systemRealm) {
+      ResourceContext current = SecurityContext.getResourceContext().orElse(null);
+      if (current == null) {
+         return Optional.empty();
+      }
+      CredentialUserIdPassword model = new CredentialUserIdPassword();
+      ResourceContext read = new ResourceContext.Builder()
+              .withRealm(current.getRealm())
+              .withApplicationId(current.getApplicationId())
+              .withArea(model.bmFunctionalArea())
+              .withFunctionalDomain(model.bmFunctionalDomain())
+              .withAction("VIEW")
+              .build();
+      try (SecurityCallScope.Scope ignored = SecurityCallScope.openResourceOnly(read)) {
+         return credentialRepo.findByUserId(userId, systemRealm);
+      }
+   }
+
+   /** Active assignments, in order, that {@code admitted} admits. */
+   static List<UserRealmRole> assignmentsAdmittedTo(
+           List<UserRealmRole> assignments, Predicate<UserRealmRole> admitted) {
+      if (assignments == null || assignments.isEmpty()) {
+         return List.of();
+      }
+      List<UserRealmRole> granted = new ArrayList<>();
+      for (UserRealmRole assignment : assignments) {
+         if (assignment == null || assignment.getUserId() == null || assignment.getRealmRefName() == null) {
+            continue;
+         }
+         String status = assignment.getStatus();
+         if (status != null && !UserRealmRole.STATUS_ACTIVE.equalsIgnoreCase(status.trim())) {
+            continue;
+         }
+         if (admitted.test(assignment)) {
+            granted.add(assignment);
+         }
+      }
+      return granted;
+   }
+
+   /** PermissionResource reports explicit grants separately from effective sign-in admission. */
    static List<UserRealmRole> assignmentsGrantingApplication(
            List<UserRealmRole> assignments, String applicationId) {
       if (assignments == null || assignments.isEmpty()) {
