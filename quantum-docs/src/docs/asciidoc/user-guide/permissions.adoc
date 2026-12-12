@@ -27,7 +27,9 @@ an endpoint's method or class requires a signed-in principal (Quarkus returns
 ALLOW; a winning DENY returns 403, and a winning ALLOW admits the request.
 Existing rule priority and `finalRule` ordering still apply; this is not a new
 DENY-overrides combining algorithm. Filter-producing ALLOW rules retain their
-SCOPED constraints, enforced by governed repositories.
+SCOPED constraints, enforced by governed repositories. These defaults apply with
+baseline enforcement `off` or `warn`; opt-in `strict` replaces them with the
+application baseline described below.
 
 `@PermitAll` retains the full endpoint policy bypass, including when a DENY
 would match. An unannotated mapped endpoint retains the DENY default when no
@@ -255,7 +257,7 @@ Practical implications:
 - Auditability: Grant-based policies make it easy to enumerate what is permitted; Deny-based requires proving the absence of permissive gaps.
 - Safety: In merge conflicts or partial deployments, Grant-based tends to fail closed (DENY), which is usually safer.
 
-=== Declared baseline (opt-in reporting, F1)
+=== Declared baseline (opt-in enforcement)
 
 A baseline is a separate policy document, not a priority-10000 final catch-all.
 A late catch-all overrides earlier non-final rules; it is not a no-match default.
@@ -281,29 +283,64 @@ nonblank `baseline.scope` in `andFilterString` syntax, for example
 Resolution prefers `(applicationId, realm)` over `(applicationId, "*")`.
 A `("*", "*")` baseline never satisfies an application's own declaration.
 
-IMPORTANT: F1 records and validates the declaration only. The engine still starts
-from each call site's default: unannotated HTTP resources, repository operations,
-UI actions and permission checks use DENY; `@Authenticated` HTTP resources use
-ALLOW. BASELINE policies are excluded from rule collection even if malformed
-and carrying rules. Baseline-driven evaluation and strict refusals are later work.
+The request application is `PrincipalContext.applicationId` when set, otherwise
+`quantum.security.session.application-id`. Policies are read from the configured
+policy-store realm; resolution uses the request realm. Baselines are cached by
+policy-store realm, application and request realm and invalidated with policy caches.
+BASELINE documents never enter ordinary rule collection.
 
 [source,properties]
 ----
-# Default: no baseline checks, queries, metrics or logs.
+# Default: legacy decisions, with no baseline checks, queries, metrics or logs.
 quantum.security.baseline.enforcement=off
-# Applications opt in explicitly:
-# quantum.security.baseline.enforcement=warn
+# To opt an application into enforcement after authoring its baseline:
+# quantum.security.session.application-id=my-app
+# quantum.security.baseline.enforcement=strict
 ----
 
-Values are `off`, `warn`, `strict`. WARN reports at startup after default rules
-are initialized, before seed packs are applied (combined with stored policies),
-and on policy create/update. Policy responses expose findings in `warnings`.
-Findings are logged once per distinct finding per process and increment
-`quantum.security.baseline.findings`, tagged by `code`. STRICT currently behaves
-like WARN and logs that strict refusal arrives later. Reporting failures are
-logged and do not refuse the operation. No baseline is seeded automatically.
-Explain responses add `decidedBy: RULE | DEFAULT`, describing what set
-`finalEffect`; a merely scoped candidate in LEGACY mode leaves `decidedBy=DEFAULT`.
+* `off` preserves every call-site default, including `@Authenticated` ALLOW.
+* `warn` preserves decisions. It reports validator findings at startup, seed admission
+  and policy save. For a decision with no determining rule, a difference between
+  baseline and call-site default logs once per application/realm/area/domain/action
+  and increments `quantum.security.baseline.divergence` tagged by `app`,
+  `defaultEffect` and `baselineEffect`. Missing baselines log once per application/realm
+  and increment `quantum.security.baseline.missing`, tagged by `app`.
+* `strict` starts every decision from the resolved baseline, replacing call-site
+  defaults in HTTP (including `@Authenticated`), repositories, UI actions and
+  permission checks. Matching rules still decide. When the baseline decides,
+  responses identify `decidedBy: BASELINE` and `baselineRef`. No resolvable baseline
+  returns DENY with `reason: NO_BASELINE`, including before delegation to an
+  AuthorizationProvider. Delegated decisions receive the baseline effect as their default.
+
+An ALLOW baseline with no determining rule contributes its scope through the same
+filter interpolation and conversion as an ordinary `andFilterString`. Reads stay
+scoped; unresolved variables match nothing, and write constraints fail closed.
+Built-in system identity rules, `@PermitAll`, existing ignore-rules platform paths
+and `@FunctionalAction(bypassDataScoping=true)` retain their existing behavior.
+
+Strict startup requires `quantum.security.session.application-id`, a resolvable
+baseline for that application in the default realm, and no validator ERROR findings
+in the stored policy set. Failure lists the findings. Strict seed admission throws
+`SeedLoadingException` before writing the pack if the combined set has ERROR findings.
+Policy create/update/delete (including field-pair and bulk updates) return 409
+with findings for new errors, including
+removing the last application baseline or adding a duplicate. Warnings never refuse.
+Existing errors can be repaired without unrelated existing findings blocking the change.
+
+Policy responses expose authoring findings in `warnings`. Findings log once per
+process and increment `quantum.security.baseline.findings`, tagged by `code`.
+No baseline is seeded automatically. Author and validate the application's baseline
+before enabling strict; existing authenticated endpoints relying on ALLOW without
+matching rules can become forbidden. Start with warn to inspect those differences.
+
+==== Release note: 1.4.3-SNAPSHOT baseline enforcement
+
+Baseline enforcement is opt-in. The default remains `off`; existing clients keep
+legacy decisions and response fields. Strict adds the `BASELINE` decision origin,
+optional `baselineRef` and `reason` fields, scoped ALLOW defaults and startup/seed/policy
+mutation refusals. Update clients consuming the decision-origin enum before opting in.
+The shadow warning now requires an intervening final rule to cover the earlier
+rule's URI, application and realm without scripts or row predicates.
 
 === Writing a policy set
 

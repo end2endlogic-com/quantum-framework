@@ -71,7 +71,12 @@ public final class PolicySetValidator {
                 // An intervening final rule can stop evaluation before r2; do not claim an unconditional override.
                 boolean stopped = rules.stream().anyMatch(o -> o.rule() != r2 && o.rule().isFinalRule()
                     && o.rule().getPriority() >= r1.getPriority() && o.rule().getPriority() <= r2.getPriority()
-                    && BaselineResolver.same(o.rule().getSecurityURI().getHeader().getIdentity(), r1.getSecurityURI().getHeader().getIdentity()));
+                    && BaselineResolver.same(o.rule().getSecurityURI().getHeader().getIdentity(), r1.getSecurityURI().getHeader().getIdentity())
+                    && covers(o.policy().getApplicationId(), first.policy().getApplicationId())
+                    && covers(o.policy().getRealmRefName(), first.policy().getRealmRefName())
+                    && blank(o.rule().getPreconditionScript()) && blank(o.rule().getPostconditionScript())
+                    && blank(o.rule().getAndFilterString()) && blank(o.rule().getOrFilterString())
+                    && WildcardSubsumption.includes(o.rule().getSecurityURI().uriString(), r1.getSecurityURI().uriString()));
                 if (!stopped && WildcardSubsumption.includes(r2.getSecurityURI().uriString(), r1.getSecurityURI().uriString())) {
                     add(out, SHADOWED_RULE, WARNING, first.policy(), r1, r2,
                         "Rule " + r1.getName() + " is overridden by later opposite-effect rule " + r2.getName() + ".",
@@ -83,6 +88,22 @@ public final class PolicySetValidator {
             .thenComparing(f -> text(f.policyRefName())).thenComparing(f -> text(f.ruleName()))
             .thenComparing(f -> text(f.relatedRuleName())).thenComparing(PolicyFinding::message));
         return List.copyOf(out);
+    }
+
+    /** New errors only; removing an application's last declaration is also a missing baseline. */
+    public List<PolicyFinding> validateChange(Collection<Policy> before, Collection<Policy> after) {
+        Set<PolicyFinding> existing = new HashSet<>(validate(before));
+        List<PolicyFinding> errors = new ArrayList<>(validate(after).stream()
+            .filter(f -> f.level() == ERROR && !existing.contains(f)).toList());
+        for (Policy p : before) {
+            if (p.getKind() == PolicyKind.BASELINE
+                    && BaselineResolver.resolve(after, p.getApplicationId(), p.getRealmRefName()).isEmpty()) {
+                add(errors, BASELINE_MISSING, ERROR, p, null, null,
+                    "Change removes the baseline for application " + p.getApplicationId() + " in realm " + p.getRealmRefName(),
+                    "Retain a baseline for this application and realm.");
+            }
+        }
+        return List.copyOf(errors);
     }
 
     private static boolean covers(String broad, String narrow) {

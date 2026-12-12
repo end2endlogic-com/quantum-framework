@@ -38,7 +38,11 @@ class PolicyBaselineReporterTest {
                     Policy p = new Policy(); p.setRefName(mode.name()); p.setApplicationId("app"); p.setRealmRefName("realm");
                     assertEquals(1, reporter.report(() -> List.of(p)).size());
                     assertEquals(1, reporter.report(() -> List.of(p)).size());
-                    assertTrue(reporter.report(() -> { throw new IllegalStateException("store unavailable"); }).isEmpty());
+                    if (reporter.strict()) {
+                        assertThrows(IllegalStateException.class, () -> reporter.report(() -> { throw new IllegalStateException("store unavailable"); }));
+                    } else {
+                        assertTrue(reporter.report(() -> { throw new IllegalStateException("store unavailable"); }).isEmpty());
+                    }
                 }
                 assertEquals(2, registry.get("quantum.security.baseline.findings").tag("code", "BASELINE_MISSING").counter().count());
             } finally { Metrics.removeRegistry(registry); }

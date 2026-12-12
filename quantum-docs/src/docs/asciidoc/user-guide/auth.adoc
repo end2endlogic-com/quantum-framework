@@ -1011,7 +1011,9 @@ See xref:{doc-root}/user-guide/multiple-auth-providers.adoc#per-tenant-key-pairs
 signed-in principal (401 without one). It does not bypass policy: when no rule
 matches, the call is allowed; when rules match, they are enforced, so a winning
 DENY returns 403. `@PermitAll` still skips policy evaluation, and an unannotated
-mapped endpoint still defaults to DENY. See
+mapped endpoint still defaults to DENY. These defaults apply with baseline
+enforcement `off` (the default) or `warn`. Opt-in `strict` replaces both defaults
+with the application baseline; a missing baseline denies access. See
 xref:{doc-root}/user-guide/permissions.adoc#endpoint-authentication-and-policy-defaults[Endpoint
 authentication and policy defaults] for the full rules, including
 `bypassDataScoping`.
@@ -1139,7 +1141,7 @@ features are not prerequisites for ordinary JWT authentication.
 | Workspace choice beyond configuration | `SessionSelectionPolicy` | Proposal only; core membership/admission checks remain mandatory
 | Embedded role derivation | `IdentityRoleResolver` | Roles retain authority and application/realm scope
 | Delegated grants and membership | Existing directory/membership providers | No per-app credential store or authorization inferred from a selection callback
-| Resource, action and data access | Existing `RuleContext` and policy records | Endpoint annotation selects the no-match default; applicable policies and repository scoping still govern access
+| Resource, action and data access | Existing `RuleContext` and policy records | Endpoint annotation selects the legacy no-match default; opt-in strict baseline enforcement replaces it. Applicable policies and repository scoping still govern access
 |===
 
 Change the owning seam only when an agreed application behavior cannot be
