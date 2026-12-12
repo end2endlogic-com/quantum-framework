@@ -4,16 +4,16 @@
 << /Title (Authentication and Authorization)
 /Creator (Asciidoctor PDF 2.3.9, based on Prawn 2.4.0)
 /Producer (Asciidoctor PDF 2.3.9, based on Prawn 2.4.0)
-/ModDate (D:20261211233715+00'00')
-/CreationDate (D:20261211234012+00'00')
+/ModDate (D:20261212001000+00'00')
+/CreationDate (D:20261212001207+00'00')
 >>
 endobj
 2 0 obj
 << /Type /Catalog
 /Pages 3 0 R
 /Names 12 0 R
-/Outlines 306 0 R
-/PageLabels 354 0 R
+/Outlines 305 0 R
+/PageLabels 353 0 R
 /PageMode /UseOutlines
 /OpenAction [7 0 R /FitH 841.89]
 /ViewerPreferences << /DisplayDocTitle true
@@ -23,7 +23,7 @@ endobj
 3 0 obj
 << /Type /Pages
 /Count 45
-/Kids [7 0 R 10 0 R 15 0 R 17 0 R 19 0 R 29 0 R 31 0 R 35 0 R 40 0 R 43 0 R 47 0 R 49 0 R 52 0 R 54 0 R 59 0 R 62 0 R 65 0 R 68 0 R 79 0 R 83 0 R 87 0 R 89 0 R 91 0 R 94 0 R 100 0 R 105 0 R 108 0 R 114 0 R 121 0 R 128 0 R 131 0 R 137 0 R 144 0 R 148 0 R 151 0 R 153 0 R 156 0 R 163 0 R 170 0 R 174 0 R 181 0 R 192 0 R 198 0 R 203 0 R 208 0 R]
+/Kids [7 0 R 10 0 R 15 0 R 17 0 R 19 0 R 29 0 R 31 0 R 35 0 R 40 0 R 43 0 R 47 0 R 49 0 R 52 0 R 54 0 R 59 0 R 62 0 R 65 0 R 68 0 R 79 0 R 83 0 R 87 0 R 89 0 R 91 0 R 94 0 R 100 0 R 105 0 R 108 0 R 114 0 R 121 0 R 128 0 R 131 0 R 137 0 R 144 0 R 148 0 R 151 0 R 153 0 R 156 0 R 163 0 R 170 0 R 174 0 R 181 0 R 192 0 R 197 0 R 202 0 R 207 0 R]
 >>
 endobj
 4 0 obj
@@ -71,7 +71,7 @@ ET
 BT
 313.07818 330.0735 Td
 /F1.0 10.5 Tf
-[<56> 60.05859 <657273696f6e20312e342e332d534e415053484f> 20.01953 <54> 89.84375 <2c20323032362d31322d31315432333a33373a32335a>] TJ
+[<56> 60.05859 <657273696f6e20312e342e332d534e415053484f> 20.01953 <54> 89.84375 <2c20323032362d31322d31325430303a31303a31315a>] TJ
 ET
 
 0.0 0.0 0.0 SCN
@@ -99,11 +99,11 @@ endobj
 << /Type /Font
 /BaseFont /a19b95+NotoSerif
 /Subtype /TrueType
-/FontDescriptor 359 0 R
+/FontDescriptor 358 0 R
 /FirstChar 32
 /LastChar 255
-/Widths 361 0 R
-/ToUnicode 360 0 R
+/Widths 360 0 R
+/ToUnicode 359 0 R
 >>
 endobj
 9 0 obj
@@ -1930,7 +1930,7 @@ endobj
 /F3.0 22 0 R
 >>
 >>
-/Annots [209 0 R 210 0 R 211 0 R 212 0 R 213 0 R 214 0 R 215 0 R 216 0 R 217 0 R 218 0 R 219 0 R 220 0 R 221 0 R 222 0 R 223 0 R 224 0 R 225 0 R 226 0 R 227 0 R 228 0 R 229 0 R 230 0 R 231 0 R 232 0 R 233 0 R 234 0 R 235 0 R 236 0 R 237 0 R 238 0 R 239 0 R 240 0 R 241 0 R 242 0 R 243 0 R 244 0 R 245 0 R 246 0 R 247 0 R 248 0 R 249 0 R 250 0 R 251 0 R 252 0 R 253 0 R 254 0 R 255 0 R 256 0 R 257 0 R 258 0 R 259 0 R 260 0 R 261 0 R 262 0 R 263 0 R 264 0 R 265 0 R 266 0 R 267 0 R 268 0 R 269 0 R 270 0 R 271 0 R 272 0 R 273 0 R 274 0 R 275 0 R 276 0 R 277 0 R 278 0 R 279 0 R 280 0 R 281 0 R 282 0 R 283 0 R 284 0 R 285 0 R 286 0 R 287 0 R 288 0 R 289 0 R 290 0 R 291 0 R]
+/Annots [208 0 R 209 0 R 210 0 R 211 0 R 212 0 R 213 0 R 214 0 R 215 0 R 216 0 R 217 0 R 218 0 R 219 0 R 220 0 R 221 0 R 222 0 R 223 0 R 224 0 R 225 0 R 226 0 R 227 0 R 228 0 R 229 0 R 230 0 R 231 0 R 232 0 R 233 0 R 234 0 R 235 0 R 236 0 R 237 0 R 238 0 R 239 0 R 240 0 R 241 0 R 242 0 R 243 0 R 244 0 R 245 0 R 246 0 R 247 0 R 248 0 R 249 0 R 250 0 R 251 0 R 252 0 R 253 0 R 254 0 R 255 0 R 256 0 R 257 0 R 258 0 R 259 0 R 260 0 R 261 0 R 262 0 R 263 0 R 264 0 R 265 0 R 266 0 R 267 0 R 268 0 R 269 0 R 270 0 R 271 0 R 272 0 R 273 0 R 274 0 R 275 0 R 276 0 R 277 0 R 278 0 R 279 0 R 280 0 R 281 0 R 282 0 R 283 0 R 284 0 R 285 0 R 286 0 R 287 0 R 288 0 R 289 0 R 290 0 R]
 >>
 endobj
 11 0 obj
@@ -2284,7 +2284,7 @@ endobj
 /Font << /F1.0 8 0 R
 >>
 >>
-/Annots [292 0 R 293 0 R 294 0 R 295 0 R 296 0 R 297 0 R 298 0 R 299 0 R 300 0 R 301 0 R 302 0 R 303 0 R 304 0 R 305 0 R]
+/Annots [291 0 R 292 0 R 293 0 R 294 0 R 295 0 R 296 0 R 297 0 R 298 0 R 299 0 R 300 0 R 301 0 R 302 0 R 303 0 R 304 0 R]
 >>
 endobj
 16 0 obj
@@ -2371,7 +2371,7 @@ endobj
 /Resources << /ProcSet [/PDF /Text /ImageB /ImageC /ImageI]
 /Font << /F1.0 8 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 >>
@@ -4167,7 +4167,7 @@ endobj
 /F1.0 8 0 R
 /F3.0 22 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 /Annots [23 0 R 24 0 R 25 0 R 26 0 R 27 0 R]
@@ -4180,22 +4180,22 @@ endobj
 << /Type /Font
 /BaseFont /7e0ff4+NotoSerif-Bold
 /Subtype /TrueType
-/FontDescriptor 363 0 R
+/FontDescriptor 362 0 R
 /FirstChar 32
 /LastChar 255
-/Widths 365 0 R
-/ToUnicode 364 0 R
+/Widths 364 0 R
+/ToUnicode 363 0 R
 >>
 endobj
 22 0 obj
 << /Type /Font
 /BaseFont /997f66+mplus1mn-regular
 /Subtype /TrueType
-/FontDescriptor 367 0 R
+/FontDescriptor 366 0 R
 /FirstChar 32
 /LastChar 255
-/Widths 369 0 R
-/ToUnicode 368 0 R
+/Widths 368 0 R
+/ToUnicode 367 0 R
 >>
 endobj
 23 0 obj
@@ -4546,7 +4546,7 @@ endobj
 /Font << /F1.0 8 0 R
 /F3.0 22 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 >>
@@ -4842,7 +4842,7 @@ endobj
 /F1.0 8 0 R
 /F3.0 22 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 /Annots [33 0 R]
@@ -5226,7 +5226,7 @@ endobj
 /F1.0 8 0 R
 /F3.0 22 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 /Annots [37 0 R 38 0 R]
@@ -5608,7 +5608,7 @@ endobj
 /Font << /F2.0 21 0 R
 /F1.0 8 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 >>
@@ -7001,7 +7001,7 @@ endobj
 /F1.1 45 0 R
 /F3.0 22 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 >>
@@ -7013,11 +7013,11 @@ endobj
 << /Type /Font
 /BaseFont /65e954+NotoSerif
 /Subtype /TrueType
-/FontDescriptor 371 0 R
+/FontDescriptor 370 0 R
 /FirstChar 32
 /LastChar 255
-/Widths 373 0 R
-/ToUnicode 372 0 R
+/Widths 372 0 R
+/ToUnicode 371 0 R
 >>
 endobj
 46 0 obj
@@ -7197,7 +7197,7 @@ endobj
 /Resources << /ProcSet [/PDF /Text /ImageB /ImageC /ImageI]
 /Font << /F1.0 8 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 >>
@@ -8304,7 +8304,7 @@ endobj
 /F1.0 8 0 R
 /F1.1 45 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 >>
@@ -8803,7 +8803,7 @@ endobj
 /Font << /F1.0 8 0 R
 /F3.0 22 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 >>
@@ -9649,7 +9649,7 @@ endobj
 /F1.1 45 0 R
 /F3.0 22 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 /Annots [56 0 R 57 0 R]
@@ -10338,7 +10338,7 @@ endobj
 /F1.0 8 0 R
 /F1.1 45 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 >>
@@ -11606,7 +11606,7 @@ endobj
 /F1.0 8 0 R
 /F3.0 22 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 >>
@@ -12741,7 +12741,7 @@ endobj
 /F3.0 22 0 R
 /F1.1 45 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 /Annots [66 0 R]
@@ -14100,7 +14100,7 @@ endobj
 /F3.0 22 0 R
 /F1.1 45 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 /Annots [69 0 R 70 0 R 71 0 R 72 0 R 73 0 R 74 0 R 75 0 R 76 0 R 77 0 R]
@@ -14459,7 +14459,7 @@ endobj
 /Resources << /ProcSet [/PDF /Text /ImageB /ImageC /ImageI]
 /Font << /F1.0 8 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 /Annots [80 0 R 81 0 R]
@@ -15446,7 +15446,7 @@ endobj
 /F1.0 8 0 R
 /F1.1 45 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 /Annots [85 0 R]
@@ -16606,7 +16606,7 @@ endobj
 /F2.0 21 0 R
 /F1.1 45 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 >>
@@ -16937,7 +16937,7 @@ endobj
 /Font << /F1.1 45 0 R
 /F1.0 8 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 >>
@@ -17154,7 +17154,7 @@ endobj
 /Font << /F2.0 21 0 R
 /F1.0 8 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 >>
@@ -19066,7 +19066,7 @@ endobj
 /F3.0 22 0 R
 /F1.1 45 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 /Annots [97 0 R 98 0 R]
@@ -21113,7 +21113,7 @@ endobj
 /F3.0 22 0 R
 /F1.0 8 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 /Annots [101 0 R 102 0 R]
@@ -22707,7 +22707,7 @@ endobj
 /F1.0 8 0 R
 /F2.0 21 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 >>
@@ -24425,7 +24425,7 @@ endobj
 /F2.0 21 0 R
 /F1.1 45 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 /Annots [109 0 R]
@@ -26594,7 +26594,7 @@ endobj
 /F1.0 8 0 R
 /F2.0 21 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 /Annots [116 0 R]
@@ -26619,12 +26619,12 @@ endobj
 endobj
 118 0 obj
 << /Limits [(_authorization_via_rulecontext) (_leveraging_baseauthprovider_in_your_plugin)]
-/Names [(_authorization_via_rulecontext) 92 0 R (_authprovider_interface_what_a_provider_must_implement) 44 0 R (_calling_another_service_on_a_users_behalf) 161 0 R (_creating_an_auth_plugin_using_the_custom_jwt_provider_as_a_reference) 41 0 R (_credentialuseridpassword_model_and_domaincontext) 63 0 R (_data_scoping_via_datadomain) 141 0 R (_email_sign_in_and_password_setup) 110 0 R (_endpoint_authentication_and_policy_defaults) 193 0 R (_example_configuring_an_mcp_server_with_a_service_token) 129 0 R (_forwarding_the_users_token) 164 0 R (_generating_rsa_key_pairs) 171 0 R (_generating_user_tokens_via_login) 103 0 R (_granting_revoking_rotating) 125 0 R (_how_tokens_scope_to_security_policies) 132 0 R (_implementing_your_own_provider) 60 0 R (_issuing_a_service_token) 112 0 R (_jwt_compatibility_and_revocation_boundary) 205 0 R (_jwt_provider) 32 0 R (_leveraging_baseauthprovider_in_your_plugin) 55 0 R]
+/Names [(_authorization_via_rulecontext) 92 0 R (_authprovider_interface_what_a_provider_must_implement) 44 0 R (_calling_another_service_on_a_users_behalf) 161 0 R (_creating_an_auth_plugin_using_the_custom_jwt_provider_as_a_reference) 41 0 R (_credentialuseridpassword_model_and_domaincontext) 63 0 R (_data_scoping_via_datadomain) 141 0 R (_email_sign_in_and_password_setup) 110 0 R (_endpoint_authentication_and_policy_defaults) 193 0 R (_example_configuring_an_mcp_server_with_a_service_token) 129 0 R (_forwarding_the_users_token) 164 0 R (_generating_rsa_key_pairs) 171 0 R (_generating_user_tokens_via_login) 103 0 R (_granting_revoking_rotating) 125 0 R (_how_tokens_scope_to_security_policies) 132 0 R (_implementing_your_own_provider) 60 0 R (_issuing_a_service_token) 112 0 R (_jwt_compatibility_and_revocation_boundary) 204 0 R (_jwt_provider) 32 0 R (_leveraging_baseauthprovider_in_your_plugin) 55 0 R]
 >>
 endobj
 119 0 obj
 << /Limits [(_limiting_service_token_scope) (_what_happens_on_the_backend)]
-/Names [(_limiting_service_token_scope) 157 0 R (_pluggable_authentication) 36 0 R (_quarkus_oidc_out_of_the_box_and_integrating_with_common_idps) 84 0 R (_release_note_1_4_3_snapshot_authenticated_enforces_matching_policies) 196 0 R (_request_fields) 117 0 R (_role_merging) 138 0 R (_shared_sign_in_and_independent_application_authorization) 204 0 R (_stable_core_and_application_extension_ownership) 206 0 R (_token_anatomy) 96 0 R (_token_to_policy_flow) 133 0 R (_usermanagement_interface_operations_your_plugin_must_support) 50 0 R (_using_a_service_token) 126 0 R (_what_happens_on_the_backend) 123 0 R]
+/Names [(_limiting_service_token_scope) 157 0 R (_pluggable_authentication) 36 0 R (_quarkus_oidc_out_of_the_box_and_integrating_with_common_idps) 84 0 R (_release_note_1_4_3_snapshot_authenticated_enforces_matching_policies) 195 0 R (_request_fields) 117 0 R (_role_merging) 138 0 R (_shared_sign_in_and_independent_application_authorization) 203 0 R (_stable_core_and_application_extension_ownership) 205 0 R (_token_anatomy) 96 0 R (_token_to_policy_flow) 133 0 R (_usermanagement_interface_operations_your_plugin_must_support) 50 0 R (_using_a_service_token) 126 0 R (_what_happens_on_the_backend) 123 0 R]
 >>
 endobj
 120 0 obj
@@ -28006,7 +28006,7 @@ endobj
 /F4.0 124 0 R
 /F1.1 45 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 >>
@@ -28021,11 +28021,11 @@ endobj
 << /Type /Font
 /BaseFont /452a67+mplus1mn-bold
 /Subtype /TrueType
-/FontDescriptor 375 0 R
+/FontDescriptor 374 0 R
 /FirstChar 32
 /LastChar 255
-/Widths 377 0 R
-/ToUnicode 376 0 R
+/Widths 376 0 R
+/ToUnicode 375 0 R
 >>
 endobj
 125 0 obj
@@ -29487,7 +29487,7 @@ endobj
 /F3.0 22 0 R
 /F2.0 21 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 >>
@@ -30139,7 +30139,7 @@ endobj
 /F2.0 21 0 R
 /F3.0 22 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 /Annots [134 0 R 135 0 R]
@@ -31509,7 +31509,7 @@ endobj
 /F1.0 8 0 R
 /F4.0 124 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 /Annots [139 0 R 140 0 R]
@@ -33207,7 +33207,7 @@ endobj
 /F2.0 21 0 R
 /F4.0 124 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 >>
@@ -33216,11 +33216,11 @@ endobj
 << /Type /Font
 /BaseFont /ad0c53+NotoSerif-Italic
 /Subtype /TrueType
-/FontDescriptor 379 0 R
+/FontDescriptor 378 0 R
 /FirstChar 32
 /LastChar 255
-/Widths 381 0 R
-/ToUnicode 380 0 R
+/Widths 380 0 R
+/ToUnicode 379 0 R
 >>
 endobj
 146 0 obj
@@ -34884,7 +34884,7 @@ endobj
 /F3.0 22 0 R
 /F2.0 21 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 /Annots [149 0 R]
@@ -37463,7 +37463,7 @@ endobj
 /F1.0 8 0 R
 /F3.0 22 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 >>
@@ -39091,7 +39091,7 @@ endobj
 /F2.0 21 0 R
 /F4.0 124 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 >>
@@ -40261,7 +40261,7 @@ endobj
 /F1.1 45 0 R
 /F4.0 124 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 /Annots [158 0 R 159 0 R 160 0 R]
@@ -41867,7 +41867,7 @@ endobj
 /F6.1 166 0 R
 /F4.0 124 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 /Annots [165 0 R]
@@ -41888,11 +41888,11 @@ endobj
 << /Type /Font
 /BaseFont /189fbb+FontAwesome5Free-Solid
 /Subtype /TrueType
-/FontDescriptor 383 0 R
+/FontDescriptor 382 0 R
 /FirstChar 32
 /LastChar 255
-/Widths 385 0 R
-/ToUnicode 384 0 R
+/Widths 384 0 R
+/ToUnicode 383 0 R
 >>
 endobj
 167 0 obj
@@ -41900,7 +41900,7 @@ endobj
 endobj
 168 0 obj
 << /Limits [(_where_to_place_the_keys) (using-the-quantum-cli)]
-/Names [(_where_to_place_the_keys) 172 0 R (_who_may_issue) 122 0 R (_why_not_a_service_token_with_x_acting_on_behalf_of) 167 0 R (application-session) 142 0 R (auth) 355 0 R (auth-configuration-reference) 177 0 R (authn-authz-separation) 20 0 R (jwt-tokens-for-api-access) 95 0 R (realm-override-x-realm) 154 0 R (remote-principal-source) 146 0 R (request-authorization-lifecycle) 199 0 R (service-tokens) 111 0 R (session-lifetime) 106 0 R (session-realm-proposals) 201 0 R (toc) 11 0 R (using-the-quantum-cli) 115 0 R]
+/Names [(_where_to_place_the_keys) 172 0 R (_who_may_issue) 122 0 R (_why_not_a_service_token_with_x_acting_on_behalf_of) 167 0 R (application-session) 142 0 R (auth) 354 0 R (auth-configuration-reference) 177 0 R (authn-authz-separation) 20 0 R (jwt-tokens-for-api-access) 95 0 R (realm-override-x-realm) 154 0 R (remote-principal-source) 146 0 R (request-authorization-lifecycle) 198 0 R (service-tokens) 111 0 R (session-lifetime) 106 0 R (session-realm-proposals) 200 0 R (toc) 11 0 R (using-the-quantum-cli) 115 0 R]
 >>
 endobj
 169 0 obj
@@ -42813,7 +42813,7 @@ endobj
 /F3.0 22 0 R
 /F6.1 166 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 >>
@@ -44727,7 +44727,7 @@ endobj
 /F5.0 145 0 R
 /F7.0 179 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 /Annots [175 0 R 176 0 R 178 0 R]
@@ -44773,11 +44773,11 @@ endobj
 << /Type /Font
 /BaseFont /9d3345+mplus1mn-italic
 /Subtype /TrueType
-/FontDescriptor 387 0 R
+/FontDescriptor 386 0 R
 /FirstChar 32
 /LastChar 255
-/Widths 389 0 R
-/ToUnicode 388 0 R
+/Widths 388 0 R
+/ToUnicode 387 0 R
 >>
 endobj
 180 0 obj
@@ -46796,7 +46796,7 @@ endobj
 /F5.0 145 0 R
 /F7.0 179 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 /Annots [182 0 R 183 0 R 184 0 R 185 0 R 186 0 R 187 0 R 188 0 R 189 0 R 190 0 R]
@@ -46878,7 +46878,7 @@ endobj
 >>
 endobj
 191 0 obj
-<< /Length 5825
+<< /Length 7300
 >>
 stream
 q
@@ -46999,51 +46999,175 @@ ET
 0.2 0.2 0.2 scn
 0.2 0.2 0.2 SCN
 
-2.50586 Tw
+1.62656 Tw
 
 BT
 48.24 675.946 Td
 /F1.0 10.5 Tf
-[<616e6420616e20756e616e6e6f7461746564206d617070656420656e64706f696e74207374696c6c2064656661756c747320746f2044454e59> 80.07812 <2e2053656520>] TJ
+[<616e6420616e20756e616e6e6f7461746564206d617070656420656e64706f696e74207374696c6c2064656661756c747320746f2044454e59> 80.07812 <2e2054686573652064656661756c7473206170706c79207769746820626173656c696e65>] TJ
 ET
 
 
 0.0 Tw
 0.0 0.0 0.0 SCN
 0.0 0.0 0.0 scn
-0.25882 0.5451 0.79216 scn
-0.25882 0.5451 0.79216 SCN
+0.2 0.2 0.2 scn
+0.2 0.2 0.2 SCN
 
-2.50586 Tw
-
-BT
-398.12578 675.946 Td
-/F1.0 10.5 Tf
-<456e64706f696e742061757468656e7469636174696f6e20616e64> Tj
-ET
-
-
-0.0 Tw
-0.0 0.0 0.0 SCN
-0.0 0.0 0.0 scn
-0.25882 0.5451 0.79216 scn
-0.25882 0.5451 0.79216 SCN
+2.13938 Tw
 
 BT
 48.24 660.166 Td
 /F1.0 10.5 Tf
-<706f6c6963792064656661756c7473> Tj
+<656e666f7263656d656e7420> Tj
 ET
 
+
+0.0 Tw
+0.0 0.0 0.0 SCN
+0.0 0.0 0.0 scn
+0.69412 0.12941 0.27451 scn
+0.69412 0.12941 0.27451 SCN
+
+2.13938 Tw
+
+BT
+117.14888 660.166 Td
+/F3.0 10.5 Tf
+<6f6666> Tj
+ET
+
+
+0.0 Tw
+0.0 0.0 0.0 SCN
+0.0 0.0 0.0 scn
+0.2 0.2 0.2 scn
+0.2 0.2 0.2 SCN
+
+2.13938 Tw
+
+BT
+132.89888 660.166 Td
+/F1.0 10.5 Tf
+<20287468652064656661756c7429206f7220> Tj
+ET
+
+
+0.0 Tw
+0.0 0.0 0.0 SCN
+0.0 0.0 0.0 scn
+0.69412 0.12941 0.27451 scn
+0.69412 0.12941 0.27451 SCN
+
+2.13938 Tw
+
+BT
+222.01242 660.166 Td
+/F3.0 10.5 Tf
+<7761726e> Tj
+ET
+
+
+0.0 Tw
+0.0 0.0 0.0 SCN
+0.0 0.0 0.0 scn
+0.2 0.2 0.2 scn
+0.2 0.2 0.2 SCN
+
+2.13938 Tw
+
+BT
+243.01242 660.166 Td
+/F1.0 10.5 Tf
+<2e204f70742d696e20> Tj
+ET
+
+
+0.0 Tw
+0.0 0.0 0.0 SCN
+0.0 0.0 0.0 scn
+0.69412 0.12941 0.27451 scn
+0.69412 0.12941 0.27451 SCN
+
+2.13938 Tw
+
+BT
+286.65569 660.166 Td
+/F3.0 10.5 Tf
+<737472696374> Tj
+ET
+
+
+0.0 Tw
+0.0 0.0 0.0 SCN
+0.0 0.0 0.0 scn
+0.2 0.2 0.2 scn
+0.2 0.2 0.2 SCN
+
+2.13938 Tw
+
+BT
+318.15569 660.166 Td
+/F1.0 10.5 Tf
+<207265706c6163657320626f74682064656661756c7473207769746820746865206170706c69636174696f6e> Tj
+ET
+
+
+0.0 Tw
+0.0 0.0 0.0 SCN
+0.0 0.0 0.0 scn
+0.2 0.2 0.2 scn
+0.2 0.2 0.2 SCN
+
+0.73723 Tw
+
+BT
+48.24 644.386 Td
+/F1.0 10.5 Tf
+<626173656c696e653b2061206d697373696e6720626173656c696e652064656e696573206163636573732e2053656520> Tj
+ET
+
+
+0.0 Tw
+0.0 0.0 0.0 SCN
+0.0 0.0 0.0 scn
+0.25882 0.5451 0.79216 scn
+0.25882 0.5451 0.79216 SCN
+
+0.73723 Tw
+
+BT
+286.62662 644.386 Td
+/F1.0 10.5 Tf
+<456e64706f696e742061757468656e7469636174696f6e20616e6420706f6c6963792064656661756c7473> Tj
+ET
+
+
+0.0 Tw
+0.0 0.0 0.0 SCN
+0.0 0.0 0.0 scn
+0.2 0.2 0.2 scn
+0.2 0.2 0.2 SCN
+
+0.73723 Tw
+
+BT
+509.27754 644.386 Td
+/F1.0 10.5 Tf
+<20666f7220746865> Tj
+ET
+
+
+0.0 Tw
 0.0 0.0 0.0 SCN
 0.0 0.0 0.0 scn
 0.2 0.2 0.2 scn
 0.2 0.2 0.2 SCN
 
 BT
-121.32 660.166 Td
+48.24 628.606 Td
 /F1.0 10.5 Tf
-<20666f72207468652066756c6c2072756c65732c20696e636c7564696e6720> Tj
+<66756c6c2072756c65732c20696e636c7564696e6720> Tj
 ET
 
 0.0 0.0 0.0 SCN
@@ -47052,7 +47176,7 @@ ET
 0.69412 0.12941 0.27451 SCN
 
 BT
-260.7705 660.166 Td
+148.683 628.606 Td
 /F3.0 10.5 Tf
 <6279706173734461746153636f70696e67> Tj
 ET
@@ -47063,7 +47187,7 @@ ET
 0.2 0.2 0.2 SCN
 
 BT
-350.0205 660.166 Td
+237.933 628.606 Td
 /F1.0 10.5 Tf
 <2e> Tj
 ET
@@ -47074,7 +47198,7 @@ ET
 0.2 0.2 0.2 SCN
 
 BT
-48.24 620.326 Td
+48.24 588.766 Td
 /F2.0 18 Tf
 [<31332e312e2052656c65617365206e6f74653a20312e342e332d534e415053484f> 20.01953 <543a204041> 20.01953 <757468656e74696361746564>] TJ
 ET
@@ -47085,7 +47209,7 @@ ET
 0.2 0.2 0.2 SCN
 
 BT
-48.24 595.846 Td
+48.24 564.286 Td
 /F2.0 18 Tf
 <656e666f72636573206d61746368696e6720706f6c6963696573> Tj
 ET
@@ -47098,7 +47222,7 @@ ET
 2.04606 Tw
 
 BT
-48.24 567.826 Td
+48.24 536.266 Td
 /F1.0 10.5 Tf
 <53696e636520323032352d31322d31372c20> Tj
 ET
@@ -47113,7 +47237,7 @@ ET
 2.04606 Tw
 
 BT
-140.46911 567.826 Td
+140.46911 536.266 Td
 /F3.0 10.5 Tf
 <4041757468656e74696361746564> Tj
 ET
@@ -47128,7 +47252,7 @@ ET
 2.04606 Tw
 
 BT
-213.96911 567.826 Td
+213.96911 536.266 Td
 /F1.0 10.5 Tf
 <20656e64706f696e747320736b697070656420706f6c696379207072652d617574686f72697a6174696f6e2e2054686579206e6f77206576616c75617465> Tj
 ET
@@ -47143,7 +47267,7 @@ ET
 1.60934 Tw
 
 BT
-48.24 552.046 Td
+48.24 520.486 Td
 /F1.0 10.5 Tf
 [<706f6c696379207769746820616e20414c4c4f> 20.01953 <572064656661756c743a206d61746368696e672072756c65732061726520656e666f726365642c20616e64206e6f206d617463682061646d69747320746865207369676e65642d696e>] TJ
 ET
@@ -47158,7 +47282,7 @@ ET
 3.10212 Tw
 
 BT
-48.24 536.266 Td
+48.24 504.706 Td
 /F1.0 10.5 Tf
 [<63616c6c65722e204265666f72652075706772> 20.01953 <6164696e672c2072657669657720696e7374616c6c65642044454e592072756c65732028657370656369616c6c792077696c64636172642044454e59> 60.05859 <73292074686174206d61746368>] TJ
 ET
@@ -47173,7 +47297,7 @@ ET
 5.65317 Tw
 
 BT
-48.24 520.486 Td
+48.24 488.926 Td
 /F3.0 10.5 Tf
 <4041757468656e74696361746564> Tj
 ET
@@ -47188,7 +47312,7 @@ ET
 5.65317 Tw
 
 BT
-121.74 520.486 Td
+121.74 488.926 Td
 /F1.0 10.5 Tf
 <20656e64706f696e74733a2063616c6c6572732074686579207573656420746f206c6574207468726f7567682077696c6c206e6f7720676574203430332e20> Tj
 ET
@@ -47203,7 +47327,7 @@ ET
 5.65317 Tw
 
 BT
-491.915 520.486 Td
+491.915 488.926 Td
 /F3.0 10.5 Tf
 <405065726d6974416c6c> Tj
 ET
@@ -47218,7 +47342,7 @@ ET
 5.65317 Tw
 
 BT
-544.415 520.486 Td
+544.415 488.926 Td
 /F1.0 10.5 Tf
 <2c> Tj
 ET
@@ -47231,7 +47355,7 @@ ET
 0.69412 0.12941 0.27451 SCN
 
 BT
-48.24 504.706 Td
+48.24 473.146 Td
 /F3.0 10.5 Tf
 <6279706173734461746153636f70696e67> Tj
 ET
@@ -47242,7 +47366,7 @@ ET
 0.2 0.2 0.2 SCN
 
 BT
-137.49 504.706 Td
+137.49 473.146 Td
 /F1.0 10.5 Tf
 <20616e6420756e616e6e6f746174656420656e64706f696e74732061726520756e6368616e6765642e> Tj
 ET
@@ -47287,10 +47411,10 @@ endobj
 /F3.0 22 0 R
 /F1.0 8 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
-/Annots [194 0 R 195 0 R]
+/Annots [194 0 R]
 >>
 endobj
 193 0 obj
@@ -47303,25 +47427,14 @@ endobj
 /URI (../user-guide/permissions.pdf#endpoint-authentication-and-policy-defaults)
 >>
 /Subtype /Link
-/Rect [398.12578 672.88 547.04 687.16]
+/Rect [286.62662 641.32 509.27754 655.6]
 /Type /Annot
 >>
 endobj
 195 0 obj
-<< /Border [0 0 0]
-/A << /Type /Action
-/S /URI
-/URI (../user-guide/permissions.pdf#endpoint-authentication-and-policy-defaults)
->>
-/Subtype /Link
-/Rect [48.24 657.1 121.32 671.38]
-/Type /Annot
->>
+[192 0 R /XYZ 0 612.79 null]
 endobj
 196 0 obj
-[192 0 R /XYZ 0 644.35 null]
-endobj
-197 0 obj
 << /Length 13121
 >>
 stream
@@ -48088,7 +48201,7 @@ Q
 
 endstream
 endobj
-198 0 obj
+197 0 obj
 << /Type /Page
 /Parent 3 0 R
 /MediaBox [0 0 595.28 841.89]
@@ -48096,22 +48209,22 @@ endobj
 /BleedBox [0 0 595.28 841.89]
 /TrimBox [0 0 595.28 841.89]
 /ArtBox [0 0 595.28 841.89]
-/Contents 197 0 R
+/Contents 196 0 R
 /Resources << /ProcSet [/PDF /Text /ImageB /ImageC /ImageI]
 /Font << /F2.0 21 0 R
 /F1.0 8 0 R
 /F3.0 22 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
-/Annots [200 0 R]
+/Annots [199 0 R]
 >>
+endobj
+198 0 obj
+[197 0 R /XYZ 0 841.89 null]
 endobj
 199 0 obj
-[198 0 R /XYZ 0 841.89 null]
-endobj
-200 0 obj
 << /Border [0 0 0]
 /A << /Type /Action
 /S /URI
@@ -48122,10 +48235,10 @@ endobj
 /Type /Annot
 >>
 endobj
-201 0 obj
-[198 0 R /XYZ 0 342.23 null]
+200 0 obj
+[197 0 R /XYZ 0 342.23 null]
 endobj
-202 0 obj
+201 0 obj
 << /Length 11242
 >>
 stream
@@ -48682,7 +48795,7 @@ Q
 
 endstream
 endobj
-203 0 obj
+202 0 obj
 << /Type /Page
 /Parent 3 0 R
 /MediaBox [0 0 595.28 841.89]
@@ -48690,28 +48803,28 @@ endobj
 /BleedBox [0 0 595.28 841.89]
 /TrimBox [0 0 595.28 841.89]
 /ArtBox [0 0 595.28 841.89]
-/Contents 202 0 R
+/Contents 201 0 R
 /Resources << /ProcSet [/PDF /Text /ImageB /ImageC /ImageI]
 /Font << /F2.0 21 0 R
 /F1.0 8 0 R
 /F3.0 22 0 R
 >>
-/XObject << /Stamp1 356 0 R
+/XObject << /Stamp1 355 0 R
 >>
 >>
 >>
+endobj
+203 0 obj
+[202 0 R /XYZ 0 841.89 null]
 endobj
 204 0 obj
-[203 0 R /XYZ 0 841.89 null]
+[202 0 R /XYZ 0 504.99 null]
 endobj
 205 0 obj
-[203 0 R /XYZ 0 504.99 null]
+[202 0 R /XYZ 0 183.23 null]
 endobj
 206 0 obj
-[203 0 R /XYZ 0 183.23 null]
-endobj
-207 0 obj
-<< /Length 15291
+<< /Length 15484
 >>
 stream
 q
@@ -48789,15 +48902,15 @@ f
 f
 0.0 0.0 0.0 scn
 1.0 1.0 1.0 scn
-48.24 495.63 99.76 53.34 re
+48.24 464.07 99.76 84.9 re
 f
 0.0 0.0 0.0 scn
 1.0 1.0 1.0 scn
-148.0 495.63 199.52 53.34 re
+148.0 464.07 199.52 84.9 re
 f
 0.0 0.0 0.0 scn
 1.0 1.0 1.0 scn
-347.52 495.63 199.52 53.34 re
+347.52 464.07 199.52 84.9 re
 f
 0.0 0.0 0.0 scn
 0.5 w
@@ -49621,20 +49734,20 @@ S
 [] 0 d
 0.5 w
 0.86667 0.86667 0.86667 SCN
-48.24 495.63 m
-148.0 495.63 l
+48.24 464.07 m
+148.0 464.07 l
 S
 [] 0 d
 0.5 w
 0.86667 0.86667 0.86667 SCN
 48.24 549.22 m
-48.24 495.38 l
+48.24 463.82 l
 S
 [] 0 d
 0.5 w
 0.86667 0.86667 0.86667 SCN
 148.0 549.22 m
-148.0 495.38 l
+148.0 463.82 l
 S
 [] 0 d
 1 w
@@ -49663,20 +49776,20 @@ S
 [] 0 d
 0.5 w
 0.86667 0.86667 0.86667 SCN
-148.0 495.63 m
-347.52 495.63 l
+148.0 464.07 m
+347.52 464.07 l
 S
 [] 0 d
 0.5 w
 0.86667 0.86667 0.86667 SCN
 148.0 549.22 m
-148.0 495.38 l
+148.0 463.82 l
 S
 [] 0 d
 0.5 w
 0.86667 0.86667 0.86667 SCN
 347.52 549.22 m
-347.52 495.38 l
+347.52 463.82 l
 S
 [] 0 d
 1 w
@@ -49723,20 +49836,20 @@ S
 [] 0 d
 0.5 w
 0.86667 0.86667 0.86667 SCN
-347.52 495.63 m
-547.04 495.63 l
+347.52 464.07 m
+547.04 464.07 l
 S
 [] 0 d
 0.5 w
 0.86667 0.86667 0.86667 SCN
 347.52 549.22 m
-347.52 495.38 l
+347.52 463.82 l
 S
 [] 0 d
 0.5 w
 0.86667 0.86667 0.86667 SCN
 547.04 549.22 m
-547.04 495.38 l
+547.04 463.82 l
 S
 [] 0 d
 1 w
@@ -49746,21 +49859,35 @@ S
 BT
 350.52 534.006 Td
 /F1.0 10.5 Tf
-<456e64706f696e7420616e6e6f746174696f6e2073656c6563747320746865206e6f2d> Tj
+<456e64706f696e7420616e6e6f746174696f6e2073656c6563747320746865206c6567616379> Tj
 ET
 
 
 BT
 350.52 518.226 Td
 /F1.0 10.5 Tf
-<6d617463682064656661756c743b206170706c696361626c6520706f6c696369657320616e64> Tj
+<6e6f2d6d617463682064656661756c743b206f70742d696e2073747269637420626173656c696e65> Tj
 ET
 
 
 BT
 350.52 502.446 Td
 /F1.0 10.5 Tf
-<7265706f7369746f72792073636f70696e67207374696c6c20676f7665726e20616363657373> Tj
+<656e666f7263656d656e74207265706c616365732069742e204170706c696361626c65> Tj
+ET
+
+
+BT
+350.52 486.666 Td
+/F1.0 10.5 Tf
+<706f6c696369657320616e64207265706f7369746f72792073636f70696e67207374696c6c> Tj
+ET
+
+
+BT
+350.52 470.886 Td
+/F1.0 10.5 Tf
+<676f7665726e20616363657373> Tj
 ET
 
 0.0 0.0 0.0 scn
@@ -49770,7 +49897,7 @@ ET
 1.49009 Tw
 
 BT
-48.24 471.666 Td
+48.24 440.106 Td
 /F1.0 10.5 Tf
 [<4368616e676520746865206f776e696e67207365616d206f6e6c79207768656e20616e20616772656564206170706c69636174696f6e206265686176696f722063616e6e6f74206265206578707265737365642062> 20.01953 <7920746865>] TJ
 ET
@@ -49785,7 +49912,7 @@ ET
 0.04625 Tw
 
 BT
-48.24 455.886 Td
+48.24 424.326 Td
 /F1.0 10.5 Tf
 [<6578697374696e6720636f6e7472> 20.01953 <6163742c2064656d6f6e737472> 20.01953 <617465642062> 20.01953 <792061206661696c696e6720636f6e7472> 20.01953 <61637420746573742e204b> 20.01953 <6565702061757468656e7469636174696f6e2c20636f6e746578742073656c656374696f6e20616e64>] TJ
 ET
@@ -49800,7 +49927,7 @@ ET
 4.31728 Tw
 
 BT
-48.24 440.106 Td
+48.24 408.546 Td
 /F1.0 10.5 Tf
 [<617574686f72697a6174696f6e2064697374696e63742e2041> 60.05859 <766f696420706172> 20.01953 <616c6c656c2076616c696461746f72732c20706f6c69637920656e67696e657320616e6420746f6b> 20.01953 <656e20666f726d6174732e204e6f206e6577>] TJ
 ET
@@ -49815,7 +49942,7 @@ ET
 0.39006 Tw
 
 BT
-48.24 424.326 Td
+48.24 392.766 Td
 /F1.0 10.5 Tf
 [<657874656e73696f6e206973207265717569726564206d6572656c7920746f20656e756d6572> 20.01953 <6174652066757475726520706f73736962696c69746965732e205072657365727665206578697374696e672064656661756c74733b2061206368616e6765>] TJ
 ET
@@ -49828,7 +49955,7 @@ ET
 0.2 0.2 0.2 SCN
 
 BT
-48.24 408.546 Td
+48.24 376.986 Td
 /F1.0 10.5 Tf
 [<696e20726f6c652066726573686e657373206f722061646d697373696f6e20697320616e206578706c69636974206265686176696f72> 20.01953 <616c206368616e67652c206e6f742061207472> 20.01953 <616e73706172656e74207265666163746f722e>] TJ
 ET
@@ -49859,7 +49986,7 @@ Q
 
 endstream
 endobj
-208 0 obj
+207 0 obj
 << /Type /Page
 /Parent 3 0 R
 /MediaBox [0 0 595.28 841.89]
@@ -49867,18 +49994,18 @@ endobj
 /BleedBox [0 0 595.28 841.89]
 /TrimBox [0 0 595.28 841.89]
 /ArtBox [0 0 595.28 841.89]
-/Contents 207 0 R
+/Contents 206 0 R
 /Resources << /ProcSet [/PDF /Text /ImageB /ImageC /ImageI]
 /Font << /F2.0 21 0 R
 /F1.0 8 0 R
 /F3.0 22 0 R
 >>
-/XObject << /Stamp2 357 0 R
+/XObject << /Stamp2 356 0 R
 >>
 >>
 >>
 endobj
-209 0 obj
+208 0 obj
 << /Border [0 0 0]
 /Dest (authn-authz-separation)
 /Subtype /Link
@@ -49886,7 +50013,7 @@ endobj
 /Type /Annot
 >>
 endobj
-210 0 obj
+209 0 obj
 << /Border [0 0 0]
 /Dest (authn-authz-separation)
 /Subtype /Link
@@ -49894,7 +50021,7 @@ endobj
 /Type /Annot
 >>
 endobj
-211 0 obj
+210 0 obj
 << /Border [0 0 0]
 /Dest (_jwt_provider)
 /Subtype /Link
@@ -49902,7 +50029,7 @@ endobj
 /Type /Annot
 >>
 endobj
-212 0 obj
+211 0 obj
 << /Border [0 0 0]
 /Dest (_jwt_provider)
 /Subtype /Link
@@ -49910,7 +50037,7 @@ endobj
 /Type /Annot
 >>
 endobj
-213 0 obj
+212 0 obj
 << /Border [0 0 0]
 /Dest (_pluggable_authentication)
 /Subtype /Link
@@ -49918,7 +50045,7 @@ endobj
 /Type /Annot
 >>
 endobj
-214 0 obj
+213 0 obj
 << /Border [0 0 0]
 /Dest (_pluggable_authentication)
 /Subtype /Link
@@ -49926,7 +50053,7 @@ endobj
 /Type /Annot
 >>
 endobj
-215 0 obj
+214 0 obj
 << /Border [0 0 0]
 /Dest (_creating_an_auth_plugin_using_the_custom_jwt_provider_as_a_reference)
 /Subtype /Link
@@ -49934,7 +50061,7 @@ endobj
 /Type /Annot
 >>
 endobj
-216 0 obj
+215 0 obj
 << /Border [0 0 0]
 /Dest (_creating_an_auth_plugin_using_the_custom_jwt_provider_as_a_reference)
 /Subtype /Link
@@ -49942,7 +50069,7 @@ endobj
 /Type /Annot
 >>
 endobj
-217 0 obj
+216 0 obj
 << /Border [0 0 0]
 /Dest (_authprovider_interface_what_a_provider_must_implement)
 /Subtype /Link
@@ -49950,7 +50077,7 @@ endobj
 /Type /Annot
 >>
 endobj
-218 0 obj
+217 0 obj
 << /Border [0 0 0]
 /Dest (_authprovider_interface_what_a_provider_must_implement)
 /Subtype /Link
@@ -49958,7 +50085,7 @@ endobj
 /Type /Annot
 >>
 endobj
-219 0 obj
+218 0 obj
 << /Border [0 0 0]
 /Dest (_usermanagement_interface_operations_your_plugin_must_support)
 /Subtype /Link
@@ -49966,7 +50093,7 @@ endobj
 /Type /Annot
 >>
 endobj
-220 0 obj
+219 0 obj
 << /Border [0 0 0]
 /Dest (_usermanagement_interface_operations_your_plugin_must_support)
 /Subtype /Link
@@ -49974,7 +50101,7 @@ endobj
 /Type /Annot
 >>
 endobj
-221 0 obj
+220 0 obj
 << /Border [0 0 0]
 /Dest (_leveraging_baseauthprovider_in_your_plugin)
 /Subtype /Link
@@ -49982,7 +50109,7 @@ endobj
 /Type /Annot
 >>
 endobj
-222 0 obj
+221 0 obj
 << /Border [0 0 0]
 /Dest (_leveraging_baseauthprovider_in_your_plugin)
 /Subtype /Link
@@ -49990,7 +50117,7 @@ endobj
 /Type /Annot
 >>
 endobj
-223 0 obj
+222 0 obj
 << /Border [0 0 0]
 /Dest (_implementing_your_own_provider)
 /Subtype /Link
@@ -49998,7 +50125,7 @@ endobj
 /Type /Annot
 >>
 endobj
-224 0 obj
+223 0 obj
 << /Border [0 0 0]
 /Dest (_implementing_your_own_provider)
 /Subtype /Link
@@ -50006,7 +50133,7 @@ endobj
 /Type /Annot
 >>
 endobj
-225 0 obj
+224 0 obj
 << /Border [0 0 0]
 /Dest (_credentialuseridpassword_model_and_domaincontext)
 /Subtype /Link
@@ -50014,7 +50141,7 @@ endobj
 /Type /Annot
 >>
 endobj
-226 0 obj
+225 0 obj
 << /Border [0 0 0]
 /Dest (_credentialuseridpassword_model_and_domaincontext)
 /Subtype /Link
@@ -50022,7 +50149,7 @@ endobj
 /Type /Annot
 >>
 endobj
-227 0 obj
+226 0 obj
 << /Border [0 0 0]
 /Dest (_quarkus_oidc_out_of_the_box_and_integrating_with_common_idps)
 /Subtype /Link
@@ -50030,7 +50157,7 @@ endobj
 /Type /Annot
 >>
 endobj
-228 0 obj
+227 0 obj
 << /Border [0 0 0]
 /Dest (_quarkus_oidc_out_of_the_box_and_integrating_with_common_idps)
 /Subtype /Link
@@ -50038,7 +50165,7 @@ endobj
 /Type /Annot
 >>
 endobj
-229 0 obj
+228 0 obj
 << /Border [0 0 0]
 /Dest (_authorization_via_rulecontext)
 /Subtype /Link
@@ -50046,7 +50173,7 @@ endobj
 /Type /Annot
 >>
 endobj
-230 0 obj
+229 0 obj
 << /Border [0 0 0]
 /Dest (_authorization_via_rulecontext)
 /Subtype /Link
@@ -50054,7 +50181,7 @@ endobj
 /Type /Annot
 >>
 endobj
-231 0 obj
+230 0 obj
 << /Border [0 0 0]
 /Dest (jwt-tokens-for-api-access)
 /Subtype /Link
@@ -50062,7 +50189,7 @@ endobj
 /Type /Annot
 >>
 endobj
-232 0 obj
+231 0 obj
 << /Border [0 0 0]
 /Dest (jwt-tokens-for-api-access)
 /Subtype /Link
@@ -50070,7 +50197,7 @@ endobj
 /Type /Annot
 >>
 endobj
-233 0 obj
+232 0 obj
 << /Border [0 0 0]
 /Dest (_token_anatomy)
 /Subtype /Link
@@ -50078,7 +50205,7 @@ endobj
 /Type /Annot
 >>
 endobj
-234 0 obj
+233 0 obj
 << /Border [0 0 0]
 /Dest (_token_anatomy)
 /Subtype /Link
@@ -50086,7 +50213,7 @@ endobj
 /Type /Annot
 >>
 endobj
-235 0 obj
+234 0 obj
 << /Border [0 0 0]
 /Dest (_generating_user_tokens_via_login)
 /Subtype /Link
@@ -50094,7 +50221,7 @@ endobj
 /Type /Annot
 >>
 endobj
-236 0 obj
+235 0 obj
 << /Border [0 0 0]
 /Dest (_generating_user_tokens_via_login)
 /Subtype /Link
@@ -50102,7 +50229,7 @@ endobj
 /Type /Annot
 >>
 endobj
-237 0 obj
+236 0 obj
 << /Border [0 0 0]
 /Dest (session-lifetime)
 /Subtype /Link
@@ -50110,7 +50237,7 @@ endobj
 /Type /Annot
 >>
 endobj
-238 0 obj
+237 0 obj
 << /Border [0 0 0]
 /Dest (session-lifetime)
 /Subtype /Link
@@ -50118,7 +50245,7 @@ endobj
 /Type /Annot
 >>
 endobj
-239 0 obj
+238 0 obj
 << /Border [0 0 0]
 /Dest (_email_sign_in_and_password_setup)
 /Subtype /Link
@@ -50126,7 +50253,7 @@ endobj
 /Type /Annot
 >>
 endobj
-240 0 obj
+239 0 obj
 << /Border [0 0 0]
 /Dest (_email_sign_in_and_password_setup)
 /Subtype /Link
@@ -50134,7 +50261,7 @@ endobj
 /Type /Annot
 >>
 endobj
-241 0 obj
+240 0 obj
 << /Border [0 0 0]
 /Dest (service-tokens)
 /Subtype /Link
@@ -50142,7 +50269,7 @@ endobj
 /Type /Annot
 >>
 endobj
-242 0 obj
+241 0 obj
 << /Border [0 0 0]
 /Dest (service-tokens)
 /Subtype /Link
@@ -50150,7 +50277,7 @@ endobj
 /Type /Annot
 >>
 endobj
-243 0 obj
+242 0 obj
 << /Border [0 0 0]
 /Dest (_issuing_a_service_token)
 /Subtype /Link
@@ -50158,7 +50285,7 @@ endobj
 /Type /Annot
 >>
 endobj
-244 0 obj
+243 0 obj
 << /Border [0 0 0]
 /Dest (_issuing_a_service_token)
 /Subtype /Link
@@ -50166,7 +50293,7 @@ endobj
 /Type /Annot
 >>
 endobj
-245 0 obj
+244 0 obj
 << /Border [0 0 0]
 /Dest (_request_fields)
 /Subtype /Link
@@ -50174,7 +50301,7 @@ endobj
 /Type /Annot
 >>
 endobj
-246 0 obj
+245 0 obj
 << /Border [0 0 0]
 /Dest (_request_fields)
 /Subtype /Link
@@ -50182,7 +50309,7 @@ endobj
 /Type /Annot
 >>
 endobj
-247 0 obj
+246 0 obj
 << /Border [0 0 0]
 /Dest (_who_may_issue)
 /Subtype /Link
@@ -50190,7 +50317,7 @@ endobj
 /Type /Annot
 >>
 endobj
-248 0 obj
+247 0 obj
 << /Border [0 0 0]
 /Dest (_who_may_issue)
 /Subtype /Link
@@ -50198,7 +50325,7 @@ endobj
 /Type /Annot
 >>
 endobj
-249 0 obj
+248 0 obj
 << /Border [0 0 0]
 /Dest (_what_happens_on_the_backend)
 /Subtype /Link
@@ -50206,7 +50333,7 @@ endobj
 /Type /Annot
 >>
 endobj
-250 0 obj
+249 0 obj
 << /Border [0 0 0]
 /Dest (_what_happens_on_the_backend)
 /Subtype /Link
@@ -50214,7 +50341,7 @@ endobj
 /Type /Annot
 >>
 endobj
-251 0 obj
+250 0 obj
 << /Border [0 0 0]
 /Dest (_granting_revoking_rotating)
 /Subtype /Link
@@ -50222,7 +50349,7 @@ endobj
 /Type /Annot
 >>
 endobj
-252 0 obj
+251 0 obj
 << /Border [0 0 0]
 /Dest (_granting_revoking_rotating)
 /Subtype /Link
@@ -50230,7 +50357,7 @@ endobj
 /Type /Annot
 >>
 endobj
-253 0 obj
+252 0 obj
 << /Border [0 0 0]
 /Dest (_using_a_service_token)
 /Subtype /Link
@@ -50238,7 +50365,7 @@ endobj
 /Type /Annot
 >>
 endobj
-254 0 obj
+253 0 obj
 << /Border [0 0 0]
 /Dest (_using_a_service_token)
 /Subtype /Link
@@ -50246,7 +50373,7 @@ endobj
 /Type /Annot
 >>
 endobj
-255 0 obj
+254 0 obj
 << /Border [0 0 0]
 /Dest (_example_configuring_an_mcp_server_with_a_service_token)
 /Subtype /Link
@@ -50254,7 +50381,7 @@ endobj
 /Type /Annot
 >>
 endobj
-256 0 obj
+255 0 obj
 << /Border [0 0 0]
 /Dest (_example_configuring_an_mcp_server_with_a_service_token)
 /Subtype /Link
@@ -50262,7 +50389,7 @@ endobj
 /Type /Annot
 >>
 endobj
-257 0 obj
+256 0 obj
 << /Border [0 0 0]
 /Dest (_how_tokens_scope_to_security_policies)
 /Subtype /Link
@@ -50270,7 +50397,7 @@ endobj
 /Type /Annot
 >>
 endobj
-258 0 obj
+257 0 obj
 << /Border [0 0 0]
 /Dest (_how_tokens_scope_to_security_policies)
 /Subtype /Link
@@ -50278,7 +50405,7 @@ endobj
 /Type /Annot
 >>
 endobj
-259 0 obj
+258 0 obj
 << /Border [0 0 0]
 /Dest (_token_to_policy_flow)
 /Subtype /Link
@@ -50286,7 +50413,7 @@ endobj
 /Type /Annot
 >>
 endobj
-260 0 obj
+259 0 obj
 << /Border [0 0 0]
 /Dest (_token_to_policy_flow)
 /Subtype /Link
@@ -50294,7 +50421,7 @@ endobj
 /Type /Annot
 >>
 endobj
-261 0 obj
+260 0 obj
 << /Border [0 0 0]
 /Dest (_role_merging)
 /Subtype /Link
@@ -50302,7 +50429,7 @@ endobj
 /Type /Annot
 >>
 endobj
-262 0 obj
+261 0 obj
 << /Border [0 0 0]
 /Dest (_role_merging)
 /Subtype /Link
@@ -50310,7 +50437,7 @@ endobj
 /Type /Annot
 >>
 endobj
-263 0 obj
+262 0 obj
 << /Border [0 0 0]
 /Dest (_data_scoping_via_datadomain)
 /Subtype /Link
@@ -50318,7 +50445,7 @@ endobj
 /Type /Annot
 >>
 endobj
-264 0 obj
+263 0 obj
 << /Border [0 0 0]
 /Dest (_data_scoping_via_datadomain)
 /Subtype /Link
@@ -50326,7 +50453,7 @@ endobj
 /Type /Annot
 >>
 endobj
-265 0 obj
+264 0 obj
 << /Border [0 0 0]
 /Dest (application-session)
 /Subtype /Link
@@ -50334,7 +50461,7 @@ endobj
 /Type /Annot
 >>
 endobj
-266 0 obj
+265 0 obj
 << /Border [0 0 0]
 /Dest (application-session)
 /Subtype /Link
@@ -50342,7 +50469,7 @@ endobj
 /Type /Annot
 >>
 endobj
-267 0 obj
+266 0 obj
 << /Border [0 0 0]
 /Dest (application-session)
 /Subtype /Link
@@ -50350,7 +50477,7 @@ endobj
 /Type /Annot
 >>
 endobj
-268 0 obj
+267 0 obj
 << /Border [0 0 0]
 /Dest (application-session)
 /Subtype /Link
@@ -50358,7 +50485,7 @@ endobj
 /Type /Annot
 >>
 endobj
-269 0 obj
+268 0 obj
 << /Border [0 0 0]
 /Dest (remote-principal-source)
 /Subtype /Link
@@ -50366,7 +50493,7 @@ endobj
 /Type /Annot
 >>
 endobj
-270 0 obj
+269 0 obj
 << /Border [0 0 0]
 /Dest (remote-principal-source)
 /Subtype /Link
@@ -50374,7 +50501,7 @@ endobj
 /Type /Annot
 >>
 endobj
-271 0 obj
+270 0 obj
 << /Border [0 0 0]
 /Dest (remote-principal-source)
 /Subtype /Link
@@ -50382,7 +50509,7 @@ endobj
 /Type /Annot
 >>
 endobj
-272 0 obj
+271 0 obj
 << /Border [0 0 0]
 /Dest (remote-principal-source)
 /Subtype /Link
@@ -50390,7 +50517,7 @@ endobj
 /Type /Annot
 >>
 endobj
-273 0 obj
+272 0 obj
 << /Border [0 0 0]
 /Dest (realm-override-x-realm)
 /Subtype /Link
@@ -50398,7 +50525,7 @@ endobj
 /Type /Annot
 >>
 endobj
-274 0 obj
+273 0 obj
 << /Border [0 0 0]
 /Dest (realm-override-x-realm)
 /Subtype /Link
@@ -50406,7 +50533,7 @@ endobj
 /Type /Annot
 >>
 endobj
-275 0 obj
+274 0 obj
 << /Border [0 0 0]
 /Dest (realm-override-x-realm)
 /Subtype /Link
@@ -50414,7 +50541,7 @@ endobj
 /Type /Annot
 >>
 endobj
-276 0 obj
+275 0 obj
 << /Border [0 0 0]
 /Dest (_limiting_service_token_scope)
 /Subtype /Link
@@ -50422,7 +50549,7 @@ endobj
 /Type /Annot
 >>
 endobj
-277 0 obj
+276 0 obj
 << /Border [0 0 0]
 /Dest (_limiting_service_token_scope)
 /Subtype /Link
@@ -50430,7 +50557,7 @@ endobj
 /Type /Annot
 >>
 endobj
-278 0 obj
+277 0 obj
 << /Border [0 0 0]
 /Dest (_calling_another_service_on_a_users_behalf)
 /Subtype /Link
@@ -50438,7 +50565,7 @@ endobj
 /Type /Annot
 >>
 endobj
-279 0 obj
+278 0 obj
 << /Border [0 0 0]
 /Dest (_calling_another_service_on_a_users_behalf)
 /Subtype /Link
@@ -50446,7 +50573,7 @@ endobj
 /Type /Annot
 >>
 endobj
-280 0 obj
+279 0 obj
 << /Border [0 0 0]
 /Dest (_forwarding_the_users_token)
 /Subtype /Link
@@ -50454,7 +50581,7 @@ endobj
 /Type /Annot
 >>
 endobj
-281 0 obj
+280 0 obj
 << /Border [0 0 0]
 /Dest (_forwarding_the_users_token)
 /Subtype /Link
@@ -50462,7 +50589,7 @@ endobj
 /Type /Annot
 >>
 endobj
-282 0 obj
+281 0 obj
 << /Border [0 0 0]
 /Dest (_why_not_a_service_token_with_x_acting_on_behalf_of)
 /Subtype /Link
@@ -50470,7 +50597,7 @@ endobj
 /Type /Annot
 >>
 endobj
-283 0 obj
+282 0 obj
 << /Border [0 0 0]
 /Dest (_why_not_a_service_token_with_x_acting_on_behalf_of)
 /Subtype /Link
@@ -50478,7 +50605,7 @@ endobj
 /Type /Annot
 >>
 endobj
-284 0 obj
+283 0 obj
 << /Border [0 0 0]
 /Dest (_why_not_a_service_token_with_x_acting_on_behalf_of)
 /Subtype /Link
@@ -50486,7 +50613,7 @@ endobj
 /Type /Annot
 >>
 endobj
-285 0 obj
+284 0 obj
 << /Border [0 0 0]
 /Dest (_why_not_a_service_token_with_x_acting_on_behalf_of)
 /Subtype /Link
@@ -50494,7 +50621,7 @@ endobj
 /Type /Annot
 >>
 endobj
-286 0 obj
+285 0 obj
 << /Border [0 0 0]
 /Dest (_generating_rsa_key_pairs)
 /Subtype /Link
@@ -50502,7 +50629,7 @@ endobj
 /Type /Annot
 >>
 endobj
-287 0 obj
+286 0 obj
 << /Border [0 0 0]
 /Dest (_generating_rsa_key_pairs)
 /Subtype /Link
@@ -50510,7 +50637,7 @@ endobj
 /Type /Annot
 >>
 endobj
-288 0 obj
+287 0 obj
 << /Border [0 0 0]
 /Dest (_where_to_place_the_keys)
 /Subtype /Link
@@ -50518,7 +50645,7 @@ endobj
 /Type /Annot
 >>
 endobj
-289 0 obj
+288 0 obj
 << /Border [0 0 0]
 /Dest (_where_to_place_the_keys)
 /Subtype /Link
@@ -50526,7 +50653,7 @@ endobj
 /Type /Annot
 >>
 endobj
-290 0 obj
+289 0 obj
 << /Border [0 0 0]
 /Dest (auth-configuration-reference)
 /Subtype /Link
@@ -50534,7 +50661,7 @@ endobj
 /Type /Annot
 >>
 endobj
-291 0 obj
+290 0 obj
 << /Border [0 0 0]
 /Dest (auth-configuration-reference)
 /Subtype /Link
@@ -50542,7 +50669,7 @@ endobj
 /Type /Annot
 >>
 endobj
-292 0 obj
+291 0 obj
 << /Border [0 0 0]
 /Dest (_endpoint_authentication_and_policy_defaults)
 /Subtype /Link
@@ -50550,7 +50677,7 @@ endobj
 /Type /Annot
 >>
 endobj
-293 0 obj
+292 0 obj
 << /Border [0 0 0]
 /Dest (_endpoint_authentication_and_policy_defaults)
 /Subtype /Link
@@ -50558,7 +50685,7 @@ endobj
 /Type /Annot
 >>
 endobj
-294 0 obj
+293 0 obj
 << /Border [0 0 0]
 /Dest (_release_note_1_4_3_snapshot_authenticated_enforces_matching_policies)
 /Subtype /Link
@@ -50566,7 +50693,7 @@ endobj
 /Type /Annot
 >>
 endobj
-295 0 obj
+294 0 obj
 << /Border [0 0 0]
 /Dest (_release_note_1_4_3_snapshot_authenticated_enforces_matching_policies)
 /Subtype /Link
@@ -50574,7 +50701,7 @@ endobj
 /Type /Annot
 >>
 endobj
-296 0 obj
+295 0 obj
 << /Border [0 0 0]
 /Dest (request-authorization-lifecycle)
 /Subtype /Link
@@ -50582,7 +50709,7 @@ endobj
 /Type /Annot
 >>
 endobj
-297 0 obj
+296 0 obj
 << /Border [0 0 0]
 /Dest (request-authorization-lifecycle)
 /Subtype /Link
@@ -50590,7 +50717,7 @@ endobj
 /Type /Annot
 >>
 endobj
-298 0 obj
+297 0 obj
 << /Border [0 0 0]
 /Dest (session-realm-proposals)
 /Subtype /Link
@@ -50598,7 +50725,7 @@ endobj
 /Type /Annot
 >>
 endobj
-299 0 obj
+298 0 obj
 << /Border [0 0 0]
 /Dest (session-realm-proposals)
 /Subtype /Link
@@ -50606,7 +50733,7 @@ endobj
 /Type /Annot
 >>
 endobj
-300 0 obj
+299 0 obj
 << /Border [0 0 0]
 /Dest (_shared_sign_in_and_independent_application_authorization)
 /Subtype /Link
@@ -50614,7 +50741,7 @@ endobj
 /Type /Annot
 >>
 endobj
-301 0 obj
+300 0 obj
 << /Border [0 0 0]
 /Dest (_shared_sign_in_and_independent_application_authorization)
 /Subtype /Link
@@ -50622,7 +50749,7 @@ endobj
 /Type /Annot
 >>
 endobj
-302 0 obj
+301 0 obj
 << /Border [0 0 0]
 /Dest (_jwt_compatibility_and_revocation_boundary)
 /Subtype /Link
@@ -50630,7 +50757,7 @@ endobj
 /Type /Annot
 >>
 endobj
-303 0 obj
+302 0 obj
 << /Border [0 0 0]
 /Dest (_jwt_compatibility_and_revocation_boundary)
 /Subtype /Link
@@ -50638,7 +50765,7 @@ endobj
 /Type /Annot
 >>
 endobj
-304 0 obj
+303 0 obj
 << /Border [0 0 0]
 /Dest (_stable_core_and_application_extension_ownership)
 /Subtype /Link
@@ -50646,7 +50773,7 @@ endobj
 /Type /Annot
 >>
 endobj
-305 0 obj
+304 0 obj
 << /Border [0 0 0]
 /Dest (_stable_core_and_application_extension_ownership)
 /Subtype /Link
@@ -50654,435 +50781,435 @@ endobj
 /Type /Annot
 >>
 endobj
-306 0 obj
+305 0 obj
 << /Type /Outlines
 /Count 47
-/First 307 0 R
-/Last 349 0 R
+/First 306 0 R
+/Last 348 0 R
 >>
 endobj
-307 0 obj
+306 0 obj
 << /Title <feff00410075007400680065006e007400690063006100740069006f006e00200061006e006400200041007500740068006f00720069007a006100740069006f006e>
-/Parent 306 0 R
+/Parent 305 0 R
 /Count 0
-/Next 308 0 R
+/Next 307 0 R
 /Dest [7 0 R /XYZ 0 841.89 null]
 >>
 endobj
-308 0 obj
+307 0 obj
 << /Title <feff005400610062006c00650020006f006600200043006f006e00740065006e00740073>
-/Parent 306 0 R
+/Parent 305 0 R
 /Count 0
-/Next 309 0 R
-/Prev 307 0 R
+/Next 308 0 R
+/Prev 306 0 R
 /Dest [10 0 R /XYZ 0 841.89 null]
 >>
 endobj
-309 0 obj
+308 0 obj
 << /Title <feff004300680061007000740065007200200031002e002000410075007400680065006e007400690063006100740069006f006e00200061006e006400200041007500740068006f00720069007a006100740069006f006e0020004100720065002000530065007000610072006100740065>
-/Parent 306 0 R
+/Parent 305 0 R
 /Count 0
-/Next 310 0 R
-/Prev 308 0 R
+/Next 309 0 R
+/Prev 307 0 R
 /Dest [19 0 R /XYZ 0 841.89 null]
 >>
 endobj
-310 0 obj
+309 0 obj
 << /Title <feff004300680061007000740065007200200032002e0020004a00570054002000500072006f00760069006400650072>
-/Parent 306 0 R
+/Parent 305 0 R
 /Count 0
-/Next 311 0 R
-/Prev 309 0 R
+/Next 310 0 R
+/Prev 308 0 R
 /Dest [31 0 R /XYZ 0 841.89 null]
 >>
 endobj
-311 0 obj
+310 0 obj
 << /Title <feff004300680061007000740065007200200033002e00200050006c00750067006700610062006c0065002000410075007400680065006e007400690063006100740069006f006e>
-/Parent 306 0 R
+/Parent 305 0 R
 /Count 0
-/Next 312 0 R
-/Prev 310 0 R
+/Next 311 0 R
+/Prev 309 0 R
 /Dest [35 0 R /XYZ 0 841.89 null]
 >>
 endobj
-312 0 obj
+311 0 obj
 << /Title <feff004300680061007000740065007200200034002e0020004300720065006100740069006e006700200061006e0020004100750074006800200050006c007500670069006e00200028007500730069006e0067002000740068006500200043007500730074006f006d0020004a00570054002000700072006f00760069006400650072002000610073002000610020007200650066006500720065006e006300650029>
-/Parent 306 0 R
+/Parent 305 0 R
 /Count 0
-/Next 313 0 R
-/Prev 311 0 R
+/Next 312 0 R
+/Prev 310 0 R
 /Dest [40 0 R /XYZ 0 841.89 null]
 >>
 endobj
-313 0 obj
+312 0 obj
 << /Title <feff004300680061007000740065007200200035002e0020004100750074006800500072006f0076006900640065007200200069006e007400650072006600610063006500200028007700680061007400200061002000700072006f007600690064006500720020006d00750073007400200069006d0070006c0065006d0065006e00740029>
-/Parent 306 0 R
+/Parent 305 0 R
 /Count 0
-/Next 314 0 R
-/Prev 312 0 R
+/Next 313 0 R
+/Prev 311 0 R
 /Dest [43 0 R /XYZ 0 841.89 null]
 >>
 endobj
-314 0 obj
+313 0 obj
 << /Title <feff004300680061007000740065007200200036002e00200055007300650072004d0061006e006100670065006d0065006e007400200069006e007400650072006600610063006500200028006f007000650072006100740069006f006e007300200079006f0075007200200070006c007500670069006e0020006d00750073007400200073007500700070006f007200740029>
-/Parent 306 0 R
+/Parent 305 0 R
 /Count 0
-/Next 315 0 R
-/Prev 313 0 R
+/Next 314 0 R
+/Prev 312 0 R
 /Dest [49 0 R /XYZ 0 841.89 null]
 >>
 endobj
-315 0 obj
+314 0 obj
 << /Title <feff004300680061007000740065007200200037002e0020004c0065007600650072006100670069006e006700200042006100730065004100750074006800500072006f0076006900640065007200200069006e00200079006f0075007200200070006c007500670069006e>
-/Parent 306 0 R
+/Parent 305 0 R
 /Count 0
-/Next 316 0 R
-/Prev 314 0 R
+/Next 315 0 R
+/Prev 313 0 R
 /Dest [54 0 R /XYZ 0 841.89 null]
 >>
 endobj
-316 0 obj
+315 0 obj
 << /Title <feff004300680061007000740065007200200038002e00200049006d0070006c0065006d0065006e00740069006e006700200079006f007500720020006f0077006e002000700072006f00760069006400650072>
-/Parent 306 0 R
+/Parent 305 0 R
 /Count 0
-/Next 317 0 R
-/Prev 315 0 R
+/Next 316 0 R
+/Prev 314 0 R
 /Dest [59 0 R /XYZ 0 841.89 null]
 >>
 endobj
-317 0 obj
+316 0 obj
 << /Title <feff004300680061007000740065007200200039002e002000430072006500640065006e007400690061006c00550073006500720049006400500061007300730077006f007200640020006d006f00640065006c00200061006e006400200044006f006d00610069006e0043006f006e0074006500780074>
-/Parent 306 0 R
+/Parent 305 0 R
 /Count 0
-/Next 318 0 R
-/Prev 316 0 R
+/Next 317 0 R
+/Prev 315 0 R
 /Dest [62 0 R /XYZ 0 841.89 null]
 >>
 endobj
-318 0 obj
+317 0 obj
 << /Title <feff0043006800610070007400650072002000310030002e00200051007500610072006b007500730020004f0049004400430020006f00750074002d006f0066002d007400680065002d0062006f007800200061006e006400200069006e0074006500670072006100740069006e00670020007700690074006800200063006f006d006d006f006e00200049006400500073>
-/Parent 306 0 R
+/Parent 305 0 R
 /Count 0
-/Next 319 0 R
-/Prev 317 0 R
+/Next 318 0 R
+/Prev 316 0 R
 /Dest [83 0 R /XYZ 0 841.89 null]
 >>
 endobj
-319 0 obj
+318 0 obj
 << /Title <feff0043006800610070007400650072002000310031002e00200041007500740068006f00720069007a006100740069006f006e0020007600690061002000520075006c00650043006f006e0074006500780074>
-/Parent 306 0 R
+/Parent 305 0 R
 /Count 0
-/Next 320 0 R
-/Prev 318 0 R
+/Next 319 0 R
+/Prev 317 0 R
 /Dest [91 0 R /XYZ 0 841.89 null]
 >>
 endobj
-320 0 obj
+319 0 obj
 << /Title <feff0043006800610070007400650072002000310032002e002000470065006e00650072006100740069006e00670020004a0057005400200054006f006b0065006e007300200066006f007200200041005000490020004100630063006500730073>
-/Parent 306 0 R
+/Parent 305 0 R
 /Count 26
-/First 321 0 R
-/Last 346 0 R
-/Next 347 0 R
-/Prev 319 0 R
+/First 320 0 R
+/Last 345 0 R
+/Next 346 0 R
+/Prev 318 0 R
 /Dest [94 0 R /XYZ 0 841.89 null]
 >>
 endobj
-321 0 obj
+320 0 obj
 << /Title <feff00310032002e0031002e00200054006f006b0065006e00200041006e00610074006f006d0079>
-/Parent 320 0 R
+/Parent 319 0 R
 /Count 0
-/Next 322 0 R
+/Next 321 0 R
 /Dest [94 0 R /XYZ 0 644.35 null]
 >>
 endobj
-322 0 obj
+321 0 obj
 << /Title <feff00310032002e0032002e002000470065006e00650072006100740069006e00670020005500730065007200200054006f006b0065006e007300200076006900610020004c006f00670069006e>
-/Parent 320 0 R
+/Parent 319 0 R
 /Count 2
-/First 323 0 R
-/Last 324 0 R
-/Next 325 0 R
-/Prev 321 0 R
+/First 322 0 R
+/Last 323 0 R
+/Next 324 0 R
+/Prev 320 0 R
 /Dest [100 0 R /XYZ 0 495.63 null]
 >>
 endobj
-323 0 obj
+322 0 obj
 << /Title <feff00310032002e0032002e0031002e002000530065007300730069006f006e0020006c00690066006500740069006d006500200061006e006400200072006500660072006500730068>
-/Parent 322 0 R
+/Parent 321 0 R
 /Count 0
-/Next 324 0 R
+/Next 323 0 R
 /Dest [105 0 R /XYZ 0 664.59 null]
 >>
 endobj
-324 0 obj
+323 0 obj
 << /Title <feff00310032002e0032002e0032002e00200045006d00610069006c0020007300690067006e002d0069006e00200061006e0064002000700061007300730077006f00720064002000730065007400750070>
-/Parent 322 0 R
+/Parent 321 0 R
 /Count 0
-/Prev 323 0 R
+/Prev 322 0 R
 /Dest [108 0 R /XYZ 0 718.77 null]
 >>
 endobj
-325 0 obj
+324 0 obj
 << /Title <feff00310032002e0033002e0020005300650072007600690063006500200054006f006b0065006e007300200066006f0072002000530079007300740065006d002d0074006f002d00530079007300740065006d00200049006e0074006500670072006100740069006f006e>
-/Parent 320 0 R
+/Parent 319 0 R
 /Count 7
-/First 326 0 R
-/Last 332 0 R
-/Next 333 0 R
-/Prev 322 0 R
+/First 325 0 R
+/Last 331 0 R
+/Next 332 0 R
+/Prev 321 0 R
 /Dest [108 0 R /XYZ 0 410.57 null]
 >>
 endobj
-326 0 obj
+325 0 obj
 << /Title <feff00310032002e0033002e0031002e002000490073007300750069006e0067002000610020005300650072007600690063006500200054006f006b0065006e>
-/Parent 325 0 R
+/Parent 324 0 R
 /Count 0
-/Next 327 0 R
+/Next 326 0 R
 /Dest [108 0 R /XYZ 0 311.15 null]
 >>
 endobj
-327 0 obj
+326 0 obj
 << /Title <feff00310032002e0033002e0032002e002000520065007100750065007300740020004600690065006c00640073>
-/Parent 325 0 R
+/Parent 324 0 R
 /Count 0
-/Next 328 0 R
-/Prev 326 0 R
+/Next 327 0 R
+/Prev 325 0 R
 /Dest [114 0 R /XYZ 0 257.95 null]
 >>
 endobj
-328 0 obj
+327 0 obj
 << /Title <feff00310032002e0033002e0033002e002000570068006f0020006d00610079002000690073007300750065>
-/Parent 325 0 R
+/Parent 324 0 R
 /Count 0
-/Next 329 0 R
-/Prev 327 0 R
+/Next 328 0 R
+/Prev 326 0 R
 /Dest [121 0 R /XYZ 0 841.89 null]
 >>
 endobj
-329 0 obj
+328 0 obj
 << /Title <feff00310032002e0033002e0034002e00200057006800610074002000480061007000700065006e00730020006f006e00200074006800650020004200610063006b0065006e0064>
-/Parent 325 0 R
+/Parent 324 0 R
 /Count 0
-/Next 330 0 R
-/Prev 328 0 R
+/Next 329 0 R
+/Prev 327 0 R
 /Dest [121 0 R /XYZ 0 686.51 null]
 >>
 endobj
-330 0 obj
+329 0 obj
 << /Title <feff00310032002e0033002e0035002e0020004700720061006e00740069006e0067002c0020007200650076006f006b0069006e0067002c00200072006f0074006100740069006e0067>
-/Parent 325 0 R
+/Parent 324 0 R
 /Count 0
-/Next 331 0 R
-/Prev 329 0 R
+/Next 330 0 R
+/Prev 328 0 R
 /Dest [121 0 R /XYZ 0 407.65 null]
 >>
 endobj
-331 0 obj
+330 0 obj
 << /Title <feff00310032002e0033002e0036002e0020005500730069006e0067002000610020005300650072007600690063006500200054006f006b0065006e>
-/Parent 325 0 R
+/Parent 324 0 R
 /Count 0
-/Next 332 0 R
-/Prev 330 0 R
+/Next 331 0 R
+/Prev 329 0 R
 /Dest [121 0 R /XYZ 0 283.47 null]
 >>
 endobj
-332 0 obj
+331 0 obj
 << /Title <feff00310032002e0033002e0037002e0020004500780061006d0070006c0065003a00200043006f006e006600690067007500720069006e006700200061006e0020004d00430050002000530065007200760065007200200077006900740068002000610020005300650072007600690063006500200054006f006b0065006e>
-/Parent 325 0 R
+/Parent 324 0 R
 /Count 0
-/Prev 331 0 R
+/Prev 330 0 R
 /Dest [128 0 R /XYZ 0 636.09 null]
 >>
 endobj
-333 0 obj
+332 0 obj
 << /Title <feff00310032002e0034002e00200048006f007700200054006f006b0065006e0073002000530063006f0070006500200074006f00200053006500630075007200690074007900200050006f006c00690063006900650073>
-/Parent 320 0 R
+/Parent 319 0 R
 /Count 7
-/First 334 0 R
-/Last 340 0 R
-/Next 341 0 R
-/Prev 325 0 R
+/First 333 0 R
+/Last 339 0 R
+/Next 340 0 R
+/Prev 324 0 R
 /Dest [131 0 R /XYZ 0 746.55 null]
 >>
 endobj
-334 0 obj
+333 0 obj
 << /Title <feff00310032002e0034002e0031002e00200054006f006b0065006e002d0074006f002d0050006f006c00690063007900200046006c006f0077>
-/Parent 333 0 R
+/Parent 332 0 R
 /Count 0
-/Next 335 0 R
+/Next 334 0 R
 /Dest [131 0 R /XYZ 0 662.91 null]
 >>
 endobj
-335 0 obj
+334 0 obj
 << /Title <feff00310032002e0034002e0032002e00200052006f006c00650020004d0065007200670069006e0067>
-/Parent 333 0 R
+/Parent 332 0 R
 /Count 0
-/Next 336 0 R
-/Prev 334 0 R
+/Next 335 0 R
+/Prev 333 0 R
 /Dest [137 0 R /XYZ 0 753.41 null]
 >>
 endobj
-336 0 obj
+335 0 obj
 << /Title <feff00310032002e0034002e0033002e00200044006100740061002000530063006f00700069006e00670020007600690061002000440061007400610044006f006d00610069006e>
-/Parent 333 0 R
+/Parent 332 0 R
 /Count 0
-/Next 337 0 R
-/Prev 335 0 R
+/Next 336 0 R
+/Prev 334 0 R
 /Dest [137 0 R /XYZ 0 385.87 null]
 >>
 endobj
-337 0 obj
+336 0 obj
 << /Title <feff00310032002e0034002e0034002e0020004100700070006c00690063006100740069006f006e002000530065007300730069006f006e00200028007100750061006e00740075006d002e00730065006300750072006900740079002e00730065007300730069006f006e002e002a0029>
-/Parent 333 0 R
+/Parent 332 0 R
 /Count 0
-/Next 338 0 R
-/Prev 336 0 R
+/Next 337 0 R
+/Prev 335 0 R
 /Dest [137 0 R /XYZ 0 140.79 null]
 >>
 endobj
-338 0 obj
+337 0 obj
 << /Title <feff00310032002e0034002e0035002e002000520065006d006f007400650020007000720069006e0063006900700061006c00200073006f007500720063006500200028007100750061006e00740075006d002e0061007500740068002e007000720069006e0063006900700061006c002d0073006f0075007200630065003d00720065006d006f007400650029>
-/Parent 333 0 R
+/Parent 332 0 R
 /Count 0
-/Next 339 0 R
-/Prev 337 0 R
+/Next 338 0 R
+/Prev 336 0 R
 /Dest [144 0 R /XYZ 0 404.37 null]
 >>
 endobj
-339 0 obj
+338 0 obj
 << /Title <feff00310032002e0034002e0036002e0020005200650061006c006d0020004f00760065007200720069006400650020007700690074006800200058002d005200650061006c006d>
-/Parent 333 0 R
+/Parent 332 0 R
 /Count 0
-/Next 340 0 R
-/Prev 338 0 R
+/Next 339 0 R
+/Prev 337 0 R
 /Dest [153 0 R /XYZ 0 357.41 null]
 >>
 endobj
-340 0 obj
+339 0 obj
 << /Title <feff00310032002e0034002e0037002e0020004c0069006d006900740069006e00670020005300650072007600690063006500200054006f006b0065006e002000530063006f00700065>
-/Parent 333 0 R
+/Parent 332 0 R
 /Count 0
-/Prev 339 0 R
+/Prev 338 0 R
 /Dest [156 0 R /XYZ 0 538.03 null]
 >>
 endobj
-341 0 obj
+340 0 obj
 << /Title <feff00310032002e0035002e002000430061006c006c0069006e006700200041006e006f0074006800650072002000530065007200760069006300650020006f006e00200061002000550073006500722019007300200042006500680061006c0066>
-/Parent 320 0 R
+/Parent 319 0 R
 /Count 2
-/First 342 0 R
-/Last 343 0 R
-/Next 344 0 R
-/Prev 333 0 R
+/First 341 0 R
+/Last 342 0 R
+/Next 343 0 R
+/Prev 332 0 R
 /Dest [156 0 R /XYZ 0 245.61 null]
 >>
 endobj
-342 0 obj
+341 0 obj
 << /Title <feff00310032002e0035002e0031002e00200046006f007200770061007200640069006e00670020007400680065002000750073006500722019007300200074006f006b0065006e>
-/Parent 341 0 R
+/Parent 340 0 R
 /Count 0
-/Next 343 0 R
+/Next 342 0 R
 /Dest [163 0 R /XYZ 0 470.07 null]
 >>
 endobj
-343 0 obj
+342 0 obj
 << /Title <feff00310032002e0035002e0032002e00200057006800790020006e006f0074002000610020007300650072007600690063006500200074006f006b0065006e0020007700690074006800200058002d0041006300740069006e0067002d004f006e002d0042006500680061006c0066002d004f0066002d002a003f>
-/Parent 341 0 R
+/Parent 340 0 R
 /Count 0
-/Prev 342 0 R
+/Prev 341 0 R
 /Dest [163 0 R /XYZ 0 146.99 null]
 >>
 endobj
-344 0 obj
+343 0 obj
 << /Title <feff00310032002e0036002e002000470065006e00650072006100740069006e006700200052005300410020004b00650079002000500061006900720073>
-/Parent 320 0 R
+/Parent 319 0 R
 /Count 1
-/First 345 0 R
-/Last 345 0 R
-/Next 346 0 R
-/Prev 341 0 R
+/First 344 0 R
+/Last 344 0 R
+/Next 345 0 R
+/Prev 340 0 R
 /Dest [170 0 R /XYZ 0 841.89 null]
 >>
 endobj
-345 0 obj
+344 0 obj
 << /Title <feff00310032002e0036002e0031002e00200057006800650072006500200074006f00200050006c00610063006500200074006800650020004b006500790073>
-/Parent 344 0 R
+/Parent 343 0 R
 /Count 0
 /Dest [170 0 R /XYZ 0 504.31 null]
 >>
 endobj
-346 0 obj
+345 0 obj
 << /Title <feff00310032002e0037002e00200043006f006e00660069006700750072006100740069006f006e0020005200650066006500720065006e00630065>
-/Parent 320 0 R
+/Parent 319 0 R
 /Count 0
-/Prev 344 0 R
+/Prev 343 0 R
 /Dest [174 0 R /XYZ 0 654.63 null]
 >>
 endobj
-347 0 obj
+346 0 obj
 << /Title <feff0043006800610070007400650072002000310033002e00200045006e00640070006f0069006e0074002000610075007400680065006e007400690063006100740069006f006e00200061006e006400200070006f006c006900630079002000640065006600610075006c00740073>
-/Parent 306 0 R
+/Parent 305 0 R
 /Count 1
-/First 348 0 R
-/Last 348 0 R
-/Next 349 0 R
-/Prev 320 0 R
+/First 347 0 R
+/Last 347 0 R
+/Next 348 0 R
+/Prev 319 0 R
 /Dest [192 0 R /XYZ 0 841.89 null]
 >>
 endobj
-348 0 obj
+347 0 obj
 << /Title <feff00310033002e0031002e002000520065006c00650061007300650020006e006f00740065003a00200031002e0034002e0033002d0053004e0041005000530048004f0054003a0020004000410075007400680065006e007400690063006100740065006400200065006e0066006f00720063006500730020006d00610074006300680069006e006700200070006f006c00690063006900650073>
-/Parent 347 0 R
+/Parent 346 0 R
 /Count 0
-/Dest [192 0 R /XYZ 0 644.35 null]
+/Dest [192 0 R /XYZ 0 612.79 null]
+>>
+endobj
+348 0 obj
+<< /Title <feff0043006800610070007400650072002000310034002e0020005200650071007500650073007400200061007500740068006f00720069007a006100740069006f006e0020006c006900660065006300790063006c0065>
+/Parent 305 0 R
+/Count 4
+/First 349 0 R
+/Last 352 0 R
+/Prev 346 0 R
+/Dest [197 0 R /XYZ 0 841.89 null]
 >>
 endobj
 349 0 obj
-<< /Title <feff0043006800610070007400650072002000310034002e0020005200650071007500650073007400200061007500740068006f00720069007a006100740069006f006e0020006c006900660065006300790063006c0065>
-/Parent 306 0 R
-/Count 4
-/First 350 0 R
-/Last 353 0 R
-/Prev 347 0 R
-/Dest [198 0 R /XYZ 0 841.89 null]
+<< /Title <feff00310034002e0031002e0020004100700070006c00690063006100740069006f006e002d007300700065006300690066006900630020007200650061006c006d002000700072006f0070006f00730061006c0073>
+/Parent 348 0 R
+/Count 0
+/Next 350 0 R
+/Dest [197 0 R /XYZ 0 342.23 null]
 >>
 endobj
 350 0 obj
-<< /Title <feff00310034002e0031002e0020004100700070006c00690063006100740069006f006e002d007300700065006300690066006900630020007200650061006c006d002000700072006f0070006f00730061006c0073>
-/Parent 349 0 R
-/Count 0
-/Next 351 0 R
-/Dest [198 0 R /XYZ 0 342.23 null]
+<< /Title <feff00310034002e0032002e00200053006800610072006500640020007300690067006e002d0069006e00200061006e006400200069006e0064006500700065006e00640065006e00740020006100700070006c00690063006100740069006f006e00200061007500740068006f00720069007a006100740069006f006e>
+/Parent 348 0 R
+/Count 1
+/First 351 0 R
+/Last 351 0 R
+/Next 352 0 R
+/Prev 349 0 R
+/Dest [202 0 R /XYZ 0 841.89 null]
 >>
 endobj
 351 0 obj
-<< /Title <feff00310034002e0032002e00200053006800610072006500640020007300690067006e002d0069006e00200061006e006400200069006e0064006500700065006e00640065006e00740020006100700070006c00690063006100740069006f006e00200061007500740068006f00720069007a006100740069006f006e>
-/Parent 349 0 R
-/Count 1
-/First 352 0 R
-/Last 352 0 R
-/Next 353 0 R
-/Prev 350 0 R
-/Dest [203 0 R /XYZ 0 841.89 null]
+<< /Title <feff00310034002e0032002e0031002e0020004a0057005400200063006f006d007000610074006900620069006c00690074007900200061006e00640020007200650076006f0063006100740069006f006e00200062006f0075006e0064006100720079>
+/Parent 350 0 R
+/Count 0
+/Dest [202 0 R /XYZ 0 504.99 null]
 >>
 endobj
 352 0 obj
-<< /Title <feff00310034002e0032002e0031002e0020004a0057005400200063006f006d007000610074006900620069006c00690074007900200061006e00640020007200650076006f0063006100740069006f006e00200062006f0075006e0064006100720079>
-/Parent 351 0 R
+<< /Title <feff00310034002e0033002e00200053007400610062006c006500200063006f0072006500200061006e00640020006100700070006c00690063006100740069006f006e00200065007800740065006e00730069006f006e0020006f0077006e006500720073006800690070>
+/Parent 348 0 R
 /Count 0
-/Dest [203 0 R /XYZ 0 504.99 null]
+/Prev 350 0 R
+/Dest [202 0 R /XYZ 0 183.23 null]
 >>
 endobj
 353 0 obj
-<< /Title <feff00310034002e0033002e00200053007400610062006c006500200063006f0072006500200061006e00640020006100700070006c00690063006100740069006f006e00200065007800740065006e00730069006f006e0020006f0077006e006500720073006800690070>
-/Parent 349 0 R
-/Count 0
-/Prev 351 0 R
-/Dest [203 0 R /XYZ 0 183.23 null]
->>
-endobj
-354 0 obj
 << /Nums [0 << /P (i)
 >> 1 << /P (ii)
 >> 2 << /P (iii)
@@ -51131,8 +51258,36 @@ endobj
 >>]
 >>
 endobj
-355 0 obj
+354 0 obj
 [17 0 R /XYZ 0 841.89 null]
+endobj
+355 0 obj
+<< /Type /XObject
+/Subtype /Form
+/BBox [0 0 595.28 841.89]
+/Length 165
+>>
+stream
+q
+/DeviceRGB cs
+0.0 0.0 0.0 scn
+/DeviceRGB CS
+0.0 0.0 0.0 SCN
+1 w
+0 J
+0 j
+[] 0 d
+q
+/DeviceRGB CS
+0.86667 0.86667 0.86667 SCN
+0.25 w
+48.24 30.0 m
+547.04 30.0 l
+S
+Q
+Q
+
+endstream
 endobj
 356 0 obj
 << /Type /XObject
@@ -51163,34 +51318,6 @@ Q
 endstream
 endobj
 357 0 obj
-<< /Type /XObject
-/Subtype /Form
-/BBox [0 0 595.28 841.89]
-/Length 165
->>
-stream
-q
-/DeviceRGB cs
-0.0 0.0 0.0 scn
-/DeviceRGB CS
-0.0 0.0 0.0 SCN
-1 w
-0 J
-0 j
-[] 0 d
-q
-/DeviceRGB CS
-0.86667 0.86667 0.86667 SCN
-0.25 w
-48.24 30.0 m
-547.04 30.0 l
-S
-Q
-Q
-
-endstream
-endobj
-358 0 obj
 << /Length1 18536
 /Length 11507
 /Filter [/FlateDecode]
@@ -51238,10 +51365,10 @@ vC∆9˘AAãd4£n+H∂ûõÖ^'◊QnXG! ∑≤ÅA™ˇŒÖÁú`W˝¿’úè?/M∑pOÜy–*ËΩÚ,™ §D¯háú¢ÒÕ®
 
 endstream
 endobj
-359 0 obj
+358 0 obj
 << /Type /FontDescriptor
 /FontName /a19b95+NotoSerif
-/FontFile2 358 0 R
+/FontFile2 357 0 R
 /FontBBox [-212 -250 1246 1047]
 /Flags 6
 /StemV 0
@@ -51252,7 +51379,7 @@ endobj
 /XHeight 1098
 >>
 endobj
-360 0 obj
+359 0 obj
 << /Length 1278
 /Filter [/FlateDecode]
 >>
@@ -51261,10 +51388,10 @@ xúe◊Àn€FÜ·ΩÆBÀtHs&√@ënºËu{st‘í +ﬂ}˘Ω§ik¿∆/âúyæ_√!}¯ÙÙ””˘tﬂ~ª]ÍsøÔ«È‹n˝Ì
 ø‚ÌJº‚ÌJº‚Ìäπ‚Ì‚¨xªØxªØxáê+ﬁ!√äwπ‚BÆxábÆxáê+ﬁÅÔr≈;‡‡2‰ÕkÁŒúÒJºY≥eºYÜå7+|ú∆xãoSäå7+[∆õe»õ◊öyﬁ¢oV˚ÚÊµñ-„≠åã∑ÈÄ"ØÂ˛R¶Wç*ñ”4XqîÍCô^J˙[(£‡Æ^É1¬¬ª¢y]ï°»kπ}ºYM-xe#êêeÆ Ÿ_y+Î°h‹ä7k∂:˚´/†‚ÂÊZÂ5´dU˝µlºuz5n•ø[Áæ€eB¯˜&Si|yª(Ù%q&%+S%Ò*A™æ€ BijPU√6\•h,û(∂+L•∫›,•Ç4G©5ﬁ<•ÙçÖ¬cDõ[Àß©Ò°*tõ[jjºaij¸ºIµŸx ™wπg∂F…õwûÿ∂•ßRÙ>∂ﬁÌs°h‚>Ω:≠OØVR«ÀÌæ≥P*#‡Ÿi|e0ºU˝Ì,Ï*oßøU·˚Ï/„Œ˛*[ßøUçÍ,î¶Nˆπ∞ïmÄlöx∞:ö&\}M≥çπª)¸“L2Ñ¥\%CHÀF7Ê’ßâ« ªBéL…Öí)ÊjÊÄ∆ªJ1:%¶HﬂØ:=SÎ©ˇ€≥z˝rªmèÈ¸k¿ÛπûÃOÁ˛ÌøáÎÂ™≥Ù˚7±Ÿ
 endstream
 endobj
-361 0 obj
+360 0 obj
 [259 500 408 559 500 500 500 220 346 346 500 500 250 310 250 288 559 559 559 559 559 559 559 559 559 559 286 286 559 500 559 500 920 705 653 613 727 623 589 713 792 367 356 700 623 937 763 742 604 742 655 543 612 716 674 1046 660 625 591 359 500 359 500 500 500 562 613 492 613 535 369 538 634 319 299 584 310 944 645 577 613 613 471 451 352 634 579 861 578 564 511 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 361 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 857 259 500 500 500 500 500 500 1000 450 450 500 250 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500]
 endobj
-362 0 obj
+361 0 obj
 << /Length1 16724
 /Length 10773
 /Filter [/FlateDecode]
@@ -51309,10 +51436,10 @@ KgÇk› íô‡,aí£qÇ„# PV¬V≈Óˇﬂ%Wd4∂D'ì‹ú>nˇ±#Y]˙∏}0ÕÌâ∞.∆9
 »ŸQJF*îÇR¡:îy¢PbˇO€Ú1¡äñàÁeˇ#2<ï ç.∞éjCµ†°z–|#Ï¸&†™µÇΩ¥ÉïtÇùØD∞åUh5ÍAk–3ë,Nàà˘yD˛?ìÂñD
 endstream
 endobj
-363 0 obj
+362 0 obj
 << /Type /FontDescriptor
 /FontName /7e0ff4+NotoSerif-Bold
-/FontFile2 362 0 R
+/FontFile2 361 0 R
 /FontBBox [-212 -250 1306 1058]
 /Flags 6
 /StemV 0
@@ -51323,7 +51450,7 @@ endobj
 /XHeight 1098
 >>
 endobj
-364 0 obj
+363 0 obj
 << /Length 1278
 /Filter [/FlateDecode]
 >>
@@ -51332,10 +51459,10 @@ xúe◊Àn€FÜ·ΩÆBÀtHs&√@ënºËu{st‘í +ﬂ}˘Ω§ik¿∆/âúyæ_√!}¯ÙÙ””˘tﬂ~ª]ÍsøÔ«È‹n˝Ì
 ø‚ÌJº‚ÌJº‚Ìäπ‚Ì‚¨xªØxªØxáê+ﬁ!√äwπ‚BÆxábÆxáê+ﬁÅÔr≈;‡‡2‰ÕkÁŒúÒJºY≥eºYÜå7+|ú∆xãoSäå7+[∆õe»õ◊öyﬁ¢oV˚ÚÊµñ-„≠åã∑ÈÄ"ØÂ˛R¶Wç*ñ”4XqîÍCô^J˙[(£‡Æ^É1¬¬ª¢y]ï°»kπ}ºYM-xe#êêeÆ Ÿ_y+Î°h‹ä7k∂:˚´/†‚ÂÊZÂ5´dU˝µlºuz5n•ø[Áæ€eB¯˜&Si|yª(Ù%q&%+S%Ò*A™æ€ BijPU√6\•h,û(∂+L•∫›,•Ç4G©5ﬁ<•ÙçÖ¬cDõ[Àß©Ò°*tõ[jjºaij¸ºIµŸx ™wπg∂F…õwûÿ∂•ßRÙ>∂ﬁÌs°h‚>Ω:≠OØVR«ÀÌæ≥P*#‡Ÿi|e0ºU˝Ì,Ï*oßøU·˚Ï/„Œ˛*[ßøUçÍ,î¶Nˆπ∞ïmÄlöx∞:ö&\}M≥çπª)¸“L2Ñ¥\%CHÀF7Ê’ßâ« ªBéL…Öí)ÊjÊÄ∆ªJ1:%¶HﬂØ:=SÎ©ˇ€≥z˝rªmèÈ¸k¿ÛπûÃOÁ˛ÌøáÎÂ™≥Ù˚7±Ÿ
 endstream
 endobj
-365 0 obj
+364 0 obj
 [259 600 600 600 600 600 600 600 399 399 600 600 293 310 293 288 559 559 559 559 559 559 559 559 559 559 304 600 600 600 600 549 920 752 671 667 767 652 621 769 818 400 368 733 653 952 788 787 638 787 707 585 652 747 600 1066 600 600 600 600 600 600 600 600 600 599 648 526 648 570 407 560 666 352 345 636 352 985 666 612 645 647 522 487 404 666 605 855 645 579 528 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 279 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600]
 endobj
-366 0 obj
+365 0 obj
 << /Length1 9404
 /Length 6425
 /Filter [/FlateDecode]
@@ -51373,10 +51500,10 @@ _2Ä/úlxY†<FÒ˛ëÜ’°zj6¬Jc—N:`T∂R3©P™µIÎ©^=Çﬂ
 +Ì|P©‚˚˘ıÛèœÑ˛ge˛»Ñ˛ﬁßóÊá0àˇJ»‚É£ ÆFC%qTÉ¥P[Ë·Ó∑ô»â(	%C≠≈"úCiêç(‹|ZldÉÉ‰Ç√g#ŒWÄ,‡P6TÆWåËˇ/ ;*G»IïXÉj©∫‡—i’π CπA°Pb®∞◊çzÄ◊u®ı£ıËIåï”c√<Ô‡≈Ã7?èòˇº:{À
 endstream
 endobj
-367 0 obj
+366 0 obj
 << /Type /FontDescriptor
 /FontName /997f66+mplus1mn-regular
-/FontFile2 366 0 R
+/FontFile2 365 0 R
 /FontBBox [0 -270 1000 1025]
 /Flags 4
 /StemV 0
@@ -51387,7 +51514,7 @@ endobj
 /XHeight 0
 >>
 endobj
-368 0 obj
+367 0 obj
 << /Length 1278
 /Filter [/FlateDecode]
 >>
@@ -51396,10 +51523,10 @@ xúe◊Àn€FÜ·ΩÆBÀtHs&√@ënºËu{st‘í +ﬂ}˘Ω§ik¿∆/âúyæ_√!}¯ÙÙ””˘tﬂ~ª]ÍsøÔ«È‹n˝Ì
 ø‚ÌJº‚ÌJº‚Ìäπ‚Ì‚¨xªØxªØxáê+ﬁ!√äwπ‚BÆxábÆxáê+ﬁÅÔr≈;‡‡2‰ÕkÁŒúÒJºY≥eºYÜå7+|ú∆xãoSäå7+[∆õe»õ◊öyﬁ¢oV˚ÚÊµñ-„≠åã∑ÈÄ"ØÂ˛R¶Wç*ñ”4XqîÍCô^J˙[(£‡Æ^É1¬¬ª¢y]ï°»kπ}ºYM-xe#êêeÆ Ÿ_y+Î°h‹ä7k∂:˚´/†‚ÂÊZÂ5´dU˝µlºuz5n•ø[Áæ€eB¯˜&Si|yª(Ù%q&%+S%Ò*A™æ€ BijPU√6\•h,û(∂+L•∫›,•Ç4G©5ﬁ<•ÙçÖ¬cDõ[Àß©Ò°*tõ[jjºaij¸ºIµŸx ™wπg∂F…õwûÿ∂•ßRÙ>∂ﬁÌs°h‚>Ω:≠OØVR«ÀÌæ≥P*#‡Ÿi|e0ºU˝Ì,Ï*oßøU·˚Ï/„Œ˛*[ßøUçÍ,î¶Nˆπ∞ïmÄlöx∞:ö&\}M≥çπª)¸“L2Ñ¥\%CHÀF7Ê’ßâ« ªBéL…Öí)ÊjÊÄ∆ªJ1:%¶HﬂØ:=SÎ©ˇ€≥z˝rªmèÈ¸k¿ÛπûÃOÁ˛ÌøáÎÂ™≥Ù˚7±Ÿ
 endstream
 endobj
-369 0 obj
+368 0 obj
 [500 364 500 500 500 500 364 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 364 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 364 500 364 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 1000 500 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364]
 endobj
-370 0 obj
+369 0 obj
 << /Length1 6624
 /Length 3764
 /Filter [/FlateDecode]
@@ -51425,10 +51552,10 @@ l#É€ «QïÕT@ﬁ$~üºÇ=`æbÓA|s˘)˛-ƒ…gµf¡d6	Ç©<ﬁ˝2822.† >Ã
 zUéNûsg02yæTÓcûœcQ· ™b˚D˘_≈ïbå≤´r¢rù)æÎò$Â˚9√w∂ÃWÛ3«=úÊ±¨dD5‚3Ú?ÕÁ¬v¬˝~∂NOq›ÃÚÓ:ãXÅ˚P0|*ÔVÌ˜»ÍÉ˚AEèYfs¸‰ÍÊæ•Ò…Êò¿~˘£ïˇ5î‚ÏõÓ!≈Ãæáﬁ±âXì≈C}≤êN+öµêIÌﬁπÛ@çúœgOÛWøÒUB©‚pK≥n
 endstream
 endobj
-371 0 obj
+370 0 obj
 << /Type /FontDescriptor
 /FontName /65e954+NotoSerif
-/FontFile2 370 0 R
+/FontFile2 369 0 R
 /FontBBox [-212 -250 1246 1047]
 /Flags 6
 /StemV 0
@@ -51439,7 +51566,7 @@ endobj
 /XHeight 1098
 >>
 endobj
-372 0 obj
+371 0 obj
 << /Length 241
 /Filter [/FlateDecode]
 >>
@@ -51448,10 +51575,10 @@ xú]PÀj!º˚}‹ÛÄX6ó9‰A&˘ W€âêQqú√¸}ZwŸ@6UTWQ6?œC¯{éfƒŒõqâk6gú|`ùÎMπ
 Aì`◊+˘àOJÇB*º'ÿdÀ∫∫jj˝˜≠≠Ys¶¢Ì8≠aÌÊﬁÓób™Æ˙~Vtê
 endstream
 endobj
-373 0 obj
+372 0 obj
 [259 354 200 1000 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500]
 endobj
-374 0 obj
+373 0 obj
 << /Length1 5708
 /Length 3927
 /Filter [/FlateDecode]
@@ -51475,10 +51602,10 @@ Lx„ d!>ıEA:ÙE'ﬁŸŸ 
 o	a†>æXN˝⁄«s’¬ÃröpFﬁŒ	œgÖi¡#pB´p\8*|√WÔIB”i{M¬ûoüûÜ—Ì	cCÌÅ‡¸¬å´|ÆdZÖ	aJ8"`ÜπGd„¯∏˙…%˜?u™{ópøv¯Öm¿ﬂ†pø_ò⁄kÍ˝ —3C¬@i∆ÑÒ$«Œeˆ[~Ú˙o˝*ÿyù	/D-¯^ØÔÿëÙ¸∂AWÉT-d∑ˆ√zÿmﬂ-,÷]h+|˝˜B|˚!V©!àÚr£hTæñó˜ﬂä”Ò
 endstream
 endobj
-375 0 obj
+374 0 obj
 << /Type /FontDescriptor
 /FontName /452a67+mplus1mn-bold
-/FontFile2 374 0 R
+/FontFile2 373 0 R
 /FontBBox [0 -275 1000 1042]
 /Flags 4
 /StemV 0
@@ -51489,7 +51616,7 @@ endobj
 /XHeight 0
 >>
 endobj
-376 0 obj
+375 0 obj
 << /Length 1278
 /Filter [/FlateDecode]
 >>
@@ -51498,10 +51625,10 @@ xúe◊Àn€FÜ·ΩÆBÀtHs&√@ënºËu{st‘í +ﬂ}˘Ω§ik¿∆/âúyæ_√!}¯ÙÙ””˘tﬂ~ª]ÍsøÔ«È‹n˝Ì
 ø‚ÌJº‚ÌJº‚Ìäπ‚Ì‚¨xªØxªØxáê+ﬁ!√äwπ‚BÆxábÆxáê+ﬁÅÔr≈;‡‡2‰ÕkÁŒúÒJºY≥eºYÜå7+|ú∆xãoSäå7+[∆õe»õ◊öyﬁ¢oV˚ÚÊµñ-„≠åã∑ÈÄ"ØÂ˛R¶Wç*ñ”4XqîÍCô^J˙[(£‡Æ^É1¬¬ª¢y]ï°»kπ}ºYM-xe#êêeÆ Ÿ_y+Î°h‹ä7k∂:˚´/†‚ÂÊZÂ5´dU˝µlºuz5n•ø[Áæ€eB¯˜&Si|yª(Ù%q&%+S%Ò*A™æ€ BijPU√6\•h,û(∂+L•∫›,•Ç4G©5ﬁ<•ÙçÖ¬cDõ[Àß©Ò°*tõ[jjºaij¸ºIµŸx ™wπg∂F…õwûÿ∂•ßRÙ>∂ﬁÌs°h‚>Ω:≠OØVR«ÀÌæ≥P*#‡Ÿi|e0ºU˝Ì,Ï*oßøU·˚Ï/„Œ˛*[ßøUçÍ,î¶Nˆπ∞ïmÄlöx∞:ö&\}M≥çπª)¸“L2Ñ¥\%CHÀF7Ê’ßâ« ªBéL…Öí)ÊjÊÄ∆ªJ1:%¶HﬂØ:=SÎ©ˇ€≥z˝rªmèÈ¸k¿ÛπûÃOÁ˛ÌøáÎÂ™≥Ù˚7±Ÿ
 endstream
 endobj
-377 0 obj
+376 0 obj
 [500 364 364 364 364 364 364 364 364 364 500 364 364 500 500 364 364 364 364 364 364 364 364 364 364 364 364 364 364 500 364 364 364 500 500 500 364 500 500 364 364 500 364 500 500 364 500 500 364 364 500 500 500 364 500 364 500 364 364 364 364 364 364 500 364 500 364 500 500 500 500 500 500 500 364 364 500 500 500 500 500 500 500 500 500 500 364 364 500 500 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364]
 endobj
-378 0 obj
+377 0 obj
 << /Length1 9784
 /Length 6137
 /Filter [/FlateDecode]
@@ -51534,10 +51661,10 @@ f—ÌØ"ŸÈ±5êô.±¢è]bù@%Ó*≤j‹ˇU^Y»ëoTM¢L≥∏	'©•S\›‚öà‘¬/zÿ)Êr∏").©˛ùb,d
 [°Gó ;TuzA¥_GaDˇ?ôNUÒ
 endstream
 endobj
-379 0 obj
+378 0 obj
 << /Type /FontDescriptor
 /FontName /ad0c53+NotoSerif-Italic
-/FontFile2 378 0 R
+/FontFile2 377 0 R
 /FontBBox [-254 -250 1238 1047]
 /Flags 70
 /StemV 0
@@ -51548,7 +51675,7 @@ endobj
 /XHeight 1098
 >>
 endobj
-380 0 obj
+379 0 obj
 << /Length 1278
 /Filter [/FlateDecode]
 >>
@@ -51557,10 +51684,10 @@ xúe◊Àn€FÜ·ΩÆBÀtHs&√@ënºËu{st‘í +ﬂ}˘Ω§ik¿∆/âúyæ_√!}¯ÙÙ””˘tﬂ~ª]ÍsøÔ«È‹n˝Ì
 ø‚ÌJº‚ÌJº‚Ìäπ‚Ì‚¨xªØxªØxáê+ﬁ!√äwπ‚BÆxábÆxáê+ﬁÅÔr≈;‡‡2‰ÕkÁŒúÒJºY≥eºYÜå7+|ú∆xãoSäå7+[∆õe»õ◊öyﬁ¢oV˚ÚÊµñ-„≠åã∑ÈÄ"ØÂ˛R¶Wç*ñ”4XqîÍCô^J˙[(£‡Æ^É1¬¬ª¢y]ï°»kπ}ºYM-xe#êêeÆ Ÿ_y+Î°h‹ä7k∂:˚´/†‚ÂÊZÂ5´dU˝µlºuz5n•ø[Áæ€eB¯˜&Si|yª(Ù%q&%+S%Ò*A™æ€ BijPU√6\•h,û(∂+L•∫›,•Ç4G©5ﬁ<•ÙçÖ¬cDõ[Àß©Ò°*tõ[jjºaij¸ºIµŸx ™wπg∂F…õwûÿ∂•ßRÙ>∂ﬁÌs°h‚>Ω:≠OØVR«ÀÌæ≥P*#‡Ÿi|e0ºU˝Ì,Ï*oßøU·˚Ï/„Œ˛*[ßøUçÍ,î¶Nˆπ∞ïmÄlöx∞:ö&\}M≥çπª)¸“L2Ñ¥\%CHÀF7Ê’ßâ« ªBéL…Öí)ÊjÊÄ∆ªJ1:%¶HﬂØ:=SÎ©ˇ€≥z˝rªmèÈ¸k¿ÛπûÃOÁ˛ÌøáÎÂ™≥Ù˚7±Ÿ
 endstream
 endobj
-381 0 obj
+380 0 obj
 [259 600 600 600 600 600 600 600 346 346 600 600 600 600 600 288 600 600 600 600 600 600 600 600 600 600 286 286 600 600 600 600 600 600 600 600 600 600 600 600 600 600 356 700 600 600 600 600 600 600 600 543 600 600 600 1044 600 600 600 600 600 600 600 600 600 579 600 486 579 493 317 556 599 304 600 568 304 895 599 574 577 560 467 463 368 599 538 600 600 527 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 1000 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600]
 endobj
-382 0 obj
+381 0 obj
 << /Length1 2364
 /Length 1073
 /Filter [/FlateDecode]
@@ -51574,10 +51701,10 @@ xú›VKlE˛g˝àcoì4O;n•©úD%NÏÿip+·(JJ°HâPÑT»fΩ~®^ØÒn^≠‘óú†T†9 ËÅC∏†P·Pı“
 ø$r3î¬Ëﬁ]kéu\ÎòóEDV∞˛•=Ü˜FIƒπY´8Ûl`±∂`´âµ\ÉÆ]p¯°añ«Ë¿Ó÷w1∏›uwêkCsøÇ¨P;T_Bôˇr˛ÀöWAæÁq6’5¡Sò'TÆ¨qΩ\◊+F∑±©W4Ss‰HSÔAìS/k’b≈hûå¯R˛çâé
 endstream
 endobj
-383 0 obj
+382 0 obj
 << /Type /FontDescriptor
 /FontName /189fbb+FontAwesome5Free-Solid
-/FontFile2 382 0 R
+/FontFile2 381 0 R
 /FontBBox [-39 -148 1291 900]
 /Flags 4
 /StemV 0
@@ -51588,7 +51715,7 @@ endobj
 /XHeight 314
 >>
 endobj
-384 0 obj
+383 0 obj
 << /Length 238
 /Filter [/FlateDecode]
 >>
@@ -51596,10 +51723,10 @@ stream
 xú]êÀnƒ E˜|Öó”≈íæ6Q§j∫…¢5Ì0)R»!ã¸}3öJ]`]À>WÀ”<üAæS4#fp>X¬5nd&ú}M÷õ|Èj5ãNB2<Ók∆e.B◊	˘¡√5”á''ºÚç,í3æN#˜„ñ“.2(—˜`—±—ãNØzAê;ñÁ>ÔGf˛6>˜Ñ–÷æ9á1—‚ö¥A“aF—)’wŒıÉ˝7∫;ì3ﬂöD◊Ú¢R\Y6Ã®{]d[‰Cï∑E>6’ÎB◊ÚÔkZ≥q–zúö∞dÛØ˜K1™º_ï‚uL
 endstream
 endobj
-385 0 obj
+384 0 obj
 [1000 1000 1000 1125 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000]
 endobj
-386 0 obj
+385 0 obj
 << /Length1 4324
 /Length 2827
 /Filter [/FlateDecode]
@@ -51618,10 +51745,10 @@ SÓQÓpwC;ÔSfÜ´Á÷¿ßMÒ+ì Ω
 ”0ÔTF59;îsp^a∑}x„∂‡F”  Ï7√ä›6≠LÓ0æïlÜ∆≠‹îÂe{⁄B“œhÌZÿèÕ˝ÔÆrÌÏ∆øÖh§hQZ—Oh«›Üç¢-[»ÉFå—◊Ù7¿>0ˇ≥ñR
 endstream
 endobj
-387 0 obj
+386 0 obj
 << /Type /FontDescriptor
 /FontName /9d3345+mplus1mn-italic
-/FontFile2 386 0 R
+/FontFile2 385 0 R
 /FontBBox [0 -265 1000 1008]
 /Flags 4
 /StemV 0
@@ -51632,7 +51759,7 @@ endobj
 /XHeight 0
 >>
 endobj
-388 0 obj
+387 0 obj
 << /Length 1278
 /Filter [/FlateDecode]
 >>
@@ -51641,11 +51768,11 @@ xúe◊Àn€FÜ·ΩÆBÀtHs&√@ënºËu{st‘í +ﬂ}˘Ω§ik¿∆/âúyæ_√!}¯ÙÙ””˘tﬂ~ª]ÍsøÔ«È‹n˝Ì
 ø‚ÌJº‚ÌJº‚Ìäπ‚Ì‚¨xªØxªØxáê+ﬁ!√äwπ‚BÆxábÆxáê+ﬁÅÔr≈;‡‡2‰ÕkÁŒúÒJºY≥eºYÜå7+|ú∆xãoSäå7+[∆õe»õ◊öyﬁ¢oV˚ÚÊµñ-„≠åã∑ÈÄ"ØÂ˛R¶Wç*ñ”4XqîÍCô^J˙[(£‡Æ^É1¬¬ª¢y]ï°»kπ}ºYM-xe#êêeÆ Ÿ_y+Î°h‹ä7k∂:˚´/†‚ÂÊZÂ5´dU˝µlºuz5n•ø[Áæ€eB¯˜&Si|yª(Ù%q&%+S%Ò*A™æ€ BijPU√6\•h,û(∂+L•∫›,•Ç4G©5ﬁ<•ÙçÖ¬cDõ[Àß©Ò°*tõ[jjºaij¸ºIµŸx ™wπg∂F…õwûÿ∂•ßRÙ>∂ﬁÌs°h‚>Ω:≠OØVR«ÀÌæ≥P*#‡Ÿi|e0ºU˝Ì,Ï*oßøU·˚Ï/„Œ˛*[ßøUçÍ,î¶Nˆπ∞ïmÄlöx∞:ö&\}M≥çπª)¸“L2Ñ¥\%CHÀF7Ê’ßâ« ªBéL…Öí)ÊjÊÄ∆ªJ1:%¶HﬂØ:=SÎ©ˇ€≥z˝rªmèÈ¸k¿ÛπûÃOÁ˛ÌøáÎÂ™≥Ù˚7±Ÿ
 endstream
 endobj
-389 0 obj
+388 0 obj
 [500 364 364 364 364 364 364 364 364 364 364 364 364 500 500 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 500 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 500 500 500 364 500 364 364 500 500 364 364 500 500 500 364 500 500 500 364 500 500 500 364 364 500 500 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364 364]
 endobj
 xref
-0 390
+0 389
 0000000000 65535 f 
 0000000015 00000 n 
 0000000264 00000 n 
@@ -51838,209 +51965,208 @@ xref
 0000624259 00000 n 
 0000624398 00000 n 
 0000624534 00000 n 
-0000630413 00000 n 
-0000630796 00000 n 
-0000630842 00000 n 
-0000631060 00000 n 
-0000631273 00000 n 
-0000631319 00000 n 
-0000644495 00000 n 
-0000644870 00000 n 
-0000644916 00000 n 
-0000645075 00000 n 
-0000645121 00000 n 
-0000656418 00000 n 
-0000656775 00000 n 
-0000656821 00000 n 
-0000656867 00000 n 
-0000656913 00000 n 
-0000672259 00000 n 
-0000672616 00000 n 
-0000672752 00000 n 
-0000672888 00000 n 
-0000673013 00000 n 
-0000673140 00000 n 
-0000673279 00000 n 
-0000673418 00000 n 
-0000673601 00000 n 
-0000673784 00000 n 
-0000673952 00000 n 
-0000674120 00000 n 
-0000674295 00000 n 
-0000674470 00000 n 
-0000674627 00000 n 
-0000674783 00000 n 
-0000674927 00000 n 
-0000675071 00000 n 
-0000675232 00000 n 
-0000675394 00000 n 
+0000631888 00000 n 
+0000632263 00000 n 
+0000632309 00000 n 
+0000632529 00000 n 
+0000632575 00000 n 
+0000645751 00000 n 
+0000646126 00000 n 
+0000646172 00000 n 
+0000646331 00000 n 
+0000646377 00000 n 
+0000657674 00000 n 
+0000658031 00000 n 
+0000658077 00000 n 
+0000658123 00000 n 
+0000658169 00000 n 
+0000673708 00000 n 
+0000674065 00000 n 
+0000674201 00000 n 
+0000674337 00000 n 
+0000674462 00000 n 
+0000674589 00000 n 
+0000674728 00000 n 
+0000674867 00000 n 
+0000675050 00000 n 
+0000675233 00000 n 
+0000675401 00000 n 
 0000675569 00000 n 
-0000675743 00000 n 
-0000675887 00000 n 
-0000676030 00000 n 
-0000676169 00000 n 
-0000676307 00000 n 
-0000676435 00000 n 
-0000676562 00000 n 
-0000676709 00000 n 
-0000676855 00000 n 
-0000676983 00000 n 
-0000677112 00000 n 
-0000677257 00000 n 
-0000677403 00000 n 
-0000677531 00000 n 
-0000677658 00000 n 
-0000677796 00000 n 
-0000677933 00000 n 
-0000678060 00000 n 
-0000678188 00000 n 
-0000678316 00000 n 
-0000678443 00000 n 
-0000678585 00000 n 
-0000678726 00000 n 
-0000678867 00000 n 
-0000679007 00000 n 
-0000679143 00000 n 
-0000679278 00000 n 
-0000679447 00000 n 
-0000679615 00000 n 
-0000679767 00000 n 
-0000679918 00000 n 
-0000680053 00000 n 
-0000680187 00000 n 
-0000680312 00000 n 
-0000680438 00000 n 
-0000680579 00000 n 
-0000680720 00000 n 
-0000680852 00000 n 
-0000680989 00000 n 
-0000681124 00000 n 
-0000681256 00000 n 
-0000681391 00000 n 
-0000681530 00000 n 
-0000681667 00000 n 
-0000681803 00000 n 
-0000681938 00000 n 
-0000682078 00000 n 
-0000682213 00000 n 
-0000682356 00000 n 
-0000682498 00000 n 
-0000682654 00000 n 
-0000682809 00000 n 
-0000682950 00000 n 
-0000683090 00000 n 
-0000683255 00000 n 
-0000683426 00000 n 
-0000683595 00000 n 
-0000683759 00000 n 
-0000683898 00000 n 
-0000684036 00000 n 
-0000684172 00000 n 
-0000684307 00000 n 
-0000684447 00000 n 
-0000684586 00000 n 
-0000684743 00000 n 
-0000684900 00000 n 
-0000685083 00000 n 
-0000685265 00000 n 
-0000685409 00000 n 
-0000685553 00000 n 
-0000685688 00000 n 
-0000685824 00000 n 
-0000685994 00000 n 
-0000686164 00000 n 
-0000686319 00000 n 
-0000686474 00000 n 
-0000686634 00000 n 
-0000686795 00000 n 
-0000686873 00000 n 
-0000687110 00000 n 
-0000687302 00000 n 
-0000687650 00000 n 
-0000687866 00000 n 
-0000688130 00000 n 
-0000688578 00000 n 
-0000688966 00000 n 
-0000689382 00000 n 
-0000689718 00000 n 
-0000690006 00000 n 
-0000690366 00000 n 
-0000690778 00000 n 
-0000691066 00000 n 
-0000691412 00000 n 
-0000691598 00000 n 
-0000691904 00000 n 
-0000692159 00000 n 
-0000692430 00000 n 
-0000692796 00000 n 
-0000693031 00000 n 
-0000693244 00000 n 
-0000693453 00000 n 
-0000693718 00000 n 
-0000693987 00000 n 
-0000694228 00000 n 
-0000694591 00000 n 
-0000694917 00000 n 
-0000695140 00000 n 
-0000695345 00000 n 
-0000695610 00000 n 
-0000695959 00000 n 
-0000696364 00000 n 
-0000696629 00000 n 
-0000696884 00000 n 
-0000697230 00000 n 
-0000697481 00000 n 
-0000697836 00000 n 
-0000698110 00000 n 
-0000698331 00000 n 
-0000698558 00000 n 
-0000698932 00000 n 
-0000699337 00000 n 
-0000699649 00000 n 
-0000699928 00000 n 
-0000700330 00000 n 
-0000700623 00000 n 
-0000700946 00000 n 
-0000701723 00000 n 
-0000701768 00000 n 
-0000702042 00000 n 
-0000702316 00000 n 
-0000713916 00000 n 
-0000714130 00000 n 
-0000715485 00000 n 
-0000716402 00000 n 
-0000727268 00000 n 
-0000727487 00000 n 
-0000728842 00000 n 
-0000729758 00000 n 
-0000736274 00000 n 
-0000736487 00000 n 
-0000737842 00000 n 
-0000738758 00000 n 
-0000742613 00000 n 
-0000742827 00000 n 
-0000743144 00000 n 
-0000744060 00000 n 
-0000748078 00000 n 
-0000748288 00000 n 
-0000749643 00000 n 
-0000750558 00000 n 
-0000756786 00000 n 
-0000757010 00000 n 
-0000758365 00000 n 
-0000759282 00000 n 
-0000760446 00000 n 
-0000760668 00000 n 
-0000760982 00000 n 
-0000762121 00000 n 
-0000765039 00000 n 
-0000765251 00000 n 
-0000766606 00000 n 
+0000675744 00000 n 
+0000675919 00000 n 
+0000676076 00000 n 
+0000676232 00000 n 
+0000676376 00000 n 
+0000676520 00000 n 
+0000676681 00000 n 
+0000676843 00000 n 
+0000677018 00000 n 
+0000677192 00000 n 
+0000677336 00000 n 
+0000677479 00000 n 
+0000677618 00000 n 
+0000677756 00000 n 
+0000677884 00000 n 
+0000678011 00000 n 
+0000678158 00000 n 
+0000678304 00000 n 
+0000678432 00000 n 
+0000678561 00000 n 
+0000678706 00000 n 
+0000678852 00000 n 
+0000678980 00000 n 
+0000679107 00000 n 
+0000679245 00000 n 
+0000679382 00000 n 
+0000679509 00000 n 
+0000679637 00000 n 
+0000679765 00000 n 
+0000679892 00000 n 
+0000680034 00000 n 
+0000680175 00000 n 
+0000680316 00000 n 
+0000680456 00000 n 
+0000680592 00000 n 
+0000680727 00000 n 
+0000680896 00000 n 
+0000681064 00000 n 
+0000681216 00000 n 
+0000681367 00000 n 
+0000681502 00000 n 
+0000681636 00000 n 
+0000681761 00000 n 
+0000681887 00000 n 
+0000682028 00000 n 
+0000682169 00000 n 
+0000682301 00000 n 
+0000682438 00000 n 
+0000682573 00000 n 
+0000682705 00000 n 
+0000682840 00000 n 
+0000682979 00000 n 
+0000683116 00000 n 
+0000683252 00000 n 
+0000683387 00000 n 
+0000683527 00000 n 
+0000683662 00000 n 
+0000683805 00000 n 
+0000683947 00000 n 
+0000684103 00000 n 
+0000684258 00000 n 
+0000684399 00000 n 
+0000684539 00000 n 
+0000684704 00000 n 
+0000684875 00000 n 
+0000685044 00000 n 
+0000685208 00000 n 
+0000685347 00000 n 
+0000685485 00000 n 
+0000685621 00000 n 
+0000685756 00000 n 
+0000685896 00000 n 
+0000686035 00000 n 
+0000686192 00000 n 
+0000686349 00000 n 
+0000686532 00000 n 
+0000686714 00000 n 
+0000686858 00000 n 
+0000687002 00000 n 
+0000687137 00000 n 
+0000687273 00000 n 
+0000687443 00000 n 
+0000687613 00000 n 
+0000687768 00000 n 
+0000687923 00000 n 
+0000688083 00000 n 
+0000688244 00000 n 
+0000688322 00000 n 
+0000688559 00000 n 
+0000688751 00000 n 
+0000689099 00000 n 
+0000689315 00000 n 
+0000689579 00000 n 
+0000690027 00000 n 
+0000690415 00000 n 
+0000690831 00000 n 
+0000691167 00000 n 
+0000691455 00000 n 
+0000691815 00000 n 
+0000692227 00000 n 
+0000692515 00000 n 
+0000692861 00000 n 
+0000693047 00000 n 
+0000693353 00000 n 
+0000693608 00000 n 
+0000693879 00000 n 
+0000694245 00000 n 
+0000694480 00000 n 
+0000694693 00000 n 
+0000694902 00000 n 
+0000695167 00000 n 
+0000695436 00000 n 
+0000695677 00000 n 
+0000696040 00000 n 
+0000696366 00000 n 
+0000696589 00000 n 
+0000696794 00000 n 
+0000697059 00000 n 
+0000697408 00000 n 
+0000697813 00000 n 
+0000698078 00000 n 
+0000698333 00000 n 
+0000698679 00000 n 
+0000698930 00000 n 
+0000699285 00000 n 
+0000699559 00000 n 
+0000699780 00000 n 
+0000700007 00000 n 
+0000700381 00000 n 
+0000700786 00000 n 
+0000701098 00000 n 
+0000701377 00000 n 
+0000701779 00000 n 
+0000702072 00000 n 
+0000702395 00000 n 
+0000703172 00000 n 
+0000703217 00000 n 
+0000703491 00000 n 
+0000703765 00000 n 
+0000715365 00000 n 
+0000715579 00000 n 
+0000716934 00000 n 
+0000717851 00000 n 
+0000728717 00000 n 
+0000728936 00000 n 
+0000730291 00000 n 
+0000731207 00000 n 
+0000737723 00000 n 
+0000737936 00000 n 
+0000739291 00000 n 
+0000740207 00000 n 
+0000744062 00000 n 
+0000744276 00000 n 
+0000744593 00000 n 
+0000745509 00000 n 
+0000749527 00000 n 
+0000749737 00000 n 
+0000751092 00000 n 
+0000752007 00000 n 
+0000758235 00000 n 
+0000758459 00000 n 
+0000759814 00000 n 
+0000760731 00000 n 
+0000761895 00000 n 
+0000762117 00000 n 
+0000762431 00000 n 
+0000763570 00000 n 
+0000766488 00000 n 
+0000766700 00000 n 
+0000768055 00000 n 
 trailer
-<< /Size 390
+<< /Size 389
 /Root 2 0 R
 /Info 1 0 R
 >>
 startxref
-767521
+768970
 %%EOF

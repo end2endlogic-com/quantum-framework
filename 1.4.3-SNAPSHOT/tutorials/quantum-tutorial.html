@@ -529,7 +529,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h1>Quantum Tutorial: Build a Multi-tenant SaaS with Quantum</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-12-11T23:37:23Z</span>
+<span id="revdate">2026-12-12T00:10:11Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -766,7 +766,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_priorities">12.7. Priorities</a></li>
 <li><a href="#_grant_based_vs_deny_based_rule_sets">12.8. Grant-based vs Deny-based Rule Sets</a>
 <ul class="sectlevel3">
-<li><a href="#_declared_baseline_opt_in_reporting_f1">12.8.1. Declared baseline (opt-in reporting, F1)</a></li>
+<li><a href="#_declared_baseline_opt_in_enforcement">12.8.1. Declared baseline (opt-in enforcement)</a></li>
 <li><a href="#_writing_a_policy_set">12.8.2. Writing a policy set</a></li>
 </ul>
 </li>
@@ -12178,7 +12178,9 @@ See <a href="../user-guide/multiple-auth-providers.html#per-tenant-key-pairs">Ke
 signed-in principal (401 without one). It does not bypass policy: when no rule
 matches, the call is allowed; when rules match, they are enforced, so a winning
 DENY returns 403. <code>@PermitAll</code> still skips policy evaluation, and an unannotated
-mapped endpoint still defaults to DENY. See
+mapped endpoint still defaults to DENY. These defaults apply with baseline
+enforcement <code>off</code> (the default) or <code>warn</code>. Opt-in <code>strict</code> replaces both defaults
+with the application baseline; a missing baseline denies access. See
 <a href="#endpoint-authentication-and-policy-defaults">Endpoint
 authentication and policy defaults</a> for the full rules, including
 <code>bypassDataScoping</code>.</p>
@@ -12355,7 +12357,7 @@ features are not prerequisites for ordinary JWT authentication.</p>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Resource, action and data access</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Existing <code>RuleContext</code> and policy records</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Endpoint annotation selects the no-match default; applicable policies and repository scoping still govern access</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Endpoint annotation selects the legacy no-match default; opt-in strict baseline enforcement replaces it. Applicable policies and repository scoping still govern access</p></td>
 </tr>
 </tbody>
 </table>
@@ -12399,7 +12401,9 @@ an endpoint&#8217;s method or class requires a signed-in principal (Quarkus retu
 ALLOW; a winning DENY returns 403, and a winning ALLOW admits the request.
 Existing rule priority and <code>finalRule</code> ordering still apply; this is not a new
 DENY-overrides combining algorithm. Filter-producing ALLOW rules retain their
-SCOPED constraints, enforced by governed repositories.</p>
+SCOPED constraints, enforced by governed repositories. These defaults apply with
+baseline enforcement <code>off</code> or <code>warn</code>; opt-in <code>strict</code> replaces them with the
+application baseline described below.</p>
 </div>
 <div class="paragraph">
 <p><code>@PermitAll</code> retains the full endpoint policy bypass, including when a DENY
@@ -12796,7 +12800,7 @@ Ontology- and label-aware policy helpers are available to postconditionScript wh
 </ul>
 </div>
 <div class="sect3">
-<h4 id="_declared_baseline_opt_in_reporting_f1">12.8.1. Declared baseline (opt-in reporting, F1)</h4>
+<h4 id="_declared_baseline_opt_in_enforcement">12.8.1. Declared baseline (opt-in enforcement)</h4>
 <div class="paragraph">
 <p>A baseline is a separate policy document, not a priority-10000 final catch-all.
 A late catch-all overrides earlier non-final rules; it is not a no-match default.
@@ -12823,40 +12827,79 @@ nonblank <code>baseline.scope</code> in <code>andFilterString</code> syntax, for
 Resolution prefers <code>(applicationId, realm)</code> over <code>(applicationId, "<strong>")</code>.
 A <code>("</strong>", "*")</code> baseline never satisfies an application&#8217;s own declaration.</p>
 </div>
-<div class="admonitionblock important">
-<table>
-<tr>
-<td class="icon">
-<i class="fa icon-important" title="Important"></i>
-</td>
-<td class="content">
-F1 records and validates the declaration only. The engine still starts
-from each call site&#8217;s default: unannotated HTTP resources, repository operations,
-UI actions and permission checks use DENY; <code>@Authenticated</code> HTTP resources use
-ALLOW. BASELINE policies are excluded from rule collection even if malformed
-and carrying rules. Baseline-driven evaluation and strict refusals are later work.
-</td>
-</tr>
-</table>
+<div class="paragraph">
+<p>The request application is <code>PrincipalContext.applicationId</code> when set, otherwise
+<code>quantum.security.session.application-id</code>. Policies are read from the configured
+policy-store realm; resolution uses the request realm. Baselines are cached by
+policy-store realm, application and request realm and invalidated with policy caches.
+BASELINE documents never enter ordinary rule collection.</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="properties"># Default: no baseline checks, queries, metrics or logs.
+<pre class="CodeRay highlight"><code data-lang="properties"># Default: legacy decisions, with no baseline checks, queries, metrics or logs.
 quantum.security.baseline.enforcement=off
-# Applications opt in explicitly:
-# quantum.security.baseline.enforcement=warn</code></pre>
+# To opt an application into enforcement after authoring its baseline:
+# quantum.security.session.application-id=my-app
+# quantum.security.baseline.enforcement=strict</code></pre>
 </div>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>off</code> preserves every call-site default, including <code>@Authenticated</code> ALLOW.</p>
+</li>
+<li>
+<p><code>warn</code> preserves decisions. It reports validator findings at startup, seed admission
+and policy save. For a decision with no determining rule, a difference between
+baseline and call-site default logs once per application/realm/area/domain/action
+and increments <code>quantum.security.baseline.divergence</code> tagged by <code>app</code>,
+<code>defaultEffect</code> and <code>baselineEffect</code>. Missing baselines log once per application/realm
+and increment <code>quantum.security.baseline.missing</code>, tagged by <code>app</code>.</p>
+</li>
+<li>
+<p><code>strict</code> starts every decision from the resolved baseline, replacing call-site
+defaults in HTTP (including <code>@Authenticated</code>), repositories, UI actions and
+permission checks. Matching rules still decide. When the baseline decides,
+responses identify <code>decidedBy: BASELINE</code> and <code>baselineRef</code>. No resolvable baseline
+returns DENY with <code>reason: NO_BASELINE</code>, including before delegation to an
+AuthorizationProvider. Delegated decisions receive the baseline effect as their default.</p>
+</li>
+</ul>
 </div>
 <div class="paragraph">
-<p>Values are <code>off</code>, <code>warn</code>, <code>strict</code>. WARN reports at startup after default rules
-are initialized, before seed packs are applied (combined with stored policies),
-and on policy create/update. Policy responses expose findings in <code>warnings</code>.
-Findings are logged once per distinct finding per process and increment
-<code>quantum.security.baseline.findings</code>, tagged by <code>code</code>. STRICT currently behaves
-like WARN and logs that strict refusal arrives later. Reporting failures are
-logged and do not refuse the operation. No baseline is seeded automatically.
-Explain responses add <code>decidedBy: RULE | DEFAULT</code>, describing what set
-<code>finalEffect</code>; a merely scoped candidate in LEGACY mode leaves <code>decidedBy=DEFAULT</code>.</p>
+<p>An ALLOW baseline with no determining rule contributes its scope through the same
+filter interpolation and conversion as an ordinary <code>andFilterString</code>. Reads stay
+scoped; unresolved variables match nothing, and write constraints fail closed.
+Built-in system identity rules, <code>@PermitAll</code>, existing ignore-rules platform paths
+and <code>@FunctionalAction(bypassDataScoping=true)</code> retain their existing behavior.</p>
+</div>
+<div class="paragraph">
+<p>Strict startup requires <code>quantum.security.session.application-id</code>, a resolvable
+baseline for that application in the default realm, and no validator ERROR findings
+in the stored policy set. Failure lists the findings. Strict seed admission throws
+<code>SeedLoadingException</code> before writing the pack if the combined set has ERROR findings.
+Policy create/update/delete (including field-pair and bulk updates) return 409
+with findings for new errors, including
+removing the last application baseline or adding a duplicate. Warnings never refuse.
+Existing errors can be repaired without unrelated existing findings blocking the change.</p>
+</div>
+<div class="paragraph">
+<p>Policy responses expose authoring findings in <code>warnings</code>. Findings log once per
+process and increment <code>quantum.security.baseline.findings</code>, tagged by <code>code</code>.
+No baseline is seeded automatically. Author and validate the application&#8217;s baseline
+before enabling strict; existing authenticated endpoints relying on ALLOW without
+matching rules can become forbidden. Start with warn to inspect those differences.</p>
+</div>
+<div class="sect4">
+<h5 id="_release_note_1_4_3_snapshot_baseline_enforcement">Release note: 1.4.3-SNAPSHOT baseline enforcement</h5>
+<div class="paragraph">
+<p>Baseline enforcement is opt-in. The default remains <code>off</code>; existing clients keep
+legacy decisions and response fields. Strict adds the <code>BASELINE</code> decision origin,
+optional <code>baselineRef</code> and <code>reason</code> fields, scoped ALLOW defaults and startup/seed/policy
+mutation refusals. Update clients consuming the decision-origin enum before opting in.
+The shadow warning now requires an intervening final rule to cover the earlier
+rule&#8217;s URI, application and realm without scripts or row predicates.</p>
+</div>
 </div>
 </div>
 <div class="sect3">
@@ -21128,7 +21171,7 @@ void cleanup() { com.e2eq.framework.model.securityrules.SecurityContext.clear();
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-11 23:37:15 UTC
+Last updated 2026-12-12 00:10:00 UTC
 </div>
 </div>
 </body>
