@@ -31,5 +31,11 @@
 **/rest/filters/            @mingardia @burckart
 **/*RuleContext*.*          @mingardia @burckart
 
+# Authentication, authorization and other protected paths specific to this repository
+/quantum-oauth-server/                       @mingardia @burckart
+**/AuthLoginService.java                     @mingardia @burckart
+**/PolicyRepo.java                           @mingardia @burckart
+**/docs/asciidoc/design/                     @mingardia @burckart
+
 # Generated code follows its source: unowned
 **/generated/
