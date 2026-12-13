@@ -17,27 +17,25 @@ concurrency:
 jobs:
   snapshot:
     if: github.ref == 'refs/heads/1.4.3-SNAPSHOT'
-    # QUANTUM_LINUX_RUNNER (organization variable) moves this job to the
-    # self-hosted arm64 VM, e.g. ["self-hosted","Linux","ARM64","quantum-linux"].
+    # The repository-level QUANTUM_LINUX_RUNNER variable selects this
+    # self-hosted ARM64 runner with its default labels.
     # Unset, it runs on GitHub-hosted ubuntu-24.04.
     runs-on: ${{ fromJSON(vars.QUANTUM_LINUX_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 60
     env:
-      MONGODB_CONNECTION_STRING: mongodb://127.0.0.1:27017/?replicaSet=quantumTests
+      MONGO_CONTAINER: quantum-ci-${{ github.repository_id }}-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Checkout pushed commit
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Set up pinned JDK 21 and Maven authentication
-        uses: actions/setup-java@v4
+      - name: Set up pinned GraalVM Community JDK 21 and Maven authentication
+        uses: actions/setup-java@v6
         with:
-          distribution: graalvm
-          # Match the validated runtime; floating GraalVM 23 installs a
-          # compiler newer than this branch's Polyglot 24.1.0 libraries.
-          java-version: '21.0.4'
-          cache: maven
+          distribution: graalvm-community
+          # Match the locally verified GraalVM Community JDK 21 runtime.
+          java-version: '21.0.2'
           # Not "central": Maven 3.10+ reserves that id for Maven Central
           # (repo.maven.apache.org) and withholds its credentials from
           # central.sonatype.com, so every upload got HTTP 401.
@@ -63,16 +61,21 @@ jobs:
 
       - name: Start disposable Mongo replica set
         run: |
-          docker run --detach --name quantum-ci-mongo --publish 27017:27017 \
-            --entrypoint sleep mongo:7.0 infinity
+          docker run --detach --name "$MONGO_CONTAINER" --publish 127.0.0.1::27017 \
+            --ulimit nofile=64000:64000 --entrypoint sleep mongo:7.0 infinity
           # --fork returns only after mongod is listening; no readiness loop.
-          docker exec quantum-ci-mongo mongod --fork --logpath /tmp/mongod.log \
+          docker exec "$MONGO_CONTAINER" mongod --fork --logpath /tmp/mongod.log \
             --bind_ip_all --replSet quantumTests
-          docker exec quantum-ci-mongo mongosh --quiet --eval \
+          docker exec "$MONGO_CONTAINER" mongosh --quiet --eval \
             'rs.initiate({_id:"quantumTests",members:[{_id:0,host:"127.0.0.1:27017"}]})'
           # Replica-set server selection waits for the elected primary.
-          docker exec quantum-ci-mongo mongosh "$MONGODB_CONNECTION_STRING" \
+          docker exec "$MONGO_CONTAINER" mongosh "mongodb://127.0.0.1:27017/?replicaSet=quantumTests" \
             --quiet --eval 'db.runCommand({ping:1})'
+          # Each run owns its container and an ephemeral loopback port. Direct
+          # connection keeps replica-set discovery inside this one-node fixture.
+          mongo_port="$(docker port "$MONGO_CONTAINER" 27017/tcp | sed 's/^127.0.0.1://')"
+          [[ "$mongo_port" =~ ^[0-9]+$ ]] || { echo 'Invalid Mongo port mapping' >&2; exit 1; }
+          echo "MONGODB_CONNECTION_STRING=mongodb://127.0.0.1:${mongo_port}/?replicaSet=quantumTests&directConnection=true" >> "$GITHUB_ENV"
 
       - name: Build and test snapshot artifacts
         run: |
@@ -107,4 +110,4 @@ jobs:
 
       - name: Remove disposable Mongo
         if: always()
-        run: docker rm --force quantum-ci-mongo
+        run: docker rm --force "$MONGO_CONTAINER"
