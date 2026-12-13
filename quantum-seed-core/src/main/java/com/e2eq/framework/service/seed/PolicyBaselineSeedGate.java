@@ -10,7 +10,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import java.util.ArrayList;
 import java.util.Optional;
 
-/** Opt-in authoring feedback, never a refusal gate. */
+/** Opt-in policy feedback and strict admission before seed writes. */
 @ApplicationScoped
 public class PolicyBaselineSeedGate implements SeedPackGate {
     @Inject PolicyBaselineReporter reporter;
@@ -22,9 +22,10 @@ public class PolicyBaselineSeedGate implements SeedPackGate {
     @Override
     public void admit(SeedPackDescriptor descriptor, SeedContext context, DatasetRecords records) {
         if (!reporter.enabled()) return;
-        reporter.report(() -> {
-            var combined = new ArrayList<>(policies.getAllList(policyStoreRealm
-                .filter(s -> !s.isBlank()).orElse(context.getRealm())));
+        var findings = reporter.report(() -> {
+            String realm = policyStoreRealm.filter(s -> !s.isBlank()).orElse(context.getRealm());
+            var combined = new ArrayList<>(reporter.strict()
+                ? policies.getAllListIgnoreRules(realm) : policies.getAllList(realm));
             for (var dataset : descriptor.getManifest().getDatasets()) {
                 if (!PolicySeedDatasets.isPolicy(dataset)) continue;
                 for (var row : records.read(dataset)) {
@@ -40,5 +41,8 @@ public class PolicyBaselineSeedGate implements SeedPackGate {
             }
             return combined;
         });
+        if (reporter.strict() && findings.stream().anyMatch(f -> f.level() == com.e2eq.framework.model.security.PolicyFinding.Level.ERROR)) {
+            throw new SeedLoadingException("Policy baseline admission refused: " + findings);
+        }
     }
 }

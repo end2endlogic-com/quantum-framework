@@ -5,7 +5,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** Declared starting posture. Informational only until baseline evaluation is enabled in a later release. */
+/** Declared starting posture. Used for decisions only when baseline enforcement is strict. */
 @Data
 @NoArgsConstructor
 @RegisterForReflection

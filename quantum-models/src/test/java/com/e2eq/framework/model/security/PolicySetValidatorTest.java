@@ -86,6 +86,26 @@ class PolicySetValidatorTest {
         assertTrue(findings(SHADOWED_RULE, a, b).isEmpty()); b.setApplicationId("*");
         assertEquals(1, findings(SHADOWED_RULE, a, b).size());
     }
+    @Test void unrelatedOrConditionalFinalRuleDoesNotSuppressShadowWarning() {
+        Policy p = policy("p", "app", "r");
+        Rule deny = rule("deny", "user", "docs", RuleEffect.DENY, 10, false);
+        Rule stop = rule("stop", "user", "billing", RuleEffect.DENY, 20, true);
+        Rule allow = rule("allow", "user", "docs", RuleEffect.ALLOW, 50, false);
+        p.setRules(List.of(deny, stop, allow));
+        assertEquals(1, findings(SHADOWED_RULE, p).size());
+        stop.getSecurityURI().getHeader().setArea("docs");
+        assertTrue(findings(SHADOWED_RULE, p).isEmpty());
+        stop.setAndFilterString("active:true");
+        assertEquals(1, findings(SHADOWED_RULE, p).size());
+        stop.setAndFilterString(null); stop.setPreconditionScript("true");
+        assertEquals(1, findings(SHADOWED_RULE, p).size());
+        stop.setPreconditionScript(null);
+        Policy other = policy("other", "other-app", "r"); other.setRules(List.of(stop));
+        p.setRules(List.of(deny, allow));
+        assertEquals(1, findings(SHADOWED_RULE, p, other).size());
+        other.setApplicationId("app"); other.setRealmRefName("other-realm");
+        assertEquals(1, findings(SHADOWED_RULE, p, other).size());
+    }
     @Test void priorityBandsIncludeAllPositiveIntegers() {
         Policy p = policy("p", "*", "*");
         for (int priority : new int[]{1, 99, 100, 499, 500, 999, 1000, Integer.MAX_VALUE}) {

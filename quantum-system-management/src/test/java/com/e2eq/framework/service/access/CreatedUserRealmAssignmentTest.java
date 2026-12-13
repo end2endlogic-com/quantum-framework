@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CreatedUserRealmAssignmentTest {
@@ -77,5 +78,31 @@ class CreatedUserRealmAssignmentTest {
                 Set.of("viewer"), null, null, false).isEmpty());
         assertTrue(CreatedUserRealmAssignment.plan(null, "new@x.test", "sub-1", "pooled",
                 Set.of("external"), creator("tenant-a"), null, false).isEmpty());
+    }
+
+    @Test
+    void theAssignmentGoesToTheCreatorsRealmNotTheRealmUserRecordsAreStoredIn() {
+        // An identity service stores credentials in its own realm; the caller works in dock-d1.
+        assertEquals("dock-d1", CreatedUserRealmAssignment.realmFor("dock-d1", null, "quantum-auth", false));
+    }
+
+    @Test
+    void theStorageRealmIsUsedOnlyWhenTheCreatorNamesNoRealm() {
+        assertEquals("pooled", CreatedUserRealmAssignment.realmFor(" ", null, "pooled", false));
+    }
+
+    @Test
+    void aRequestNamingTheCreatorsOwnRealmChangesNothing() {
+        assertEquals("pooled", CreatedUserRealmAssignment.realmFor("pooled", requested("tenant-a"), "pooled", false));
+    }
+
+    @Test
+    void onlyASystemPrincipalMayPlaceTheNewUserInAnotherRealm() {
+        DomainContext other = DomainContext.builder().defaultRealm("other-realm").orgRefName("org-a").accountId("acct-a").tenantId("tenant-a").build();
+
+        assertEquals("other-realm", CreatedUserRealmAssignment.realmFor("pooled", other, "pooled", true));
+        assertNull(CreatedUserRealmAssignment.realmFor("pooled", other, "pooled", false));
+        assertTrue(CreatedUserRealmAssignment.plan(null, "new@x.test", "sub-1", null,
+                Set.of("station-operator"), creator("tenant-a"), other, false).isEmpty());
     }
 }

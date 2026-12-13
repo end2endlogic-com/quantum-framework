@@ -159,7 +159,8 @@ public class UserProfileResource extends BaseResource<UserProfile, UserProfileRe
       createdUserRealmAssignment.ensure(
             request.getUserId(),
             credential.getSubject(),
-            repo.getSecurityContextRealmId(),
+            com.e2eq.framework.service.access.CreatedUserRealmAssignment.realmFor(
+                  creator.getDefaultRealm(), request.getDomainContext(), repo.getSecurityContextRealmId(), creatorIsSystem),
             request.getRoles(),
             creator.getDataDomain(),
             request.getDomainContext(),

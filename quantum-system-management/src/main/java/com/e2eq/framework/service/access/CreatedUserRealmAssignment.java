@@ -41,6 +41,10 @@ public class CreatedUserRealmAssignment {
      */
     public Optional<UserRealmRole> ensure(String userId, String subject, String realm, Collection<String> roles,
                                           DataDomain creatorDomain, DomainContext requested, boolean creatorIsSystem) {
+        if (blank(userId) || blank(realm)) {
+            Log.infof("CreatedUserRealmAssignment: no realm assignment written for user %s: no realm the creator may assign in", userId);
+            return Optional.empty();
+        }
         Optional<UserRealmRole> planned = plan(
                 realmMembershipService.assignmentForUser(userId, realm).orElse(null),
                 userId, subject, realm, roles, creatorDomain, requested, creatorIsSystem);
@@ -49,6 +53,24 @@ public class CreatedUserRealmAssignment {
             return Optional.empty();
         }
         return Optional.of(realmMembershipService.upsertUserRealmRole(planned.get()));
+    }
+
+    /**
+     * The realm the new user's assignment belongs in: the realm the creator's request resolved to
+     * (its principal's realm), which is the realm the new user works in and is checked against on
+     * every later request. It is not the realm the user records are stored in: an identity service
+     * keeps credentials and profiles in its own realm, and an assignment written there is never
+     * found. A system principal may name another realm in the request; anyone else naming a realm
+     * other than its own gets no assignment. {@code storageRealm} is used only when the creator's
+     * principal names no realm. Pure, for tests.
+     */
+    public static String realmFor(String creatorRealm, DomainContext requested, String storageRealm, boolean creatorIsSystem) {
+        String own = blank(creatorRealm) ? (blank(storageRealm) ? null : storageRealm.trim()) : creatorRealm.trim();
+        String named = requested == null || blank(requested.getDefaultRealm()) ? null : requested.getDefaultRealm().trim();
+        if (named == null || named.equals(own)) {
+            return own;
+        }
+        return creatorIsSystem ? named : null;
     }
 
     /** The assignment to store, or empty when this create must not write one. Pure, for tests. */

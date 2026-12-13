@@ -40,7 +40,11 @@ public class SecurityCheckResponse {
    protected List<Rule> evaluatedRules = new ArrayList<>();
    protected List<RuleResult> matchedRuleResults = new ArrayList<>();
    protected RuleEffect finalEffect;
-   public enum DecidedBy { RULE, DEFAULT }
+   public enum DecidedBy { RULE, DEFAULT, BASELINE }
+   @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+   protected String baselineRef;
+   @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+   protected String reason;
    protected DecidedBy decidedBy;
 
    // New decision fields (additive)

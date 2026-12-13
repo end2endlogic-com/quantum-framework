@@ -9,6 +9,22 @@ import java.util.function.Supplier;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PolicyBaselineSeedGateTest {
+    @Test void strictRefusesErrorsWithFindingsButNeverWarnings() {
+        PolicyBaselineSeedGate gate = new PolicyBaselineSeedGate();
+        var finding = new PolicyFinding(PolicyFinding.Code.BASELINE_MISSING, PolicyFinding.Level.ERROR,
+            "rules", null, null, "missing application baseline", "declare baseline");
+        List<PolicyFinding> findings = new ArrayList<>(List.of(finding));
+        gate.reporter = new PolicyBaselineReporter() {
+            @Override public boolean enabled() { return true; }
+            @Override public boolean strict() { return true; }
+            @Override public List<PolicyFinding> report(Supplier<? extends Collection<Policy>> ignored) { return findings; }
+        };
+        assertTrue(assertThrows(SeedLoadingException.class, () -> gate.admit(null, null, null))
+            .getMessage().contains("BASELINE_MISSING"));
+        findings.clear(); findings.add(new PolicyFinding(PolicyFinding.Code.SHADOWED_RULE, PolicyFinding.Level.WARNING,
+            "rules", "deny", "allow", "shadowed", "make final"));
+        assertDoesNotThrow(() -> gate.admit(null, null, null));
+    }
     @Test void defaultOffDoesNotReadDescriptorDatasetsStoreOrValidate() {
         PolicyBaselineSeedGate gate = new PolicyBaselineSeedGate();
         gate.reporter = new PolicyBaselineReporter() {
@@ -34,6 +50,7 @@ class PolicyBaselineSeedGateTest {
             @Override public List<Policy> getAllList(String realm) {
                 assertEquals("policy-store", realm); return List.of(stored);
             }
+            @Override public List<Policy> getAllListIgnoreRules(String realm) { return getAllList(realm); }
         };
         gate.policyStoreRealm = Optional.of("policy-store");
         gate.mapper = new com.fasterxml.jackson.databind.ObjectMapper();
@@ -48,5 +65,13 @@ class PolicyBaselineSeedGateTest {
         assertTrue(seen.isEmpty());
         gate.admit(descriptor, SeedContext.builder("operating-realm").build(), d -> List.of());
         assertEquals(PolicyFinding.Code.BASELINE_MISSING, seen.get(0).code());
+        gate.reporter = new PolicyBaselineReporter() {
+            @Override public boolean enabled() { return true; }
+            @Override public boolean strict() { return true; }
+        };
+        assertDoesNotThrow(() -> gate.admit(descriptor, SeedContext.builder("operating-realm").build(), d -> List.of(baseline)));
+        assertTrue(assertThrows(SeedLoadingException.class,
+            () -> gate.admit(descriptor, SeedContext.builder("operating-realm").build(), d -> List.of()))
+            .getMessage().contains("BASELINE_MISSING"));
     }
 }

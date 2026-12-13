@@ -3,7 +3,9 @@ package com.e2eq.framework.rest.resources.security;
 import com.e2eq.framework.model.security.UserRealmRole;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,38 +13,43 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class UserRealmRoleAssignedUsersTest {
 
     @Test
-    void keepsOnlyActiveAssignmentsThatGrantTheApplication() {
-        UserRealmRole mingardia = assignment("mingardia", "helixor-code-P1",
-                List.of("helixor-code", "quantum-b2bi"), UserRealmRole.STATUS_ACTIVE);
-        UserRealmRole otherApp = assignment("pat", "helixor-code-P1",
-                List.of("helixor-code"), UserRealmRole.STATUS_ACTIVE);
-        UserRealmRole suspended = assignment("lee", "helixor-code-P1",
-                List.of("quantum-b2bi"), UserRealmRole.STATUS_SUSPENDED);
-        UserRealmRole wildcard = assignment("sam", "helixor-code-P1",
-                List.of("*"), UserRealmRole.STATUS_ACTIVE);
+    void keepsActiveAssignmentsTheAdmissionRuleAdmitsInOrder() {
+        UserRealmRole granted = assignment("mingardia", "helixor-code-P1", UserRealmRole.STATUS_ACTIVE);
+        UserRealmRole refused = assignment("pat", "helixor-code-P1", UserRealmRole.STATUS_ACTIVE);
+        UserRealmRole legacy = assignment("sam", "helixor-code-P1", null);
+        Set<String> admitted = Set.of("mingardia", "sam");
 
-        List<UserRealmRole> granted = UserRealmRoleResource.assignmentsGrantingApplication(
-                List.of(mingardia, otherApp, suspended, wildcard), "quantum-b2bi");
+        List<UserRealmRole> listed = UserRealmRoleResource.assignmentsAdmittedTo(
+                List.of(granted, refused, legacy), assignment -> admitted.contains(assignment.getUserId()));
 
-        assertEquals(List.of("mingardia", "sam"),
-                granted.stream().map(UserRealmRole::getUserId).toList());
+        assertEquals(List.of("mingardia", "sam"), listed.stream().map(UserRealmRole::getUserId).toList());
     }
 
     @Test
-    void emptyGrantIsNotAnApplicationAssignment() {
-        UserRealmRole unscoped = assignment("unscoped", "helixor-code-P1",
-                List.of(), UserRealmRole.STATUS_ACTIVE);
+    void invitedOrSuspendedAssignmentsAreNeverAskedAbout() {
+        List<String> asked = new ArrayList<>();
+        UserRealmRole invited = assignment("lee", "helixor-code-P1", "INVITED");
+        UserRealmRole suspended = assignment("kim", "helixor-code-P1", UserRealmRole.STATUS_SUSPENDED);
 
-        assertTrue(UserRealmRoleResource.assignmentsGrantingApplication(
-                List.of(unscoped), "quantum-b2bi").isEmpty());
+        List<UserRealmRole> listed = UserRealmRoleResource.assignmentsAdmittedTo(
+                List.of(invited, suspended), assignment -> asked.add(assignment.getUserId()));
+
+        assertTrue(listed.isEmpty());
+        assertTrue(asked.isEmpty());
     }
 
-    private static UserRealmRole assignment(
-            String userId, String realm, List<String> applications, String status) {
+    @Test
+    void anAssignmentWithoutUserOrRealmIsSkipped() {
+        assertTrue(UserRealmRoleResource.assignmentsAdmittedTo(
+                List.of(assignment(null, "helixor-code-P1", UserRealmRole.STATUS_ACTIVE),
+                        assignment("pat", null, UserRealmRole.STATUS_ACTIVE)),
+                assignment -> true).isEmpty());
+    }
+
+    private static UserRealmRole assignment(String userId, String realm, String status) {
         UserRealmRole role = new UserRealmRole();
         role.setUserId(userId);
         role.setRealmRefName(realm);
-        role.setAuthorizedApplications(applications);
         role.setStatus(status);
         return role;
     }
