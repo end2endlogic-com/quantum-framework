@@ -84,13 +84,14 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
                 .realmRefName(realm).roles(List.of("user")).authorizedTenantIds(List.of(tenant))
                 .authorizedApplications(List.of("access-test-app")).status(UserRealmRole.STATUS_ACTIVE).build();
             call(admin, "USER_REALM_ROLE", "CREATE", () -> membershipResource.save(headers, membership));
-            UserProfile profile = new UserProfile(); profile.setRefName(user); profile.setUserId(user); profile.setEmail(user);
+            UserProfile profile = new UserProfile(); profile.setRefName(user + "-profile"); profile.setUserId(user); profile.setEmail(user);
             profile.setCredentialUserIdPasswordRef(credential.createEntityReference(env.getSystemRealm()));
             call(admin, "USER_PROFILE", "CREATE", () -> profileResource.save(headers, profile));
             assertEquals(realm, credential.getDomainContext().getDefaultRealm());
             assertEquals(tenant, credential.getDataDomain().getTenantId());
             for (Class<?> type : List.of(CredentialUserIdPassword.class, UserRealmRole.class, UserProfile.class)) {
-                String ref = type == UserRealmRole.class ? membership.getRefName() : user;
+                String ref = type == UserRealmRole.class ? membership.getRefName()
+                    : type == UserProfile.class ? user + "-profile" : user;
                 assertNotNull(stores.getDataStore(env.getSystemRealm()).find(type).filter(Filters.eq("refName", ref)).first());
                 assertNull(stores.getDataStore(realm).find(type).filter(Filters.eq("refName", ref)).first());
             }
@@ -121,16 +122,16 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
             }).getStatus());
             try (var system = asSystem()) {
                 membershipResource.deleteByRefName(headers, membership.getRefName());
-                profileResource.deleteByRefName(headers, user); // cascades the credential
+                profileResource.deleteByRefName(headers, user + "-profile");
                 credentialResource.deleteByRefName(headers, user);
                 assertTrue(credentials.findByRefName(user, realm).isEmpty());
                 assertTrue(memberships.findByRefName(membership.getRefName(), realm).isEmpty());
-                assertTrue(profiles.findByRefName(user, realm).isEmpty());
+                assertTrue(profiles.findByRefName(user + "-profile", realm).isEmpty());
             }
         } finally {
             // Fixture cleanup only, never application data.
             for (String store : List.of(env.getSystemRealm(), realm)) {
-                stores.getDataStore(store).find(UserProfile.class).filter(Filters.eq("refName", user)).delete();
+                stores.getDataStore(store).find(UserProfile.class).filter(Filters.eq("userId", user)).delete();
                 stores.getDataStore(store).find(UserRealmRole.class).filter(Filters.eq("userId", user)).delete();
                 stores.getDataStore(store).find(CredentialUserIdPassword.class).filter(Filters.eq("userId", user)).delete();
             }
