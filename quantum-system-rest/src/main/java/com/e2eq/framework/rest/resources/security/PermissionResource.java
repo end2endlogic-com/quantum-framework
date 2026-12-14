@@ -35,6 +35,9 @@ import java.io.InputStreamReader;
 @Path("/system/permissions")
 @FunctionalMapping(area="system", domain="permission")
 public class PermissionResource {
+   @org.eclipse.microprofile.config.inject.ConfigProperty(name = "quantum.security.identity-store-realm")
+   java.util.Optional<String> identityStoreRealm = java.util.Optional.empty();
+
 
    @Inject
    @Default
@@ -172,7 +175,9 @@ public class PermissionResource {
    private void requireInspection(String identity, String realm, String tenant, String[] extraRoles) {
       PrincipalContext caller = SecurityContext.getPrincipalContext().orElse(null);
       boolean self = caller != null && identity.equals(caller.getUserId())
-              && realm != null && realm.equals(caller.getDefaultRealm());
+              && realm != null && realm.equals(caller.getDefaultRealm())
+              && (tenant == null || tenant.isBlank() || (caller.getDataDomain() != null
+                  && tenant.equals(caller.getDataDomain().getTenantId())));
       Set<String> held = caller == null || caller.getRoles() == null ? Set.of()
               : new HashSet<>(Arrays.asList(caller.getRoles()));
       boolean heldExtras = extraRoles == null || held.containsAll(Arrays.asList(extraRoles));
@@ -968,8 +973,10 @@ public class PermissionResource {
       // Prefer explicit realm, then SecurityContext principal realm, then default
       String realm = inspectionRealm(req.realm);
       requireInspection(req.identity, realm, req.tenantId, req.roles);
-      String applicationId = (req.applicationId != null && !req.applicationId.isBlank()) ? req.applicationId :
-              SecurityContext.getPrincipalContext().map(PrincipalContext::getApplicationId).orElse(null);
+      String applicationId = identityStoreRealm.filter(value -> !value.isBlank()).isPresent()
+              ? accessInviteService.policyApplicationId(realm)
+              : (req.applicationId != null && !req.applicationId.isBlank()) ? req.applicationId
+                  : SecurityContext.getPrincipalContext().map(PrincipalContext::getApplicationId).orElse(null);
       if (applicationId == null || applicationId.isBlank()) {
          return Response.status(Response.Status.BAD_REQUEST).entity("applicationId is required").build();
       }

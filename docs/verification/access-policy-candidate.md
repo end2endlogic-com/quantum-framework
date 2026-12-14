@@ -209,3 +209,99 @@ with empty tenants → tenant repair/review but no superuser; pooled empty tenan
 inferred tenant; SYSTEM → unchanged exception; custom-policy authority → evaluate its actual
 filters. Dev's erik@helixor.ai, helixor-service and mingardia are brief-supplied candidates for
 review, not live-verified promotions. The new API command is not implemented in these worktrees.
+
+## Round 9 — Auth access storage and membership partition
+
+Round 9 supersedes the earlier storage notes. Framework source only; Enterprise
+and BRIEF.md are unchanged. No Auth data, shared Maven snapshots, seed policies,
+built-in rules, startup migration settings, or remote branches were changed.
+
+- `AccessInviteRepo` and `PolicyRepo` reuse `IdentityMorphiaRepo`. Explicit realm
+  CRUD and custom invite/token/transition and policy-import/rule-load queries use
+  the configured store. The existing policy-store setting takes precedence for
+  policies. Central invite operations retain the target `scope.realmRefName`,
+  including token lookup and atomic transitions.
+- `IdentityStoreRequestRealm` routes migration ownership for invites, policy CRUD
+  and the permission **check** action to their store. It still fails for an
+  outdated store and leaves unrelated app resources governed by app migration.
+  The reported policy 409 was the request-realm check; PolicyRepo also had a
+  second gap: explicit-realm overloads/custom queries bypassed its default-realm
+  override. Both are corrected.
+- Auth permission checks select the realm catalog's owning application through
+  `RealmPolicyApplicationResolver` (global scope for unowned/shared realms).
+  Policy save/list use that same bounded policy scope; refresh invalidates the
+  target authorization realm, not the physical store. Caller tenant/roles stay
+  intact; naming another tenant does not qualify as self-inspection. Embedded
+  permission checks retain explicit application selection when no identity store
+  is configured.
+- `IdentityRoleResolver` no longer falls through to app-local profiles/groups in
+  an identity-store deployment. Central groups and target-realm assignments
+  remain authoritative. Embedded deployments retain the local-group path.
+- `UserRealmRoleRepo` derives a single concrete tenant's partition from its active
+  realm-directory membership before write-policy enforcement. Owner, segment,
+  location and transaction coordinates are preserved. Missing directory entries
+  fail closed. Full saves are required for tenant-grant changes. REST
+  `DATA_DOMAIN_NOT_PERMITTED` governance remains in place. Multi-tenant, pattern,
+  wildcard and empty grants retain their existing/creator partition; no union of
+  visibility is introduced. No existing records are bulk repaired.
+
+No requested core operation now needs the app database. This does not migrate
+previous app-local invite/policy rows; those rows were not copied or deleted.
+
+### Verification
+
+181 distinct non-Mongo tests in 28 classes passed (175 in the broad run plus 5
+policy-resource tests and 1 new permission-check regression). The final resource
+run passed all 7 checks. The new permission check proves realm-owner selection
+and refuses self-inspection in a different tenant.
+New coverage: `UserRealmRoleTenantStampTest` (5), `PolicyStoreRoutingTest` (2),
+expanded identity repository routing/migration tests, and central-only group
+lookup in `IdentityRoleResolverRolesRealmTest`. The tenant-stamp test also checks
+preservation of the auxiliary domain coordinates.
+
+`IdentityStoreLifecycleTest` compiles with new Mongo assertions for:
+
+- system-created T1 membership partition, T1 visibility in both lists, T2 absence;
+- T1 invite create/list/revoke in Auth's store, T2 refusal, and wrong-realm token
+  lookup/atomic-transition refusal;
+- permission check returning a real response and T2 inspection refusal;
+- direct policy creation in the app's scope but Auth's store, and T2 invisibility.
+
+The migration-filter unit fixture checks these resource mappings against an
+unmigrated home realm and rejects an outdated Auth store. The Mongo lifecycle
+fixture drives real resources/services under framework contexts plus TestSecurity;
+it is not an HTTP migration-filter integration test. Mongo execution is left to
+Claude as requested. Existing test expectations were not weakened.
+
+Policy lint: existing `quantum-cli/target/quarkus-app/quarkus-run.jar` against
+Enterprise's unchanged `quantum-auth-service/src/main/resources/identity/realm-access-policies`:
+exit 0, **0 errors**, 21 pre-existing priority-band warnings.
+Logs: `/tmp/r9-final-tests.log`, `/tmp/r9-resource-tests.log`,
+`/tmp/r9-stamp-tests.log`, `/tmp/r9-policy-lint.log`.
+
+All Maven commands use `-o`,
+`-Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r9`, and
+`-Dmaven.repo.local.tail=$HOME/.m2/repository`; no install.
+
+Mongo rerun (outside this sandbox, approved test fixture):
+
+```sh
+mvn -q -o -Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r9 -Dmaven.repo.local.tail=$HOME/.m2/repository -pl quantum-framework,quantum-system-rest -am test '-Dtest=IdentityStoreLifecycleTest,SystemCredentialStartupLifecycleTest,AccessInvite*Test,ApplicationAccessAuthorityTest,AccessMemberPolicyTest,AuthorizationLifecycleHttpTest,CrossApplicationAHttpTest,CrossApplicationBHttpTest' -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+```
+
+Non-Mongo broad run (175 tests, before the additional permission-check regression):
+
+```sh
+mvn -q -o -Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r9 -Dmaven.repo.local.tail=$HOME/.m2/repository -pl quantum-framework,quantum-system-management,quantum-system-rest -am test -Dtest=IdentityRepositoryRoutingTest,PolicyStoreRoutingTest,UserRealmRoleTenantStampTest,UserRealmRoleRepoDefaultTenantTest,UserProfileRepoIdentityStoreRealmTest,MigrationCheckRequestFilterTest,RealmSetupRequestFilterTest,IdentityRoleResolverDirectoryModeTest,IdentityRoleResolverRolesRealmTest,IdentityRoleResolverApplicationScopeTest,IdentityRoleResolverPlatformGroupTest,IdentityStoreStartupHookTest,AddSystemUserCredentialTest,PrincipalContextResolverRefusalTest,IdentityOnlySignedTenantSelectionTest,AccessRequestedTenantTest,RealmAccessPolicyPrecedenceTest,RealmPolicyApplicationResolverTest,AccessMemberPolicyTest,RuleFilterFailClosedTest,PermissionInspectionPolicyTest,PermissionResourceAuthorizationTest,SystemPrincipalAuthorityTest,PolicyRepoApplicationScopeTest,PolicyRepoBorrowedVocabularyTest,TokenClaimReaderGuardTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+```
+
+Final resource regression run and reactor test compilation:
+
+```sh
+mvn -q -o -Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r9 -Dmaven.repo.local.tail=$HOME/.m2/repository -pl quantum-framework,quantum-system-rest -am test -Dtest=PermissionResourceAuthorizationTest,PolicyResourceBaselineTest,PolicyResourceListMergeTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+```
+
+Round 9 commit attempt: staging the explicit 18-file set (excluding BRIEF.md)
+was refused by the filesystem sandbox: `framework/.git/worktrees/access-policy-gates/index.lock:
+Operation not permitted`. No commit was created; all changes remain unstaged for
+Claude to commit. Nothing was pushed.

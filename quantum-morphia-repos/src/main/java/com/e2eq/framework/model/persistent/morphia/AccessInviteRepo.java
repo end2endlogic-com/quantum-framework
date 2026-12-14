@@ -26,7 +26,7 @@ import java.util.Optional;
  * {@code save} of it fails with a version mismatch instead of overwriting the transition.
  */
 @ApplicationScoped
-public class AccessInviteRepo extends MorphiaRepo<AccessInvite> {
+public class AccessInviteRepo extends IdentityMorphiaRepo<AccessInvite> {
 
     @Override
     protected void reconcileServerOwnedState(dev.morphia.Datastore datastore, AccessInvite entity, RefNameContract.WriteMode mode) {
@@ -42,40 +42,55 @@ public class AccessInviteRepo extends MorphiaRepo<AccessInvite> {
         }
     }
 
+    private boolean inTargetRealm(AccessInvite invite, String realm) {
+        return identityStoreRealm.filter(value -> !value.isBlank()).isEmpty()
+                || (invite.getScope() != null && realm.equals(invite.getScope().getRealmRefName()));
+    }
+
+    @Override
+    public List<AccessInvite> getAllList(String realm) {
+        return super.getAllList(realm).stream().filter(invite -> inTargetRealm(invite, realm)).toList();
+    }
+
+    @Override
+    public Optional<AccessInvite> findByRefName(String refName, String realm) {
+        return super.findByRefName(refName, realm).filter(invite -> inTargetRealm(invite, realm));
+    }
+
     public List<AccessInvite> getAllListIgnoreRules(String realm) {
-        dev.morphia.Datastore datastore = getMorphiaDataStoreWrapper().getDataStore(realm);
+        dev.morphia.Datastore datastore = repositoryDataStore(realm);
         try (dev.morphia.query.MorphiaCursor<AccessInvite> cursor = datastore.find(AccessInvite.class).iterator()) {
-            return cursor.toList();
+            return cursor.toList().stream().filter(invite -> inTargetRealm(invite, realm)).toList();
         }
     }
 
     public Optional<AccessInvite> findByRefNameIgnoreRules(String realm, String refName) {
-        return findByRefName(getMorphiaDataStoreWrapper().getDataStore(realm), refName, true);
+        return findByRefName(repositoryDataStore(realm), refName, true).filter(invite -> inTargetRealm(invite, realm));
     }
 
     public Optional<AccessInvite> findByTokenHash(String realm, String tokenHash) {
         return Optional.ofNullable(
-            getMorphiaDataStoreWrapper().getDataStore(realm)
+            repositoryDataStore(realm)
                 .find(AccessInvite.class)
                 .filter(Filters.eq("tokenHash", tokenHash))
                 .first()
-        );
+        ).filter(invite -> inTargetRealm(invite, realm));
     }
 
     public List<AccessInvite> findByEmail(String realm, String email) {
-        return getMorphiaDataStoreWrapper().getDataStore(realm)
+        return repositoryDataStore(realm)
             .find(AccessInvite.class)
             .filter(Filters.eq("email", email))
             .iterator()
-            .toList();
+            .toList().stream().filter(invite -> inTargetRealm(invite, realm)).toList();
     }
 
     public List<AccessInvite> findByTargetUserId(String realm, String targetUserId) {
-        return getMorphiaDataStoreWrapper().getDataStore(realm)
+        return repositoryDataStore(realm)
             .find(AccessInvite.class)
             .filter(Filters.eq("targetUserId", targetUserId))
             .iterator()
-            .toList();
+            .toList().stream().filter(invite -> inTargetRealm(invite, realm)).toList();
     }
 
     /**
@@ -219,11 +234,16 @@ public class AccessInviteRepo extends MorphiaRepo<AccessInvite> {
      * increment is stated here so the optimistic-lock guarantee does not rest on that default.
      */
     private Optional<AccessInvite> transition(String realm, Filter[] filters, UpdateOperator... changes) {
+        if (identityStoreRealm.filter(value -> !value.isBlank()).isPresent()) {
+            List<Filter> scoped = new ArrayList<>(Arrays.asList(filters));
+            scoped.add(Filters.eq("scope.realmRefName", realm));
+            filters = scoped.toArray(new Filter[0]);
+        }
         List<UpdateOperator> ops = new ArrayList<>(Arrays.asList(changes));
         ops.add(UpdateOperators.inc("version", 1L));
         ops.addAll(auditUpdate());
         return Optional.ofNullable(
-            getMorphiaDataStoreWrapper().getDataStore(realm)
+            repositoryDataStore(realm)
                 .find(AccessInvite.class)
                 .filter(filters)
                 .modify(new ModifyOptions().returnDocument(ReturnDocument.AFTER),

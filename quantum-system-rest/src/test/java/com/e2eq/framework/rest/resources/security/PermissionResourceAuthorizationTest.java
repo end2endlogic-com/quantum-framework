@@ -59,6 +59,51 @@ class PermissionResourceAuthorizationTest {
         });
     }
 
+    @Test
+    void authCheckUsesRealmOwnerAndCannotInspectSelfInAnotherTenant() {
+        PermissionResource resource = new PermissionResource();
+        resource.identityStoreRealm = java.util.Optional.of("auth");
+        resource.accessInviteService = new NoAdministrativeAuthority() {
+            @Override public String policyApplicationId(String realm) { assertEquals("own", realm); return "own-app"; }
+        };
+        var domain = new DataDomain("org", "acct", "T1", 0, "alice");
+        resource.securityUtils = new com.e2eq.framework.util.SecurityUtils() {
+            @Override public DataDomain getDefaultDataDomain() { return domain; }
+        };
+        resource.identityRoleResolver = new com.e2eq.framework.model.persistent.morphia.IdentityRoleResolver() {
+            @Override public java.util.Map<String, java.util.EnumSet<com.e2eq.framework.model.auth.RoleSource>> resolveRoleSources(
+                    String identity, String realm, String application, io.quarkus.security.identity.SecurityIdentity security) {
+                assertEquals("own-app", application);
+                return new java.util.LinkedHashMap<>(java.util.Map.of("user",
+                    java.util.EnumSet.of(com.e2eq.framework.model.auth.RoleSource.REALM)));
+            }
+        };
+        resource.ruleContext = new com.e2eq.framework.security.runtime.RuleContext() {
+            @Override public com.e2eq.framework.model.securityrules.SecurityCheckResponse checkRules(
+                    PrincipalContext principal, ResourceContext target,
+                    Class<? extends com.e2eq.framework.model.persistent.base.UnversionedBaseModel> model,
+                    Object row, com.e2eq.framework.model.securityrules.RuleEffect effect,
+                    com.e2eq.framework.model.securityrules.EvalMode mode) {
+                assertEquals("own-app", principal.getApplicationId());
+                assertEquals("own-app", target.getApplicationId());
+                assertEquals("T1", principal.getDataDomain().getTenantId());
+                return new com.e2eq.framework.model.securityrules.SecurityCheckResponse(principal, target);
+            }
+        };
+        var caller = new PrincipalContext.Builder().withUserId("alice").withDefaultRealm("own")
+            .withApplicationId("caller-app").withScope("AUTHENTICATED").withRoles(new String[]{"user"}).withDataDomain(domain).build();
+        var check = new PermissionResource.CheckRequest();
+        check.identity = "alice"; check.realm = "own"; check.applicationId = "unrelated-app"; check.tenantId = "T1";
+        SecurityCallScope.runWithContexts(caller, new ResourceContext.Builder().withRealm("own").withApplicationId("caller-app")
+                .withArea("system").withFunctionalDomain("permission").withAction("check").build(), () -> {
+            assertEquals(200, resource.check(check).getStatus());
+            check.tenantId = "T2";
+            refused(() -> resource.check(check));
+            return null;
+        });
+
+    }
+
     private void refused(org.junit.jupiter.api.function.Executable call) {
         ApplicationAccessException exception = assertThrows(ApplicationAccessException.class, call);
         assertEquals(403, exception.code().httpStatus());

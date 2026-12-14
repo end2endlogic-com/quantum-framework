@@ -1154,7 +1154,7 @@ freshness or admission is an explicit behavioral change, not a transparent refac
 === Identity store placement in an Auth deployment
 
 When `quantum.security.identity-store-realm` is configured, credentials,
-`UserRealmRole` memberships and user profiles use that store for repository
+`UserRealmRole` memberships, user profiles and access invites use that store for repository
 CRUD, including explicit-realm overloads. Configure it to the system realm
 used by sign-in. The caller's selected realm and tenant remain the authorization
 context: storage routing does not change policy application selection, row
@@ -1163,10 +1163,30 @@ repository placement remains unchanged. Explicit datastore/session overloads
 are for trusted transaction owners and retain their supplied datastore.
 
 The migration filter checks this identity store for these model resources and
-membership-list resources. It neither checks nor initializes the caller's app
+membership-list and invite resources, and `/system/permissions/check`. Policy resources
+use `quantum.security.policy-store-realm` when configured, otherwise the identity
+store. Policy CRUD, imports and rule loading honor that placement even with an
+explicit realm argument. The permission check selects the target realm catalog's
+application owner (global scope for an unowned realm); its requested tenant cannot
+widen inspection authority. Auth role resolution uses central directory groups,
+without the embedded-mode fallback into the app database. It neither checks nor initializes the caller's app
 realm for them; the identity store must still be migrated. App data resources
 retain their existing migration requirements. Auth still reads the target realm's
 catalog and active tenant memberships from the system directory for admission.
+
+In an identity-store deployment, a membership naming exactly one concrete
+`authorizedTenantIds` tenant and no tenant pattern is stamped from that tenant's
+active `RealmTenantMembership` directory entry: tenant, organization and account.
+The issuer's owner and data-segment coordinates are retained. A missing active
+entry fails with `MEMBERSHIP_TENANT_UNAVAILABLE`. REST bodies still cannot select
+`dataDomain` (`DATA_DOMAIN_NOT_PERMITTED`); repository write filters check the
+server-derived partition. Tenant-grant field patches must instead read and save
+the full membership (`MEMBERSHIP_TENANT_FULL_UPDATE_REQUIRED`). Multi-tenant,
+wildcard, pattern and empty grants retain their stored partition (or the creator's
+partition on create); the framework does not union tenant visibility or copy the
+row into each tenant. Existing rows are not bulk rewritten. Central invite reads
+and transitions retain `scope.realmRefName` isolation; legacy invites without a
+scope are not exposed through another realm after centralization.
 
 After migrations, the local identity owner's startup hook repairs the configured
 system credential's account type to `SYSTEM`, if necessary. This repair does not

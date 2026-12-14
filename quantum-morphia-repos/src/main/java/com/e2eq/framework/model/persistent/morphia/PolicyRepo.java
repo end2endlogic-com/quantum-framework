@@ -23,7 +23,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 @ApplicationScoped
-public class PolicyRepo extends MorphiaRepo<Policy> {
+public class PolicyRepo extends IdentityMorphiaRepo<Policy> {
    @ConfigProperty(name = "quantum.security.policy-store-realm")
    Optional<String> policyStoreRealm = Optional.empty();
 
@@ -42,6 +42,17 @@ public class PolicyRepo extends MorphiaRepo<Policy> {
          .filter(value -> !value.isBlank())
          .map(String::trim)
          .orElseGet(super::getSecurityContextRealmId);
+   }
+
+   @Override
+   protected String resolveStorageRealm(String requestedRealm) {
+      return policyStoreRealm.filter(value -> !value.isBlank()).map(String::trim)
+          .orElseGet(() -> super.resolveStorageRealm(requestedRealm));
+   }
+
+   /** Import resolves existing identity before the normal governed save; storage still belongs to Auth. */
+   public Optional<Policy> findByRefNameForImport(String refName, String realm) {
+      return findByRefName(repositoryDataStore(realm), refName, true);
    }
 
    @Override
@@ -222,7 +233,7 @@ public class PolicyRepo extends MorphiaRepo<Policy> {
     * Intended for internal hydration of RuleContext.
     */
    public java.util.List<Policy> getAllListIgnoreRules(String realmId) {
-      dev.morphia.Datastore ds = morphiaDataStoreWrapper.getDataStore(realmId);
+      dev.morphia.Datastore ds = repositoryDataStore(realmId);
       dev.morphia.query.MorphiaCursor<Policy> cursor = ds.find(Policy.class).iterator();
       try (cursor) {
          return cursor.toList();
@@ -259,7 +270,7 @@ public class PolicyRepo extends MorphiaRepo<Policy> {
          return new ArrayList<>();
       }
 
-      dev.morphia.Datastore ds = morphiaDataStoreWrapper.getDataStore(realmId);
+      dev.morphia.Datastore ds = repositoryDataStore(realmId);
 
       dev.morphia.query.MorphiaCursor<Policy> cursor = ds.find(Policy.class)
          .filter(Filters.in("principalId", identities))

@@ -14,6 +14,8 @@ class IdentityRepositoryRoutingTest {
         check(new CredentialRepo(), new CredentialUserIdPassword());
         check(new UserRealmRoleRepo(), new UserRealmRole());
         check(new UserProfileRepo(), new UserProfile());
+        check(new AccessInviteRepo(), new AccessInvite());
+        check(new PolicyRepo(), new Policy());
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})

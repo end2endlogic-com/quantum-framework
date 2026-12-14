@@ -54,6 +54,13 @@ public class IdentityRoleResolver {
     @ConfigProperty(name = "quantum.directory.mode")
     Optional<String> directoryMode = Optional.empty();
 
+    @ConfigProperty(name = "quantum.security.identity-store-realm")
+    Optional<String> identityStoreRealm = Optional.empty();
+
+    boolean readsApplicationGroups() {
+        return identityStoreRealm.filter(value -> !value.isBlank()).isEmpty();
+    }
+
     boolean localRealmAssignmentsAuthoritative() {
         return directoryMode == null || directoryMode
             .map(value -> !"remote".equalsIgnoreCase(value.trim()))
@@ -144,7 +151,7 @@ public class IdentityRoleResolver {
                 }
 
                 addUserGroupRoles(provenance, credential, envConfigUtils.getSystemRealm(), applicationId, sessionTenantId);
-                if (!sameRealm(targetRealm, envConfigUtils.getSystemRealm())) {
+                if (readsApplicationGroups() && !sameRealm(targetRealm, envConfigUtils.getSystemRealm())) {
                     addUserGroupRoles(provenance, credential, targetRealm, applicationId, sessionTenantId);
                 }
             } catch (RuntimeException e) {
@@ -226,7 +233,7 @@ public class IdentityRoleResolver {
             }
 
             addUserGroupRoles(out, cred, systemRealm, applicationId, homeTenant(cred));
-            if (!sameRealm(targetRealm, systemRealm)) {
+            if (readsApplicationGroups() && !sameRealm(targetRealm, systemRealm)) {
                 addUserGroupRoles(out, cred, targetRealm, applicationId, homeTenant(cred));
             }
         }
@@ -361,7 +368,7 @@ public class IdentityRoleResolver {
         userRealmRoleRepo.findActiveAssignmentForRealmWithIgnoreRules(credential.getUserId(), realm, systemRealm)
                 .ifPresent(assignment -> addAll(kept, assignment.getRoles()));
         List<UserGroup> groups = new java.util.ArrayList<>(groupsOf(credential, systemRealm));
-        if (!sameRealm(realm, systemRealm)) {
+        if (readsApplicationGroups() && !sameRealm(realm, systemRealm)) {
             groups.addAll(groupsOf(credential, realm));
         }
         for (UserGroup group : groups) {

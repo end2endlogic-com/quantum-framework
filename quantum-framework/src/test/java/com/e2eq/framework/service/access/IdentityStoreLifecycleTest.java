@@ -26,7 +26,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class IdentityStoreLifecycleTest extends BaseRepoTest {
     public static class Profile implements QuarkusTestProfile {
         public Map<String, String> getConfigOverrides() {
-            return Map.of("quantum.security.identity-store-realm", "${quantum.realmConfig.systemRealm}");
+            return Map.of("quantum.security.identity-store-realm", "${quantum.realmConfig.systemRealm}",
+                    "quantum.security.policy-store-realm", "${quantum.realmConfig.systemRealm}");
         }
     }
     @Inject CredentialRepo credentials;
@@ -42,6 +43,10 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
     @Inject RealmMembershipService directoryMemberships;
     @Inject EnvConfigUtils env;
     @Inject SecurityUtils security;
+    @Inject PolicyRepo policyRepo;
+    @Inject AccessInviteRepo inviteRepo;
+    @Inject PolicyResource policyResource;
+    @Inject PermissionResource permissions;
 
     @Test
     // Resource role annotations need a Quarkus identity as well as the framework contexts.
@@ -120,6 +125,73 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
                 try { return credentialResource.deleteByRefName(headers, user); }
                 catch (Exception e) { throw new RuntimeException(e); }
             }).getStatus());
+            // A system-issued tenant membership has the same partition as an admin-issued one.
+            String systemMemberUser = "system-member-" + suffix;
+            UserRealmRole systemMember = UserRealmRole.builder().refName(systemMemberUser).userId(systemMemberUser)
+                .realmRefName(realm).roles(List.of("user")).authorizedTenantIds(List.of(tenant)).build();
+            try (var system = asSystem()) { membershipResource.save(headers, systemMember); }
+            assertEquals(tenant, systemMember.getDataDomain().getTenantId());
+            assertEquals(tenant, systemMember.getDataDomain().getOrgRefName());
+            assertEquals(tenant, systemMember.getDataDomain().getAccountNum());
+            assertTrue(call(admin, "USER_REALM_ROLE", "LIST", () -> membershipResource
+                .getList(headers, 0, 100, "userId:" + systemMemberUser, null, null, false)).getRows().stream()
+                .anyMatch(row -> systemMemberUser.equals(row.getUserId())));
+            assertTrue(call(admin, "USER_REALM_ROLE", "LIST", () -> access.listTenantMembers(realm, tenant)).stream()
+                .anyMatch(row -> systemMemberUser.equals(row.getUserId())));
+            assertTrue(call(admin2, "USER_REALM_ROLE", "LIST", () -> membershipResource
+                .getList(headers, 0, 100, "userId:" + systemMemberUser, null, null, false)).getRows().isEmpty());
+            assertTrue(call(admin2, "USER_REALM_ROLE", "LIST", () -> access.listTenantMembers(realm, other)).stream()
+                .noneMatch(row -> systemMemberUser.equals(row.getUserId())));
+
+            try (var system = asSystem()) {
+                CredentialUserIdPassword inviter = new CredentialUserIdPassword();
+                inviter.setRefName(admin.getUserId()); inviter.setUserId(admin.getUserId());
+                inviter.setSubject(UUID.randomUUID().toString()); inviter.setDomainContext(domain(realm, tenant));
+                inviter.setAccountType(AccountType.USER); inviter.setCredentialType(CredentialType.PASSWORD);
+                inviter.setPassword(password); inviter.setRoles(new String[]{"admin", "user"}); inviter.setRealmRegEx(realm);
+                credentials.save(inviter);
+            }
+            // Invites and their conditional transitions share Auth's store, retaining realm + tenant filters.
+            var request = new com.e2eq.framework.rest.requests.AccessInviteRequest();
+            request.setEmail("invited-" + suffix + "@identity.test");
+            var invite = call(admin, "ACCESS_INVITE", "CREATE", () -> access.createInvite(realm, admin.getUserId(), request));
+            assertNotNull(stores.getDataStore(env.getSystemRealm()).find(AccessInvite.class)
+                .filter(Filters.eq("refName", invite.getRefName())).first());
+            assertNull(stores.getDataStore(realm).find(AccessInvite.class).filter(Filters.eq("refName", invite.getRefName())).first());
+            var storedInvite = stores.getDataStore(env.getSystemRealm()).find(AccessInvite.class)
+                .filter(Filters.eq("refName", invite.getRefName())).first();
+            assertTrue(inviteRepo.findByTokenHash("other-realm", storedInvite.getTokenHash()).isEmpty());
+            assertTrue(inviteRepo.revokePending("other-realm", storedInvite.getId()).isEmpty());
+            assertTrue(call(admin, "ACCESS_INVITE", "LIST", () -> access.listInvites(realm)).stream()
+                .anyMatch(row -> invite.getRefName().equals(row.getRefName())));
+            assertTrue(call(admin2, "ACCESS_INVITE", "LIST", () -> access.listInvites(realm)).isEmpty());
+            assertThrows(AccessInviteException.class, () -> call(admin2, "ACCESS_INVITE", "REVOKE",
+                () -> access.revokeInvite(realm, invite.getRefName())));
+            call(admin, "ACCESS_INVITE", "REVOKE", () -> access.revokeInvite(realm, invite.getRefName()));
+            assertEquals(AccessInvite.Status.REVOKED, stores.getDataStore(env.getSystemRealm()).find(AccessInvite.class)
+                .filter(Filters.eq("refName", invite.getRefName())).first().getStatus());
+
+            var check = new PermissionResource.CheckRequest();
+            check.identity = user; check.realm = realm; check.applicationId = "access-test-app";
+            check.area = "SECURITY"; check.functionalDomain = "USER_REALM_ROLE"; check.action = "LIST";
+            check.tenantId = tenant;
+            assertEquals(200, call(admin, "permission", "check", () -> permissions.check(check)).getStatus());
+            assertThrows(ApplicationAccessException.class,
+                () -> call(admin2, "permission", "check", () -> permissions.check(check)));
+
+            Policy direct = ApplicationAccessAuthorityTest.installListPolicy(user, null);
+            direct.setRefName("DIRECT_" + suffix.toUpperCase(java.util.Locale.ROOT));
+            direct.setApplicationId("access-test-app"); direct.setRealmRefName(realm);
+            direct.getRules().get(0).setPriority(500);
+            call(admin, "POLICY", "CREATE", () -> policyResource.save(headers, direct));
+            assertNotNull(stores.getDataStore(env.getSystemRealm()).find(Policy.class)
+                .filter(Filters.eq("refName", direct.getRefName())).first());
+            assertNull(stores.getDataStore(realm).find(Policy.class).filter(Filters.eq("refName", direct.getRefName())).first());
+            assertTrue(call(admin2, "POLICY", "VIEW", () -> policyRepo.findByRefName(direct.getRefName(), realm)).isEmpty());
+            try (var system = asSystem()) {
+                membershipResource.deleteByRefName(headers, systemMember.getRefName());
+                policyResource.deleteByRefName(headers, direct.getRefName());
+            }
             try (var system = asSystem()) {
                 membershipResource.deleteByRefName(headers, membership.getRefName());
                 profileResource.deleteByRefName(headers, user + "-profile");
@@ -130,6 +202,14 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
             }
         } finally {
             // Fixture cleanup only, never application data.
+            stores.getDataStore(env.getSystemRealm()).find(AccessInvite.class)
+                .filter(Filters.eq("scope.realmRefName", realm)).delete();
+            stores.getDataStore(env.getSystemRealm()).find(Policy.class)
+                .filter(Filters.eq("refName", "DIRECT_" + suffix.toUpperCase(java.util.Locale.ROOT))).delete();
+            stores.getDataStore(env.getSystemRealm()).find(UserRealmRole.class)
+                .filter(Filters.eq("userId", "system-member-" + suffix)).delete();
+            stores.getDataStore(env.getSystemRealm()).find(CredentialUserIdPassword.class)
+                .filter(Filters.eq("userId", admin.getUserId())).delete();
             for (String store : List.of(env.getSystemRealm(), realm)) {
                 stores.getDataStore(store).find(UserProfile.class).filter(Filters.eq("userId", user)).delete();
                 stores.getDataStore(store).find(UserRealmRole.class).filter(Filters.eq("userId", user)).delete();

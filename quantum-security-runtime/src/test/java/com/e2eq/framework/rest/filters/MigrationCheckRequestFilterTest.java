@@ -42,7 +42,7 @@ class MigrationCheckRequestFilterTest {
     @Test
     void identityCrudChecksItsStoreInsteadOfTheUnmigratedHomeRealm() throws Exception {
         for (Class<?> resource : List.of(CredentialResource.class, MembershipResource.class, ProfileResource.class,
-                MembersResource.class)) {
+                MembersResource.class, InvitesResource.class, PolicyResource.class, PermissionsResource.class)) {
             TestMigrationService service = new TestMigrationService();
             service.failedRealm = "tenant-home-realm";
             var filter = buildFilter(identity("admin"), testEnvConfig(),
@@ -51,6 +51,10 @@ class MigrationCheckRequestFilterTest {
             filter.identityStoreRequestRealm.identityStoreRealm = Optional.of("system-com");
             filter.resourceInfo = org.mockito.Mockito.mock(jakarta.ws.rs.container.ResourceInfo.class);
             org.mockito.Mockito.doReturn(resource).when(filter.resourceInfo).getResourceClass();
+            if (resource == PermissionsResource.class) {
+                org.mockito.Mockito.doReturn(PermissionsResource.class.getDeclaredMethod("check"))
+                    .when(filter.resourceInfo).getResourceMethod();
+            }
             for (String method : List.of("GET", "POST", "PUT", "DELETE")) {
                 service.checkedRealms.clear();
                 filter.filter(new StubRequestContext("/identity", method));
@@ -93,6 +97,18 @@ class MigrationCheckRequestFilterTest {
     }
     @com.e2eq.framework.annotations.FunctionalMapping(area = "SECURITY", domain = "USER_REALM_ROLE")
     static class MembersResource { }
+
+    @com.e2eq.framework.annotations.FunctionalMapping(area = "SECURITY", domain = "ACCESS_INVITE")
+    static class InvitesResource { }
+    @com.e2eq.framework.annotations.FunctionalMapping(area = "system", domain = "permission")
+    static class PermissionsResource {
+        @com.e2eq.framework.annotations.FunctionalAction("check")
+        public void check() { }
+    }
+    static class PolicyResource extends com.e2eq.framework.rest.core.BaseResource<com.e2eq.framework.model.security.Policy,
+            com.e2eq.framework.model.persistent.morphia.PolicyRepo> {
+        PolicyResource() { super(null); }
+    }
 
     @Test
     void usesAuthenticatedUsersDefaultRealmWhenXRealmMissing() throws Exception {

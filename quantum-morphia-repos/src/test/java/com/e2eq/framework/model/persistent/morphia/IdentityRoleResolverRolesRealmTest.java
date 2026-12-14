@@ -51,6 +51,18 @@ class IdentityRoleResolverRolesRealmTest {
     }
 
     @Test
+    void authRoleResolutionNeverReadsApplicationLocalProfilesOrGroups() {
+        var resolver = resolver();
+        resolver.identityStoreRealm = Optional.of("system-com");
+        var credential = resolver.credentialRepo.findByUserId("alice", "system-com", true).orElseThrow();
+        credential.setSubject("alice-subject");
+        resolver.resolveRolesForIdentity("alice", "unmigrated-app", identity(PrincipalIdentityAttributes.ROLES_REALM, "unmigrated-app"));
+        org.mockito.Mockito.verify(resolver.userProfileRepo, org.mockito.Mockito.never()).getBySubject(eq("unmigrated-app"), anyString());
+        org.mockito.Mockito.verifyNoInteractions(resolver.userGroupRepo);
+        org.mockito.Mockito.verify(resolver.userRealmRoleRepo).findActiveAssignmentForRealmWithIgnoreRules("alice", "unmigrated-app", "system-com");
+    }
+
+    @Test
     void tokenRolesCountInTheResolvedRolesRealm() {
         SecurityIdentity identity = identity(PrincipalIdentityAttributes.ROLES_REALM, "tenant-a");
         Set<String> inTenant = resolver().resolveRolesForIdentity("alice", "tenant-a", identity);

@@ -4,7 +4,7 @@ import com.e2eq.framework.model.persistent.base.UnversionedBaseModel;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import java.util.Optional;
 
-/** Identity storage placement is independent of the caller's authorization realm and tenant.
+/** Identity and access-management storage placement is independent of the caller's authorization realm and tenant.
  * Explicit Datastore/session overloads remain owned by trusted transactional callers.
  */
 public abstract class IdentityMorphiaRepo<T extends UnversionedBaseModel> extends MorphiaRepo<T> {

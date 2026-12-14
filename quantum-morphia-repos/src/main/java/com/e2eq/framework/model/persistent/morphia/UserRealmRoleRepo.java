@@ -187,6 +187,7 @@ public class UserRealmRoleRepo extends IdentityMorphiaRepo<UserRealmRole> {
     @Override
     protected void reconcileServerOwnedState(Datastore datastore, UserRealmRole entity, RefNameContract.WriteMode mode) {
         if (entity != null) {
+            stampAuthorizedTenant(datastore, entity);
             UserRealmRole.requireNoExternalRole(entity.getRoles(), "UserRealmRole");
             if (entity.getExternalTenantIds() != null) {
                 for (String tenantId : entity.getExternalTenantIds()) {
@@ -203,8 +204,49 @@ public class UserRealmRoleRepo extends IdentityMorphiaRepo<UserRealmRole> {
         }
     }
 
+    /** Auth owns placement; a single concrete tenant is the row partition, never the issuer's tenant.
+     * Multi-tenant/pattern grants retain their existing (or creating principal's) partition.
+     */
+    void stampAuthorizedTenant(Datastore datastore, UserRealmRole entity) {
+        if (identityStoreRealm.filter(configured -> !configured.isBlank()).isEmpty()) return;
+        List<String> tenants = entity.getAuthorizedTenantIds();
+        if (tenants == null || tenants.size() != 1 || tenants.get(0) == null || tenants.get(0).isBlank()
+                || "*".equals(tenants.get(0))
+                || (entity.getAuthorizedTenantRegEx() != null && !entity.getAuthorizedTenantRegEx().isBlank())) return;
+        String tenant = tenants.get(0);
+        var membership = findTenantPartition(datastore, entity.getRealmRefName(), tenant);
+        if (membership == null || membership.getOrganizationRefName() == null || membership.getAccountId() == null) {
+            throw new IllegalArgumentException("MEMBERSHIP_TENANT_UNAVAILABLE: no active tenant directory entry for "
+                    + entity.getRealmRefName() + "/" + tenant);
+        }
+        var domain = entity.getDataDomain();
+        if (domain == null) {
+            domain = com.e2eq.framework.model.securityrules.SecurityContext.getPrincipalDataDomain()
+                    .orElseThrow(() -> new IllegalStateException("Membership save requires a principal data domain"));
+        }
+        var stamped = new com.e2eq.framework.model.persistent.base.DataDomain(
+                membership.getOrganizationRefName(), membership.getAccountId(), tenant,
+                domain.getDataSegment(), domain.getOwnerId());
+        stamped.setLocationId(domain.getLocationId());
+        stamped.setBusinessTransactionId(domain.getBusinessTransactionId());
+        entity.setDataDomain(stamped);
+    }
+
+    com.e2eq.framework.model.security.RealmTenantMembership findTenantPartition(
+            Datastore datastore, String realm, String tenant) {
+        return datastore.find(com.e2eq.framework.model.security.RealmTenantMembership.class)
+                .filter(Filters.eq("realmRefName", realm), Filters.eq("tenantId", tenant),
+                        Filters.eq("participationStatus", com.e2eq.framework.model.security.RealmTenantMembership.PARTICIPATION_STATUS_ACTIVE))
+                .first();
+    }
+
     @Override
     protected void validateFieldUpdate(String requestedPath, Object value) {
+        if (identityStoreRealm.filter(configured -> !configured.isBlank()).isPresent() && requestedPath != null
+                && (requestedPath.equals("authorizedTenantIds") || requestedPath.startsWith("authorizedTenantIds.")
+                    || requestedPath.equals("authorizedTenantRegEx") || requestedPath.equals("realmRefName"))) {
+            throw new IllegalArgumentException("MEMBERSHIP_TENANT_FULL_UPDATE_REQUIRED: read and save the full membership to change its tenant grant");
+        }
         if (requestedPath != null && (requestedPath.equals("roles") || requestedPath.startsWith("roles."))) {
             UserRealmRole.requireNoExternalRoleValue(value, "UserRealmRole");
         }
