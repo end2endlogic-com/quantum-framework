@@ -618,7 +618,12 @@ public class ApplicationAccessService {
       if (roles == null) {
          roles = new String[0];
       }
-      String policyApplication = accessInviteService.policyApplicationId(realm);
+      String policyApplication;
+      try {
+         policyApplication = accessInviteService.policyApplicationId(realm);
+      } catch (jakarta.ws.rs.ForbiddenException unownedRealm) {
+         return false;
+      }
       PrincipalContext inRealm = new PrincipalContext.Builder()
          .withDefaultRealm(realm)
          .withApplicationId(policyApplication)

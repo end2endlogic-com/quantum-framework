@@ -897,6 +897,14 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
                 .domainContext(DomainContext.builder()
                     .tenantId(TENANT_A).orgRefName("org-a").accountId("acct-a").defaultRealm(POOLED).build())
                 .build()));
+            // Cross-realm policy tests need an actual, application-owned target catalog.
+            systemDirectory.findRealmByRefName(OTHER_REALM).orElseGet(() -> systemDirectory.registerRealm(Realm.builder()
+                .refName(OTHER_REALM).displayName(OTHER_REALM).databaseName(OTHER_REALM)
+                .emailDomain(OTHER_REALM + ".bind-test.example")
+                .applicationRef(com.e2eq.framework.model.persistent.base.EntityReference.builder()
+                    .entityRefName("access-test-app").entityDisplayName("Access test").build())
+                .domainContext(DomainContext.builder().tenantId(TENANT_A).orgRefName("org-a")
+                    .accountId("acct-a").defaultRealm(OTHER_REALM).build()).build()));
             ensureMembership(TENANT_A, "org-a", "acct-a");
             ensureMembership(TENANT_B, "org-b", "acct-b");
             return realm;

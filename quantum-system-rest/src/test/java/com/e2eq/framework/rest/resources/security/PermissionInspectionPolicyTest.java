@@ -74,6 +74,21 @@ class PermissionInspectionPolicyTest {
     }
 
     @Test
+    void unownedPlatformRealmDoesNotPreventTenantInspection() {
+        PermissionResource resource = new PermissionResource();
+        resource.accessInviteService = new Roles("user") {
+            @Override public String policyApplicationId(String realm) {
+                throw new jakarta.ws.rs.ForbiddenException("REALM_POLICY_APPLICATION_REQUIRED");
+            }
+        };
+        resource.ruleContext = rules(false);
+        var caller = new PrincipalContext.Builder().withUserId("tenant-admin")
+            .withDefaultRealm("realm-a").withRoles(new String[]{"admin"})
+            .withDataDomain(new DataDomain("org", "account", "tenant-a", 0, "tenant-admin")).build();
+        assertFalse(resource.platformPolicyAllowsInspection(caller));
+    }
+
+    @Test
     void aSystemRoleHolderMayInspect() {
         assertTrue(allows(rules(false), "system"));
         assertTrue(allows(rules(true), "system"));

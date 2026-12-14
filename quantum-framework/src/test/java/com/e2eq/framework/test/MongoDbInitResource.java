@@ -334,6 +334,10 @@ public class MongoDbInitResource implements QuarkusTestResourceLifecycleManager 
                                    .ownerId(adminUserId)
                                    .build();
         realm.setDataDomain(dataDomain);
+        // Raw fixture inserts must carry Morphia's persisted version. A null version
+        // makes a later full-record save attempt another insert of the same _id.
+        realm.setVersion(existing != null && existing.get("version") instanceof Number version
+                ? version.longValue() : 1L);
         /*
         RealmRepo repo  = Arc.container().instance(RealmRepo.class).get();
        SecurityUtils securityUtils  = Arc.container().instance(SecurityUtils.class).get();

@@ -116,7 +116,6 @@ class AccessInviteServiceTest extends BaseRepoTest {
         realm = testUtils.getTestRealm();
         RealmAccessPolicyFixture.ownRealm(realm);
         otherRealm = testUtils.getDefaultRealm();
-        RealmAccessPolicyFixture.ownRealm(otherRealm);
         // Invites are only ever created into, and accepted from, registered realms.
         as(pContext, () -> systemDirectory.findRealmByRefName(otherRealm).orElseGet(() -> systemDirectory.registerRealm(Realm.builder().applicationRef(com.e2eq.framework.model.persistent.base.EntityReference.builder().entityRefName("access-test-app").entityDisplayName("Access test").build())
             .refName(otherRealm)
@@ -125,6 +124,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
             .emailDomain(testUtils.getDefaultDomainContext().getTenantId())
             .domainContext(testUtils.getDefaultDomainContext())
             .build())));
+        RealmAccessPolicyFixture.ownRealm(otherRealm);
         suffix = UUID.randomUUID().toString().substring(0, 8);
     }
 
@@ -151,6 +151,18 @@ class AccessInviteServiceTest extends BaseRepoTest {
         }
         userIds.clear();
         inviteRefNames.clear();
+    }
+
+    @Test
+    void fixtureRealmOwnershipIsRepeatableAndPreservesPersistedIdentity() {
+        Realm before = systemDirectory.findRealmByRefName(otherRealm).orElseThrow();
+        RealmAccessPolicyFixture.ownRealm(otherRealm);
+        RealmAccessPolicyFixture.ownRealm(otherRealm);
+        Realm after = systemDirectory.findRealmByRefName(otherRealm).orElseThrow();
+        assertEquals(before.getId(), after.getId());
+        assertEquals(before.getVersion(), after.getVersion());
+        assertNotNull(after.getVersion(), "raw catalog fixture must carry a persisted Morphia version");
+        assertEquals("access-test-app", after.getApplicationRef().getEntityRefName());
     }
 
     // ---- acceptance: identity binding ------------------------------------------------------
@@ -1281,6 +1293,12 @@ class AccessInviteServiceTest extends BaseRepoTest {
         return SecurityCallScope.runWithContexts(principal, rContext, action);
     }
 
+    /** Fixture provisioning uses the explicit framework system policy, never implicit admin. */
+    private <T> T asFixtureSystem(Supplier<T> action) {
+        return SecurityCallScope.runWithContexts(baseSecurityUtils.getSystemPrincipalContext(),
+            baseSecurityUtils.getSystemSecurityResourceContext(), action);
+    }
+
     private <T> T anonymous(Supplier<T> action) {
         PrincipalContext anonymous = SecurityCallScope.anonymous(realm, testUtils.getTestDataDomain(), envConfigUtils.getAnonymousUserId());
         return SecurityCallScope.runWithContexts(anonymous, rContext, action);
@@ -1332,7 +1350,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
     }
 
     private void setRealmAccess(String userId, List<String> authorizedRealms, String realmRegEx) {
-        as(pContext, () -> {
+        asFixtureSystem( () -> {
             CredentialUserIdPassword credential = credentialRepo.findByUserId(userId, envConfigUtils.getSystemRealm(), true).orElseThrow();
             List<CredentialUserIdPassword.RealmEntry> entries = new ArrayList<>();
             if (authorizedRealms != null) {
@@ -1350,7 +1368,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
     }
 
     private void writeAssignment(String userId, String assignmentRealm, List<String> roles) {
-        as(pContext, () -> {
+        asFixtureSystem( () -> {
             UserRealmRole assignment = realmMembershipService.realmsForUser(userId).stream()
                 .filter(candidate -> assignmentRealm.equals(candidate.getRealmRefName()))
                 .findFirst()
@@ -1404,7 +1422,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
     }
 
     private void createAccount(String userId, Set<String> roles, com.e2eq.framework.model.security.DomainContext domainContext) {
-        as(pContext, () -> authProviderFactory.getUserManager()
+        asFixtureSystem( () -> authProviderFactory.getUserManager()
             .createUser(userId, PASSWORD, false, roles, domainContext));
     }
 

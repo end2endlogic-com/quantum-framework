@@ -152,10 +152,14 @@ final class RuleWriteFilterGuard {
                 ruleName != null ? " (rule '" + ruleName + "')" : "",
                 reason);
         Log.warn(message);
-        if (response != null) {
-            response.setFinalEffect(RuleEffect.DENY);
+        // checkRules may return a cached object shared by subsequent row checks.
+        SecurityCheckResponse denial = response == null ? null : new SecurityCheckResponse(response);
+        if (denial != null) {
+            denial.setFinalEffect(RuleEffect.DENY);
+            denial.setDecision("DENY");
+            denial.setReason(reason);
         }
-        return new SecurityCheckException(response, message);
+        return new SecurityCheckException(denial, message);
     }
 
     private static String describe(DataDomain dd) {

@@ -122,7 +122,13 @@ public class PermissionResource {
               .withRoles(roles.toArray(new String[0]))
               .withScope(caller.getScope() != null ? caller.getScope() : "AUTHENTICATED")
               .build();
-      String applicationId = accessInviteService.policyApplicationId(platformRealm);
+      String applicationId;
+      try {
+         applicationId = accessInviteService.policyApplicationId(platformRealm);
+      } catch (jakarta.ws.rs.ForbiddenException unownedRealm) {
+         return false;
+      }
+      platform.setApplicationId(applicationId);
       ResourceContext inspect = new ResourceContext.Builder()
               .withRealm(platformRealm)
               .withApplicationId(applicationId)

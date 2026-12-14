@@ -31,6 +31,34 @@ public class SecurityCheckResponse {
       // that actually come from UserGroups or the access token.
    }
 
+   /** Copies decision metadata for a row-specific result without changing a cached decision. */
+   public SecurityCheckResponse(SecurityCheckResponse source) {
+      this.principalContext = source.principalContext;
+      this.resourceContext = source.resourceContext;
+      this.roleAssignments = source.roleAssignments == null ? null : new ArrayList<>(source.roleAssignments);
+      this.matchEvents = source.matchEvents == null ? null : new ArrayList<>(source.matchEvents);
+      this.applicableSecurityURIs = source.applicableSecurityURIs == null ? null : new ArrayList<>(source.applicableSecurityURIs);
+      this.evaluatedRules = source.evaluatedRules == null ? null : new ArrayList<>(source.evaluatedRules);
+      this.matchedRuleResults = source.matchedRuleResults == null ? null : new ArrayList<>(source.matchedRuleResults);
+      this.finalEffect = source.finalEffect;
+      this.baselineRef = source.baselineRef;
+      this.reason = source.reason;
+      this.decidedBy = source.decidedBy;
+      this.decision = source.decision;
+      this.decisionScope = source.decisionScope;
+      this.evalModeUsed = source.evalModeUsed;
+      this.scopedConstraintsPresent = source.scopedConstraintsPresent;
+      this.scopedConstraints = source.scopedConstraints == null ? null : new ArrayList<>(source.scopedConstraints);
+      this.naLabel = source.naLabel;
+      this.winningRuleName = source.winningRuleName;
+      this.winningRulePriority = source.winningRulePriority;
+      this.winningRuleFinal = source.winningRuleFinal;
+      this.filterConstraintsPresent = source.filterConstraintsPresent;
+      this.filterConstraints = source.filterConstraints == null ? null : new ArrayList<>(source.filterConstraints);
+      this.excludedFields = source.excludedFields == null ? null : new ArrayList<>(source.excludedFields);
+      this.notApplicable = source.notApplicable == null ? null : new ArrayList<>(source.notApplicable);
+   }
+
    protected PrincipalContext principalContext;
    protected ResourceContext resourceContext;
    // Structured mapping from roles to their assignment sources (usergroup, idp, credential)
