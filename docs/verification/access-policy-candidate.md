@@ -196,7 +196,8 @@ review, not live-verified promotions. The new API command is not implemented in 
 
 ## Commit outcome
 
-Round 2 staging was refused: `fatal: Unable to create
+This session's staging was refused: `fatal: Unable to create
 framework/.git/worktrees/access-policy-gates/index.lock: Operation not permitted`.
-No Round 2 commit SHA exists. Changes remain **unstaged**, including new untracked source/test
-files, for Claude to commit. BRIEF.md was never included in the staging paths. No push attempted.
+The orchestrating Claude session subsequently created checkpoint **b5003311** while this run
+was still active. This report's checkpoint update remains unstaged for Claude; this session
+created no commit. BRIEF.md was excluded from the staging paths. No push attempted.
