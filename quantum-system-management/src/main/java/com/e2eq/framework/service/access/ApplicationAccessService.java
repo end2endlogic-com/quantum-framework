@@ -39,7 +39,7 @@ import java.util.function.Supplier;
  * platform (the system principal) may name another for a write, and the install list names another
  * only where policy allows the caller to list that realm ({@link #listInstalls(String, String, String, String)}).
  * Who may write is decided by the existing
- * administrator definitions ({@link AccessInviteService#administrativeAuthority}) and each role's
+ * administrator definitions ({@link AccessInviteService#bindingAuthority}) and each role's
  * {@code grantableBy}; the records' own rules are applied by their repositories on every save.
  * Installs and uninstalls need the platform or a realm administrator of the tenant, with one
  * narrow exception: an application's own service identity may install and uninstall that same
@@ -570,7 +570,7 @@ public class ApplicationAccessService {
          // Only the platform has authority independent of tenants.
          return isPlatform() ? Authority.PLATFORM : Authority.NONE;
       }
-      return accessInviteService.administrativeAuthority(realm, tenants);
+      return accessInviteService.bindingAuthority(realm, tenants);
    }
 
    /** The platform is the framework's system principal, by the one definition invites use. */

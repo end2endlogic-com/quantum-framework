@@ -22,7 +22,6 @@ import com.e2eq.framework.system.membership.RealmMembershipService;
 import com.e2eq.framework.system.remote.ControlPlaneException;
 import io.quarkus.arc.properties.IfBuildProperty;
 import io.quarkus.logging.Log;
-import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
@@ -53,7 +52,6 @@ import java.util.function.Predicate;
  * active realm.
  */
 @Path("/security/user-realm-roles")
-@RolesAllowed({ "admin", "system" })
 @Tag(name = "security", description = "Operations related to security")
 @IfBuildProperty(name = "quantum.system-rest.enabled", stringValue = "true", enableIfMissing = true)
 public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealmRoleRepo> {

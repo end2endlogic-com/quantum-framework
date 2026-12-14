@@ -179,7 +179,7 @@ public class PermissionResource {
       if (platformPolicyAllowsInspection(caller)) {
          return;
       }
-      if (accessInviteService.mayInspectPermissions(realm, identity, tenant)) {
+      if (accessInviteService.policyAllowsPermissionInspection(realm, identity, tenant)) {
          return;
       }
       throw new ApplicationAccessException(ApplicationAccessException.Code.PERMISSION_INSPECTION_FORBIDDEN,

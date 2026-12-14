@@ -18,7 +18,7 @@ class PermissionResourceAuthorizationTest {
     @Vetoed
     static class NoAdministrativeAuthority extends AccessInviteService {
         @Override
-        public boolean mayInspectPermissions(String realm, String user, String tenant) {
+        public boolean policyAllowsPermissionInspection(String realm, String user, String tenant) {
             return false;
         }
 

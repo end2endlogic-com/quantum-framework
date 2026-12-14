@@ -3087,3 +3087,16 @@ Cross‑references:
 - Ontology usage and hasEdge: see xref:{doc-root}/user-guide/permissions.adoc#ontology-permissions[Ontology in Permission Rules].
 - Label SPI and hasLabel: see xref:{doc-root}/user-guide/permissions.adoc#label-resolution-spi[Label resolution SPI].
 - AccessListResolver for list variables in filters: see "AccessListResolvers (SPI) for list-based access" above.
+
+=== Access management policy candidate (not accepted)
+
+The current worktree routes member listing and invite management through
+`RuleContext`. Membership tenant filters use `authorizedTenantIds`, because
+membership rows may be stored in a catalog partition whose `dataDomain.tenantId`
+is not the target tenant. Member reads remain constrained by `realmRefName`.
+The candidate removes the access-resource role annotations and the
+`quantum.access-invites.membership-admin-roles`/`create-roles` management gates.
+This work is not yet accepted: SYSTEM account handling, remaining grant checks,
+policy priority compatibility and database-backed endpoint checks remain open.
+See `docs/verification/access-policy-candidate.md` in the repository for exact
+verification, migration-inventory limitations and the blocked acceptance checks.

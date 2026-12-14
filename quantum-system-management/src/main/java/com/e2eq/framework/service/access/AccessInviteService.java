@@ -81,6 +81,9 @@ public class AccessInviteService {
     private static final Pattern CONCRETE_REALM = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]*");
 
     @Inject
+    com.e2eq.framework.security.runtime.RuleContext ruleContext;
+
+    @Inject
     AccessInviteRepo inviteRepo;
 
     @Inject
@@ -126,23 +129,6 @@ public class AccessInviteService {
      */
     @ConfigProperty(name = "quantum.access-invites.return-token")
     Optional<Boolean> returnTokenToInviter;
-
-    /**
-     * Realm-scoped roles that make a caller a membership administrator of its own tenant: it may
-     * list, read, resend and revoke the invites of the tenant its verified token is for (and, in a
-     * pooled realm, that its realm assignment authorizes), and list that tenant's members. Only a
-     * role in the caller's {@link UserRealmRole} for the realm counts; flat credential roles reach
-     * every realm and do not. Unset or empty (default): no membership administrators.
-     */
-    @ConfigProperty(name = "quantum.access-invites.membership-admin-roles")
-    Optional<List<String>> membershipAdminRoles;
-
-    /**
-     * Realm-scoped roles a caller needs to create an invite, besides realm administrators and the
-     * system principal. Unset or empty (default): any caller that can access the realm may invite.
-     */
-    @ConfigProperty(name = "quantum.access-invites.create-roles")
-    Optional<List<String>> createRoles;
 
     /** The issuer's own application: the vocabulary application its identity records belong to. */
     static final String DEFAULT_ISSUER_APPLICATION_ID = "quantum-system";
@@ -210,7 +196,7 @@ public class AccessInviteService {
                 throw failure(Code.INVALID_REQUEST, "External invites cannot grant roles.");
             }
         } else {
-            requireCreateRole(caller, realm);
+            requirePolicy(realm, "SECURITY", "ACCESS_INVITE", "CREATE");
         }
 
         String normalizedEmail = normalize(request.getEmail());
@@ -239,7 +225,7 @@ public class AccessInviteService {
             caller,
             callerUserId,
             isSystemPrincipal(caller),
-            isRealmAdministrator(caller, realm),
+            policyAllowsInviteCreation(caller, realm),
             activeAssignment(callerUserId, realm).orElse(null),
             scope,
             request
@@ -287,6 +273,7 @@ public class AccessInviteService {
             .dataDomain(recordDataDomain != null ? recordDataDomain : buildDataDomain(inviterUserId))
             .build();
 
+        enforcePolicyRow(requirePolicy(realm, "SECURITY", "ACCESS_INVITE", "CREATE"), invite);
         invite = inviteRepo.save(inviteRealm, invite);
         try {
             for (AccessInviteNotificationService notificationService : notificationServices) {
@@ -313,125 +300,75 @@ public class AccessInviteService {
      * the invites it created. Tokens are never included.
      */
     public List<AccessInviteResponse> listInvites(String realm) {
-        PrincipalContext caller = requireCaller();
-        InviteManagement management = inviteManagement(caller, realm);
-        String callerUserId = normalize(caller.getUserId());
-        return inviteRepo.getAllListIgnoreRules(realm).stream()
-            .filter(invite -> (callerUserId != null && callerUserId.equalsIgnoreCase(invite.getInvitedByUserId()))
-                || management.mayManage(invite))
-            .map(invite -> toResponse(invite, null))
-            .toList();
-    }
-
-    /**
-     * What a caller may administer among a realm's invites. In a dedicated realm a realm
-     * administrator manages every invite. In a pooled realm (several tenants) realm-scoped admin
-     * roles do not cross tenants: an administrator manages only invites whose scope tenant its own
-     * realm assignment authorizes; an invite with no recorded scope only the system principal
-     * manages. A membership administrator (see {@link #membershipAdminRoles}) manages only invites
-     * whose scope tenant is the tenant of the request. In a pooled realm its assignment must also
-     * authorize exactly that one tenant: realm roles apply in every tenant an assignment
-     * authorizes, so a role held by someone in several tenants cannot say which one it was
-     * granted for, and it grants nothing (see {@link #soleTenant}). The system principal manages
-     * everything.
-     */
-    private record InviteManagement(boolean systemPrincipal, boolean admin, boolean membershipAdmin, boolean pooled,
-                                    UserRealmRole assignment, String tokenTenant) {
-        boolean mayManage(AccessInvite invite) {
-            String tenant = invite.getScope() == null || invite.getScope().getDataDomain() == null
-                ? null : invite.getScope().getDataDomain().getTenantId();
-            if (!systemPrincipal && admin && !pooled) {
-                return true;
-            }
-            return mayManageTenant(tenant);
-        }
-
-        boolean mayManageTenant(String tenant) {
-            if (systemPrincipal) {
-                return true;
-            }
-            String normalized = tenant == null || tenant.isBlank() ? null : tenant.trim();
-            if (admin) {
-                if (!pooled) {
-                    return true;
-                }
-                if (normalized != null && com.e2eq.framework.model.auth.AccessibleTenantResolver.isAuthorized(assignment, normalized)) {
-                    return true;
-                }
-            }
-            if (!membershipAdmin || normalized == null || !normalized.equals(tokenTenant)) {
-                return false;
-            }
-            return !pooled || normalized.equals(soleTenant(assignment));
+        ResourceContext resource = requirePolicy(realm, "SECURITY", "ACCESS_INVITE", "LIST");
+        try (var scope = SecurityCallScope.openResourceOnly(resource)) {
+            return inviteRepo.getAllList(realm).stream().map(invite -> toResponse(invite, null)).toList();
         }
     }
 
-    /**
-     * The caller's administrative authority over {@code tenants} of {@code realm}, by the same rules
-     * invite management uses: the system principal is the platform; a realm administrator manages
-     * every tenant of a dedicated realm and, in a pooled realm, the tenants its own assignment
-     * authorizes; a membership administrator manages only the tenant of its request, and in a pooled
-     * realm only when that is its one tenant. Every tenant must be manageable, otherwise
-     * {@code NONE}. Application bindings and installs use this to apply each role's
-     * {@code grantableBy}.
-     */
-    public com.e2eq.framework.model.security.ApplicationBindingValidator.Authority administrativeAuthority(
+    /** Policy authority for application binding rows; tenant limits are evaluated by RuleContext. */
+    public com.e2eq.framework.model.security.ApplicationBindingValidator.Authority bindingAuthority(
             String realm, java.util.Collection<String> tenants) {
-        com.e2eq.framework.model.security.ApplicationBindingValidator.Authority none =
-            com.e2eq.framework.model.security.ApplicationBindingValidator.Authority.NONE;
-        PrincipalContext caller = SecurityContext.getPrincipalContext().orElse(null);
-        if (caller == null || authenticatedUserId(caller) == null || normalize(realm) == null) {
-            return none;
-        }
-        InviteManagement management = inviteManagement(caller, realm);
-        if (management.systemPrincipal()) {
+        if (callerIsSystemPrincipal()) {
             return com.e2eq.framework.model.security.ApplicationBindingValidator.Authority.PLATFORM;
         }
-        List<String> named = tenants == null ? List.of()
-            : tenants.stream().map(AccessInviteService::trimToNull).filter(java.util.Objects::nonNull).toList();
-        if (named.isEmpty() || !named.stream().allMatch(management::mayManageTenant)) {
-            return none;
-        }
-        if (management.admin()) {
+        try {
+            ResourceContext resource = requirePolicy(realm, "SECURITY", "USER_APP_ROLE", "UPDATE");
+            for (String tenant : tenants) {
+                var row = new com.e2eq.framework.model.security.UserAppRole();
+                row.setRealmRefName(realm);
+                row.setTenantIds(List.of(tenant));
+                row.setDataDomain(requireCaller().getDataDomain());
+                enforcePolicyRow(resource, row);
+            }
             return com.e2eq.framework.model.security.ApplicationBindingValidator.Authority.REALM_ADMIN;
+        } catch (jakarta.ws.rs.ForbiddenException | com.e2eq.framework.model.securityrules.SecurityCheckException denied) {
+            return com.e2eq.framework.model.security.ApplicationBindingValidator.Authority.NONE;
         }
-        if (management.membershipAdmin()) {
-            return com.e2eq.framework.model.security.ApplicationBindingValidator.Authority.TENANT_ADMIN;
-        }
-        return none;
     }
 
-    /**
-     * Permission diagnostics expose the subject's complete roles, not a tenant-filtered projection.
-     * Qualify the caller before reading target membership metadata, and require authority over
-     * every target tenant in a pooled realm. Unknown or regex-only target scope fails closed.
-     * No target credential, profile or group is read to make this decision.
-     */
-    public boolean mayInspectPermissions(String realm, String userId, String requestedTenant) {
-        PrincipalContext caller = SecurityContext.getPrincipalContext().orElse(null);
-        if (caller == null || authenticatedUserId(caller) == null || normalize(realm) == null) {
-            return false;
-        }
-        InviteManagement management = inviteManagement(caller, realm);
-        if (management.systemPrincipal()) {
-            return true;
-        }
-        if (!management.admin()) {
-            return false;
-        }
-        if (!management.pooled()) {
-            return true;
-        }
-        if (requestedTenant != null && !management.mayManageTenant(requestedTenant)) {
-            return false;
-        }
-        return assignment(userId, realm).map(target -> {
-            if (trimToNull(target.getAuthorizedTenantRegEx()) != null
-                || target.getAuthorizedTenantIds() == null || target.getAuthorizedTenantIds().isEmpty()) {
-                return false;
+    /** Inspection uses the target membership as the policy's row, including authorizedTenantIds. */
+    public boolean policyAllowsPermissionInspection(String realm, String userId, String requestedTenant) {
+        try {
+            ResourceContext resource = requirePolicy(realm, "system", "permission", "inspect");
+            try (var scope = SecurityCallScope.openResourceOnly(resource)) {
+                var filters = new ArrayList<dev.morphia.query.filters.Filter>();
+                filters.add(Filters.eq("realmRefName", realm));
+                filters.add(Filters.eq("userId", userId));
+                if (requestedTenant != null) filters.add(Filters.eq("authorizedTenantIds", requestedTenant));
+                return !userRealmRoleRepo.getList(systemRealm(), 0, 1, filters, null).isEmpty();
             }
-            return target.getAuthorizedTenantIds().stream().allMatch(management::mayManageTenant);
-        }).orElse(false);
+        } catch (jakarta.ws.rs.ForbiddenException denied) {
+            return false;
+        }
+    }
+
+    private ResourceContext requirePolicy(String realm, String area, String domain, String action) {
+        PrincipalContext caller = requireCaller();
+        if (!isSystemPrincipal(caller) && !java.util.Objects.equals(realm, caller.getDefaultRealm())) {
+            throw new jakarta.ws.rs.ForbiddenException("Select the target realm before accessing it.");
+        }
+        ResourceContext resource = new ResourceContext.Builder().withRealm(realm)
+            .withApplicationId(caller.getApplicationId()).withArea(area).withFunctionalDomain(domain)
+            .withAction(action).build();
+        if (!isSystemPrincipal(caller)) {
+            var decision = ruleContext.checkRules(caller, resource);
+            if (decision == null || decision.getFinalEffect() != com.e2eq.framework.model.securityrules.RuleEffect.ALLOW) {
+                throw new jakarta.ws.rs.ForbiddenException("Policy denies " + domain + "/" + action);
+            }
+        }
+        return resource;
+    }
+
+    private void enforcePolicyRow(ResourceContext resource, com.e2eq.framework.model.persistent.base.UnversionedBaseModel row) {
+        PrincipalContext caller = requireCaller();
+        if (!isSystemPrincipal(caller)) {
+            var decision = ruleContext.checkRules(caller, resource);
+            if (decision == null || decision.getFinalEffect() != com.e2eq.framework.model.securityrules.RuleEffect.ALLOW) {
+                throw new jakarta.ws.rs.ForbiddenException("Policy denies this operation.");
+            }
+            ruleContext.enforceWriteFilters(caller, resource, decision, row);
+        }
     }
 
     /**
@@ -469,18 +406,6 @@ public class AccessInviteService {
             .isPresent();
     }
 
-    private InviteManagement inviteManagement(PrincipalContext caller, String realm) {
-        boolean system = isSystemPrincipal(caller);
-        boolean admin = isRealmAdministrator(caller, realm);
-        boolean membershipAdmin = !system && isMembershipAdministrator(caller, realm);
-        boolean pooled = registeredRealm(realm).map(InviteAcceptancePolicies::pooled).orElse(true);
-        UserRealmRole assignment = !system && ((admin && pooled) || membershipAdmin)
-            ? activeAssignment(authenticatedUserId(caller), realm).orElse(null)
-            : null;
-        String tokenTenant = caller.getDataDomain() == null ? null : trimToNull(caller.getDataDomain().getTenantId());
-        return new InviteManagement(system, admin, membershipAdmin, pooled, assignment, tokenTenant);
-    }
-
     /**
      * The members of one tenant of {@code realm}, whatever their status. In a pooled realm a member
      * is an assignment that names the tenant in its authorizedTenantIds; an assignment that reaches
@@ -493,24 +418,15 @@ public class AccessInviteService {
     public List<AccessMemberResponse> listTenantMembers(String realm, String tenantId) {
         PrincipalContext caller = requireCaller();
         String tenant = trimToNull(tenantId);
-        if (tenant == null && caller.getDataDomain() != null) {
-            tenant = trimToNull(caller.getDataDomain().getTenantId());
-        }
-        if (tenant == null) {
-            throw failure(Code.INVALID_REQUEST, "A tenant is required to list its members.");
-        }
-        if (!inviteManagement(caller, realm).mayManageTenant(tenant)) {
-            Log.warnf(
-                "access-members.list.refused reason=not-tenant-administrator realm=%s tenant=%s caller=%s",
-                sanitizeForLog(realm), sanitizeForLog(tenant), sanitizeForLog(authenticatedUserId(caller))
-            );
-            throw failure(Code.INVITE_NOT_AUTHORIZED, "Only an administrator of this tenant can list its members.");
-        }
+        ResourceContext resource = requirePolicy(realm, "SECURITY", "USER_REALM_ROLE", "LIST");
         String listed = tenant;
-        boolean pooled = registeredRealm(realm).map(InviteAcceptancePolicies::pooled).orElse(true);
-        List<UserRealmRole> assignments = inSystemScope(() -> pooled
-            ? userRealmRoleRepo.findByRealmRefNameAndAuthorizedTenantWithIgnoreRules(realm, listed, systemRealm())
-            : userRealmRoleRepo.findByRealmRefNameWithIgnoreRules(realm, systemRealm()));
+        List<UserRealmRole> assignments;
+        try (var scope = SecurityCallScope.openResourceOnly(resource)) {
+            var filters = new ArrayList<dev.morphia.query.filters.Filter>();
+            filters.add(Filters.eq("realmRefName", realm));
+            if (listed != null) filters.add(Filters.eq("authorizedTenantIds", listed));
+            assignments = userRealmRoleRepo.getList(systemRealm(), 0, 0, filters, null);
+        }
         Map<String, String> accountTypes = memberAccountTypes(assignments);
         return assignments.stream()
             .map(assignment -> AccessMemberResponse.builder()
@@ -1341,111 +1257,25 @@ public class AccessInviteService {
         }
     }
 
-    /** The system principal, or a caller that can access {@code realm} and holds {@code admin} there. */
-    private boolean isRealmAdministrator(PrincipalContext caller, String realm) {
-        if (isSystemPrincipal(caller)) {
+    /** The acceptance-policy SPI retains its boolean contract; its authority now comes from policy. */
+    private boolean policyAllowsInviteCreation(PrincipalContext caller, String realm) {
+        try {
+            requirePolicy(realm, "SECURITY", "ACCESS_INVITE", "CREATE");
             return true;
-        }
-        return credentialOf(authenticatedUserId(caller))
-            .filter(credential -> credentialCanAccessRealm(credential, realm))
-            .map(credential -> rolesInRealm(credential, realm).contains(ADMIN_ROLE))
-            .orElse(false);
-    }
-
-    /**
-     * A caller that can access {@code realm} and holds a configured membership-admin role in its
-     * active realm assignment there. Flat credential roles do not count.
-     */
-    private boolean isMembershipAdministrator(PrincipalContext caller, String realm) {
-        return holdsRealmAssignmentRole(caller, realm, membershipAdminRoles);
-    }
-
-    private boolean holdsRealmAssignmentRole(PrincipalContext caller, String realm, Optional<List<String>> configured) {
-        Set<String> wanted = new LinkedHashSet<>();
-        if (configured != null && configured.isPresent()) {
-            addNormalized(wanted, configured.get());
-        }
-        wanted.remove(SYSTEM_ROLE);
-        if (wanted.isEmpty()) {
+        } catch (jakarta.ws.rs.ForbiddenException denied) {
             return false;
         }
-        String userId = authenticatedUserId(caller);
-        boolean accessible = credentialOf(userId).filter(credential -> credentialCanAccessRealm(credential, realm)).isPresent();
-        if (!accessible) {
-            return false;
-        }
-        // Only an active assignment counts: an invited or suspended one grants none of these roles.
-        Set<String> held = new LinkedHashSet<>();
-        assignment(userId, realm)
-            .filter(assignment -> assignment.getStatus() == null || UserRealmRole.STATUS_ACTIVE.equals(assignment.getStatus()))
-            .ifPresent(assignment -> addNormalized(held, assignment.getRoles()));
-        return held.stream().anyMatch(wanted::contains);
-    }
-
-    /**
-     * The one tenant an assignment authorizes, or null when it authorizes none, several, or any
-     * through authorizedTenantRegEx. A pooled-realm role is tied to a tenant only through this.
-     */
-    static String soleTenant(UserRealmRole assignment) {
-        if (assignment == null || trimToNull(assignment.getAuthorizedTenantRegEx()) != null
-            || assignment.getAuthorizedTenantIds() == null) {
-            return null;
-        }
-        Set<String> tenants = new LinkedHashSet<>();
-        for (String id : assignment.getAuthorizedTenantIds()) {
-            String tenant = trimToNull(id);
-            if (tenant != null) {
-                tenants.add(tenant);
-            }
-        }
-        return tenants.size() == 1 ? tenants.iterator().next() : null;
-    }
-
-    /**
-     * When create roles are configured, the caller needs one of them in its realm assignment, or
-     * must be a realm administrator or the system principal. In a pooled realm a create role
-     * counts only for the one tenant its assignment authorizes, and only in a request for it.
-     */
-    private void requireCreateRole(PrincipalContext caller, String realm) {
-        Set<String> configured = new LinkedHashSet<>();
-        if (createRoles != null && createRoles.isPresent()) {
-            addNormalized(configured, createRoles.get());
-        }
-        if (configured.isEmpty() || isSystemPrincipal(caller) || isRealmAdministrator(caller, realm)
-            || (holdsRealmAssignmentRole(caller, realm, createRoles) && createRoleAppliesToRequestTenant(caller, realm))) {
-            return;
-        }
-        Log.warnf(
-            "access-invite.create.refused reason=create-role-required realm=%s inviter=%s",
-            sanitizeForLog(realm), sanitizeForLog(authenticatedUserId(caller))
-        );
-        throw failure(Code.INVITE_NOT_AUTHORIZED, "You are not allowed to invite users into this realm.");
-    }
-
-    private boolean createRoleAppliesToRequestTenant(PrincipalContext caller, String realm) {
-        boolean pooled = registeredRealm(realm).map(InviteAcceptancePolicies::pooled).orElse(true);
-        if (!pooled) {
-            return true;
-        }
-        String requestTenant = caller.getDataDomain() == null ? null : trimToNull(caller.getDataDomain().getTenantId());
-        return requestTenant != null
-            && requestTenant.equals(soleTenant(activeAssignment(authenticatedUserId(caller), realm).orElse(null)));
     }
 
     /** Loads an invite the caller may manage: the caller created it, or administers the realm. */
     private AccessInvite requireManageableInvite(String realm, String refName, String operation) {
-        PrincipalContext caller = requireCaller();
-        AccessInvite invite = inviteRepo.findByRefNameIgnoreRules(realm, refName)
-            .orElseThrow(() -> failure(Code.INVITE_NOT_FOUND, "Invite not found: " + refName));
-        String callerUserId = normalize(caller.getUserId());
-        boolean inviter = callerUserId != null && callerUserId.equalsIgnoreCase(invite.getInvitedByUserId());
-        if (!inviter && !inviteManagement(caller, realm).mayManage(invite)) {
-            Log.warnf(
-                "access-invite.%s.refused reason=not-inviter realm=%s invite=%s caller=%s",
-                operation, realm, invite.getRefName(), sanitizeForLog(callerUserId)
-            );
-            throw failure(Code.INVITE_NOT_AUTHORIZED, "Only the inviter or an administrator of its tenant can " + operation + " this invite.");
+        ResourceContext resource = requirePolicy(realm, "SECURITY", "ACCESS_INVITE", operation.toUpperCase(Locale.ROOT));
+        AccessInvite invite;
+        try (var scope = SecurityCallScope.openResourceOnly(resource)) {
+            invite = inviteRepo.findByRefName(refName, realm)
+                .orElseThrow(() -> failure(Code.INVITE_NOT_FOUND, "Invite not found: " + refName));
         }
+        enforcePolicyRow(resource, invite);
         return invite;
     }
 
