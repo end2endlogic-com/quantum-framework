@@ -15,6 +15,7 @@ import static org.mockito.ArgumentMatchers.*;
 class AccessMemberPolicyTest {
     @Test void denialStopsBeforeMembershipRead() {
         AccessInviteService service = new AccessInviteService();
+        service.systemPrincipalAuthority = mock(SystemPrincipalAuthority.class);
         service.ruleContext = mock(RuleContext.class);
         service.userRealmRoleRepo = mock(UserRealmRoleRepo.class);
         service.securityUtils = mock(SecurityUtils.class);

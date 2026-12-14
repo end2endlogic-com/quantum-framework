@@ -25,6 +25,7 @@ class ExternalInviteKindTest {
     @BeforeEach
     void setUp() {
         service = new AccessInviteService();
+        service.systemPrincipalAuthority = org.mockito.Mockito.mock(SystemPrincipalAuthority.class);
         service.quantumModeConfig = QuantumModeConfig.of("embedded", Optional.empty());
         service.userRealmRoleRepo = mock(UserRealmRoleRepo.class);
         service.realmMembershipService = mock(RealmMembershipService.class);

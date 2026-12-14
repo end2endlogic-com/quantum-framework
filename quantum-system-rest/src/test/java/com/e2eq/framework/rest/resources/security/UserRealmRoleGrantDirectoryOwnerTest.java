@@ -97,6 +97,13 @@ class UserRealmRoleGrantDirectoryOwnerTest {
 
     private static UserRealmRoleResource resource(RealmMembershipService owner) {
         UserRealmRoleResource resource = new UserRealmRoleResource(null);
+        resource.accessPolicies = new com.e2eq.framework.service.access.AccessInviteService() {
+            @Override public com.e2eq.framework.model.securityrules.ResourceContext requirePolicy(String realm, String area, String domain, String action) {
+                return new com.e2eq.framework.model.securityrules.ResourceContext.Builder().withRealm(realm).withArea(area).withFunctionalDomain(domain).withAction(action).build();
+            }
+            @Override public void enforcePolicyRow(com.e2eq.framework.model.securityrules.ResourceContext resource,
+                    com.e2eq.framework.model.persistent.base.UnversionedBaseModel row) { }
+        };
         resource.realmMembershipService = owner;
         return resource;
     }

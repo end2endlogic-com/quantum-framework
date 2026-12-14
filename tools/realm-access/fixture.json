@@ -1,1 +1,0 @@
-{"memberships":[{"userId":"admin-a","realmRefName":"realm-a","roles":["admin"],"authorizedTenantIds":[]}],"realms":[{"refName":"realm-a","tenancyMode":"SINGLE_TENANT","domainContext":{"tenantId":"tenant-a"}}]}

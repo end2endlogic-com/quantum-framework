@@ -101,12 +101,14 @@ class AccessInvitePooledRealmTest extends BaseRepoTest {
     @Inject
     com.e2eq.framework.util.SecurityUtils securityUtils;
 
+    private RealmAccessPolicyFixture policies;
     private String suffix;
     private final List<String> userIds = new ArrayList<>();
     private static final List<String> REALMS = List.of(POOLED, POOLED_OTHER, SHARED_SINGLE);
 
     @BeforeEach
     void setUp() {
+        policies = new RealmAccessPolicyFixture(ruleContext);
         suffix = UUID.randomUUID().toString().substring(0, 8);
         registerPooledRealm(POOLED);
         registerPooledRealm(POOLED_OTHER);
@@ -114,6 +116,7 @@ class AccessInvitePooledRealmTest extends BaseRepoTest {
 
     @AfterEach
     void tearDown() {
+        policies.close();
         String systemRealm = envConfigUtils.getSystemRealm();
         for (String userId : userIds) {
             morphiaDataStoreWrapper.getDataStore(systemRealm).find(CredentialUserIdPassword.class)
@@ -256,10 +259,13 @@ class AccessInvitePooledRealmTest extends BaseRepoTest {
     // ---- entitlement ----------------------------------------------------------------------
 
     @Test
-    void inviterNotAuthorizedForTheTenantCannotInviteIntoIt() {
+    void createUsesResolvedTenantPolicyAndAcceptanceStillChecksDelegation() {
         String inviter = member("inviter-only-a", TENANT_A, List.of("viewer"));
-        assertRefused(Code.INVITE_SCOPE_NOT_AUTHORIZED,
-            () -> create(POOLED, inviterIn(POOLED, inviter, partition(TENANT_B, 0)), request(user("x"), "viewer")));
+        String invitee = user("x");
+        // This direct service fixture supplies an admitted admin context in B. Admission of
+        // that context belongs to the principal resolver, not an invite management classifier.
+        var invite = create(POOLED, inviterIn(POOLED, inviter, partition(TENANT_B, 0)), request(invitee, "viewer"));
+        assertRefused(Code.INVITE_SCOPE_NOT_AUTHORIZED, () -> acceptAnonymously(POOLED, invite, invitee));
     }
 
     @Test
@@ -511,9 +517,9 @@ class AccessInvitePooledRealmTest extends BaseRepoTest {
         List<String> listed = as(asAdminA, () -> inviteService.listInvites(POOLED)).stream().map(AccessInviteResponse::getRefName).toList();
         assertTrue(listed.contains(inviteA.getRefName()));
         assertTrue(!listed.contains(inviteB.getRefName()), "another tenant's invites are not listed");
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(asAdminA, () -> inviteService.getInvite(POOLED, inviteB.getRefName())));
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(asAdminA, () -> inviteService.resendInvite(POOLED, inviteB.getRefName(), null)));
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(asAdminA, () -> inviteService.revokeInvite(POOLED, inviteB.getRefName())));
+        assertRefused(Code.INVITE_NOT_FOUND, () -> as(asAdminA, () -> inviteService.getInvite(POOLED, inviteB.getRefName())));
+        assertRefused(Code.INVITE_NOT_FOUND, () -> as(asAdminA, () -> inviteService.resendInvite(POOLED, inviteB.getRefName(), null)));
+        assertRefused(Code.INVITE_NOT_FOUND, () -> as(asAdminA, () -> inviteService.revokeInvite(POOLED, inviteB.getRefName())));
         assertEquals(inviteA.getRefName(), as(asAdminA, () -> inviteService.getInvite(POOLED, inviteA.getRefName())).getRefName());
     }
 

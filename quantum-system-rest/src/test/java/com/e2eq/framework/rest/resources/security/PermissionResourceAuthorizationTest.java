@@ -23,6 +23,9 @@ class PermissionResourceAuthorizationTest {
         }
 
         @Override
+        public boolean callerIsSystemPrincipal() { return false; }
+
+        @Override
         public java.util.Set<String> platformRoles(PrincipalContext caller) {
             return java.util.Set.of();
         }

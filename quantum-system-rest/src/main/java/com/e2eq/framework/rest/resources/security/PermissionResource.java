@@ -109,6 +109,7 @@ public class PermissionResource {
       if (caller == null) {
          return false;
       }
+      if (accessInviteService.callerIsSystemPrincipal()) return true;
       Set<String> roles = accessInviteService.platformRoles(caller);
       if (roles.isEmpty()) {
          return false;

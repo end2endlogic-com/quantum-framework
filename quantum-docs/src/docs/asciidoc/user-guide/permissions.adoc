@@ -3100,3 +3100,29 @@ This work is not yet accepted: SYSTEM account handling, remaining grant checks,
 policy priority compatibility and database-backed endpoint checks remain open.
 See `docs/verification/access-policy-candidate.md` in the repository for exact
 verification, migration-inventory limitations and the blocked acceptance checks.
+
+
+=== Access-management policy candidate
+
+Access member lists use `SECURITY/USER_REALM_ROLE/LIST`. Membership rows live in
+the identity catalog; their `dataDomain.tenantId` is not membership tenancy.
+Tenant administration filters use `realmRefName:${defaultRealm} &&
+authorizedTenantIds:${pTenantId}`. Realm-wide membership access still filters
+`realmRefName:${defaultRealm}`. The optional tenant query narrows these results.
+An excluded row is absent, not an authorization probe. Assigned-users applies
+the same governed read before application-admission filtering.
+
+Invite management uses `SECURITY/ACCESS_INVITE` with the actual operation and
+filters over `scope.realmRefName` and `scope.dataDomain.tenantId`. Binding listing
+uses `SECURITY/USER_APP_ROLE/LIST`, not a write-authority proxy. Permission
+inspection uses `system/permission/inspect` over the target membership. The
+SYSTEM exception is defined once by `SystemPrincipalAuthority.isSystem`: the
+framework system principal or an authoritative credential with account type
+SYSTEM. Request metadata and a role string alone do not define that exception.
+Invite acceptance remains token-proved; role and application delegation limits
+are still checked against the inviter.
+
+These are candidate changes, not activated guarantees. Positive priorities do
+not override the built-in final admin rule at priority zero. See
+`docs/verification/access-policy-candidate.md` for the conflict, test coverage
+and the required operator-run database verification before activation.

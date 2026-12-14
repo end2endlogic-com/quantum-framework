@@ -105,12 +105,14 @@ class AccessInviteServiceTest extends BaseRepoTest {
     private String realm;
     /** A second, non-system realm the test inviters can be granted access to. */
     private String otherRealm;
+    private RealmAccessPolicyFixture policies;
     private String suffix;
     private final List<String> userIds = new ArrayList<>();
     private final List<String> inviteRefNames = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
+        policies = new RealmAccessPolicyFixture(ruleContext);
         realm = testUtils.getTestRealm();
         otherRealm = testUtils.getDefaultRealm();
         // Invites are only ever created into, and accepted from, registered realms.
@@ -126,6 +128,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
 
     @AfterEach
     void tearDown() {
+        policies.close();
         notifications.reset();
         String systemRealm = envConfigUtils.getSystemRealm();
         for (String userId : userIds) {
@@ -377,14 +380,14 @@ class AccessInviteServiceTest extends BaseRepoTest {
         String inviter = user("inviter");
         AccessInviteResponse invite = createInvite(inviter, user("rv"), null);
 
-        assertRefused(Code.INVITE_NOT_AUTHORIZED,
+        assertThrows(jakarta.ws.rs.ForbiddenException.class,
             () -> as(principal(user("other"), "user"), () -> inviteService.revokeInvite(realm, invite.getRefName())));
         assertEquals(AccessInvite.Status.PENDING, reload(invite).getStatus());
 
-        AccessInviteResponse revoked = as(principal(inviter, "user"), () -> inviteService.revokeInvite(realm, invite.getRefName()));
+        AccessInviteResponse revoked = as(principal(inviter, "admin", "user"), () -> inviteService.revokeInvite(realm, invite.getRefName()));
         assertEquals("REVOKED", revoked.getStatus());
         assertRefused(Code.INVITE_NOT_PENDING,
-            () -> as(principal(inviter, "user"), () -> inviteService.revokeInvite(realm, invite.getRefName())));
+            () -> as(principal(inviter, "admin", "user"), () -> inviteService.revokeInvite(realm, invite.getRefName())));
     }
 
     @Test
@@ -402,13 +405,12 @@ class AccessInviteServiceTest extends BaseRepoTest {
         String foreignAdmin = user("foreign-admin");
         createAccount(foreignAdmin, Set.of("admin", "user"), testUtils.getSystemDomainContext());
         AccessInviteResponse invite = createInvite(user("inviter"), user("xr"), null);
-        PrincipalContext caller = principal(foreignAdmin, "admin", "user");
+        PrincipalContext caller = principal(foreignAdmin, "user");
 
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(caller, () -> inviteService.revokeInvite(realm, invite.getRefName())));
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(caller, () -> inviteService.resendInvite(realm, invite.getRefName(), null)));
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(caller, () -> inviteService.getInvite(realm, invite.getRefName())));
-        assertTrue(as(caller, () -> inviteService.listInvites(realm)).stream()
-            .noneMatch(i -> invite.getRefName().equals(i.getRefName())));
+        assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> as(caller, () -> inviteService.revokeInvite(realm, invite.getRefName())));
+        assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> as(caller, () -> inviteService.resendInvite(realm, invite.getRefName(), null)));
+        assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> as(caller, () -> inviteService.getInvite(realm, invite.getRefName())));
+        assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> as(caller, () -> inviteService.listInvites(realm)));
         AccessInviteRequest escalate = new AccessInviteRequest();
         escalate.setEmail(user("xr-escalate"));
         escalate.setGrantedRoles(List.of("admin"));
@@ -461,7 +463,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
         AccessInviteResponse invite = createInvite(inviter, user("rs"), null);
         String hashBefore = reload(invite).getTokenHash();
 
-        assertRefused(Code.INVITE_NOT_AUTHORIZED,
+        assertThrows(jakarta.ws.rs.ForbiddenException.class,
             () -> as(principal(user("other"), "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null)));
         assertEquals(hashBefore, reload(invite).getTokenHash(), "a refused resend must not rotate the token");
     }
@@ -472,7 +474,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
         String invitee = user("rs-ok");
         AccessInviteResponse invite = createInvite(inviter, invitee, null);
 
-        AccessInviteResponse resent = as(principal(inviter, "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null));
+        AccessInviteResponse resent = as(principal(inviter, "admin", "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null));
         assertNotNull(resent.getInviteToken());
         assertNotEquals(invite.getInviteToken(), resent.getInviteToken());
 
@@ -523,7 +525,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
             throw new IllegalStateException("simulated mail outage");
         });
         assertRefused(Code.INVITE_NOTIFICATION_FAILED,
-            () -> as(principal(inviter, "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null)));
+            () -> as(principal(inviter, "admin", "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null)));
         notifications.reset();
 
         AccessInvite after = reload(invite);
@@ -557,7 +559,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
             AccessInviteException refused = assertThrows(AccessInviteException.class, () -> anonymous(() -> inviteService.acceptInvite(early)));
             newTokenDuringDelivery.set(refused.getCode());
         });
-        AccessInviteResponse resent = as(principal(inviter, "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null));
+        AccessInviteResponse resent = as(principal(inviter, "admin", "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null));
         notifications.reset();
 
         assertEquals(Code.INVITE_TOKEN_INVALID, newTokenDuringDelivery.get());
@@ -586,7 +588,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
             anonymous(() -> inviteService.acceptInvite(original));
         });
         assertRefused(Code.INVITE_NOT_PENDING,
-            () -> as(principal(inviter, "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null)));
+            () -> as(principal(inviter, "admin", "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null)));
         notifications.reset();
 
         AccessInvite stored = reload(invite);
@@ -608,10 +610,10 @@ class AccessInviteServiceTest extends BaseRepoTest {
         notifications.onDelivery((sent, token) -> {
             notifications.reset();
             AccessInviteException refused = assertThrows(AccessInviteException.class,
-                () -> as(principal(inviter, "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null)));
+                () -> as(principal(inviter, "admin", "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null)));
             second.set(refused.getCode());
         });
-        AccessInviteResponse first = as(principal(inviter, "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null));
+        AccessInviteResponse first = as(principal(inviter, "admin", "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null));
 
         assertEquals(Code.INVITE_NOT_PENDING, second.get(), "the second resend must not stage over the first");
         AccessInviteAcceptRequest fresh = accept(first.getInviteToken());
@@ -630,7 +632,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
         assertTrue(as(pContext, () -> inviteRepo.stagePendingToken(realm, current.getId(), current.getTokenHash(),
             "abandoned-hash-" + suffix, "hint", current.getExpiresAt(), longAgo, longAgo)).isPresent());
 
-        AccessInviteResponse resent = as(principal(inviter, "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null));
+        AccessInviteResponse resent = as(principal(inviter, "admin", "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null));
         assertNull(reload(invite).getPendingTokenHash());
         AccessInviteAcceptRequest fresh = accept(resent.getInviteToken());
         fresh.setPassword(PASSWORD);
@@ -652,7 +654,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
             old.setPassword(PASSWORD);
             oldTokenDuringDelivery.set(assertThrows(AccessInviteException.class, () -> anonymous(() -> inviteService.acceptInvite(old))).getCode());
         });
-        AccessInviteResponse resent = as(principal(inviter, "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null));
+        AccessInviteResponse resent = as(principal(inviter, "admin", "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null));
         notifications.reset();
 
         assertEquals(Code.INVITE_EXPIRED, oldTokenDuringDelivery.get(), "the expired token is still refused");
@@ -671,7 +673,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
 
         notifications.onDelivery((sent, token) -> fullSave(sent));
         assertRefused(Code.INVITE_NOTIFICATION_FAILED,
-            () -> as(principal(inviter, "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null)));
+            () -> as(principal(inviter, "admin", "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null)));
         notifications.reset();
 
         assertEquals(hashBefore, reload(invite).getTokenHash(), "the new token was not activated");
@@ -688,14 +690,14 @@ class AccessInviteServiceTest extends BaseRepoTest {
         AccessInviteResponse invite = createInvite(inviter, user("versioned"), null);
         AccessInvite created = reload(invite);
 
-        as(principal(inviter, "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null));
+        as(principal(inviter, "admin", "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null));
         AccessInvite resent = reload(invite);
         assertEquals(created.getVersion() + 2, resent.getVersion(), "stage + promote each increment the version");
         assertEquals(inviter, resent.getAuditInfo().getLastUpdateIdentity());
         assertNotNull(resent.getAuditInfo().getLastUpdateTs());
         assertNotNull(resent.getAuditInfo().getCreationTs(), "the creation stamp is kept");
 
-        as(principal(inviter, "user"), () -> inviteService.revokeInvite(realm, invite.getRefName()));
+        as(principal(inviter, "admin", "user"), () -> inviteService.revokeInvite(realm, invite.getRefName()));
         AccessInvite revoked = reload(invite);
         assertEquals(resent.getVersion() + 1, revoked.getVersion());
         assertFalse(revoked.getAuditInfo().getLastUpdateTs().before(resent.getAuditInfo().getLastUpdateTs()));
@@ -730,7 +732,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
         String inviter = user("inviter");
         AccessInviteResponse invite = createInvite(inviter, user("stale-revoke"), null);
         AccessInvite stale = reload(invite);
-        as(principal(inviter, "user"), () -> inviteService.revokeInvite(realm, invite.getRefName()));
+        as(principal(inviter, "admin", "user"), () -> inviteService.revokeInvite(realm, invite.getRefName()));
 
         assertVersionConflict(() -> fullSave(stale));
         assertEquals(AccessInvite.Status.REVOKED, reload(invite).getStatus());
@@ -745,7 +747,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
         String invitee = user("stale-rotate");
         AccessInviteResponse invite = createInvite(inviter, invitee, null);
         AccessInvite stale = reload(invite);
-        AccessInviteResponse resent = as(principal(inviter, "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null));
+        AccessInviteResponse resent = as(principal(inviter, "admin", "user"), () -> inviteService.resendInvite(realm, invite.getRefName(), null));
 
         assertVersionConflict(() -> fullSave(stale));
         assertNotEquals(stale.getTokenHash(), reload(invite).getTokenHash(), "the rotated token stays in place");
@@ -772,14 +774,14 @@ class AccessInviteServiceTest extends BaseRepoTest {
     }
 
     @Test
-    void listShowsOnlyOwnInvitesAndNeverTokens() {
+    void listUsesPolicyAndNeverReturnsTokens() {
         String inviter = user("inviter");
         AccessInviteResponse invite = createInvite(inviter, user("ls"), null);
 
-        List<AccessInviteResponse> other = as(principal(user("other"), "user"), () -> inviteService.listInvites(realm));
-        assertTrue(other.stream().noneMatch(i -> invite.getRefName().equals(i.getRefName())));
+        assertThrows(jakarta.ws.rs.ForbiddenException.class,
+            () -> as(principal(user("other"), "user"), () -> inviteService.listInvites(realm)));
 
-        List<AccessInviteResponse> own = as(principal(inviter, "user"), () -> inviteService.listInvites(realm));
+        List<AccessInviteResponse> own = as(principal(inviter, "admin", "user"), () -> inviteService.listInvites(realm));
         AccessInviteResponse listed = own.stream().filter(i -> invite.getRefName().equals(i.getRefName())).findFirst().orElseThrow();
         assertNull(listed.getInviteToken());
 
@@ -787,7 +789,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
         assertTrue(admin.stream().anyMatch(i -> invite.getRefName().equals(i.getRefName())));
         assertTrue(admin.stream().allMatch(i -> i.getInviteToken() == null));
 
-        assertRefused(Code.INVITE_NOT_AUTHORIZED,
+        assertThrows(jakarta.ws.rs.ForbiddenException.class,
             () -> as(principal(user("other"), "user"), () -> inviteService.getInvite(realm, invite.getRefName())));
     }
 
@@ -799,7 +801,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
         request.setEmail(user("escalate"));
         request.setGrantedRoles(List.of("admin"));
         assertRefused(Code.INVITE_ROLE_NOT_GRANTABLE,
-            () -> as(principal(inviter, "user"), () -> inviteService.createInvite(realm, inviter, request)));
+            () -> as(principal(inviter, "admin", "user"), () -> inviteService.createInvite(realm, inviter, request)));
     }
 
 
@@ -1289,7 +1291,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
         request.setTargetUserId(targetUserId);
         // The inviter needs persistence permission for the invite itself (policy-governed save);
         // the authorization rules under test below are checked by the service independently of it.
-        PrincipalContext saver = testUtils.getDefaultPrincipalContext(inviter, new String[]{"admin", "user"});
+        PrincipalContext saver = testUtils.getTestPrincipalContext(inviter, new String[]{"admin", "user"});
         AccessInviteResponse response = as(saver, () -> inviteService.createInvite(realm, inviter, request));
         inviteRefNames.add(response.getRefName());
         assertNotNull(response.getInviteToken());
@@ -1314,6 +1316,7 @@ class AccessInviteServiceTest extends BaseRepoTest {
      */
     private AccessInviteResponse createInviteAs(String inviteRealm, String inviter, AccessInviteRequest request) {
         PrincipalContext saver = testUtils.getDefaultPrincipalContext(inviter, new String[]{"admin", "user"});
+        saver.setDefaultRealm(inviteRealm);
         AccessInviteResponse response = as(saver, () -> inviteService.createInvite(inviteRealm, inviter, request));
         inviteRefNames.add(response.getRefName());
         return response;

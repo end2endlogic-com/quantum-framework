@@ -1,0 +1,525 @@
+[
+  {
+    "refName": "realm-access-superuser",
+    "applicationId": "*",
+    "realmRefName": "template-realm",
+    "principalId": "superuser",
+    "principalType": "ROLE",
+    "rules": [
+      {
+        "name": "superuser-user_realm_role-all",
+        "securityURI": {
+          "header": {
+            "identity": "superuser",
+            "area": "SECURITY",
+            "functionalDomain": "USER_REALM_ROLE",
+            "action": "*"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "ALLOW",
+        "priority": 10,
+        "finalRule": true,
+        "andFilterString": "realmRefName:${defaultRealm}"
+      },
+      {
+        "name": "superuser-access_invite-all",
+        "securityURI": {
+          "header": {
+            "identity": "superuser",
+            "area": "SECURITY",
+            "functionalDomain": "ACCESS_INVITE",
+            "action": "*"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "ALLOW",
+        "priority": 10,
+        "finalRule": true,
+        "andFilterString": "scope.realmRefName:${defaultRealm}"
+      },
+      {
+        "name": "superuser-user_app_role-all",
+        "securityURI": {
+          "header": {
+            "identity": "superuser",
+            "area": "SECURITY",
+            "functionalDomain": "USER_APP_ROLE",
+            "action": "*"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "ALLOW",
+        "priority": 10,
+        "finalRule": true,
+        "andFilterString": "realmRefName:${defaultRealm}"
+      },
+      {
+        "name": "superuser-application_install-all",
+        "securityURI": {
+          "header": {
+            "identity": "superuser",
+            "area": "SECURITY",
+            "functionalDomain": "APPLICATION_INSTALL",
+            "action": "*"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "ALLOW",
+        "priority": 10,
+        "finalRule": true,
+        "andFilterString": "realmRefName:${defaultRealm}"
+      },
+      {
+        "name": "superuser-permission-all",
+        "securityURI": {
+          "header": {
+            "identity": "superuser",
+            "area": "system",
+            "functionalDomain": "permission",
+            "action": "*"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "ALLOW",
+        "priority": 10,
+        "finalRule": true,
+        "andFilterString": "realmRefName:${defaultRealm}"
+      },
+      {
+        "name": "superuser-credential_userid_password-issue_application",
+        "securityURI": {
+          "header": {
+            "identity": "superuser",
+            "area": "SECURITY",
+            "functionalDomain": "CREDENTIAL_USERID_PASSWORD",
+            "action": "ISSUE_APPLICATION"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "ALLOW",
+        "priority": 10,
+        "finalRule": true,
+        "andFilterString": "domainContext.defaultRealm:${defaultRealm}"
+      },
+      {
+        "name": "superuser-credential_userid_password-issue_delegating",
+        "securityURI": {
+          "header": {
+            "identity": "superuser",
+            "area": "SECURITY",
+            "functionalDomain": "CREDENTIAL_USERID_PASSWORD",
+            "action": "ISSUE_DELEGATING"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "ALLOW",
+        "priority": 10,
+        "finalRule": true,
+        "andFilterString": "domainContext.defaultRealm:${defaultRealm}"
+      }
+    ]
+  },
+  {
+    "refName": "realm-access-admin",
+    "applicationId": "*",
+    "realmRefName": "template-realm",
+    "principalId": "admin",
+    "principalType": "ROLE",
+    "rules": [
+      {
+        "name": "admin-user_realm_role-all",
+        "securityURI": {
+          "header": {
+            "identity": "admin",
+            "area": "SECURITY",
+            "functionalDomain": "USER_REALM_ROLE",
+            "action": "*"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "ALLOW",
+        "priority": 20,
+        "finalRule": true,
+        "andFilterString": "realmRefName:${defaultRealm} && authorizedTenantIds:${pTenantId}"
+      },
+      {
+        "name": "admin-access_invite-all",
+        "securityURI": {
+          "header": {
+            "identity": "admin",
+            "area": "SECURITY",
+            "functionalDomain": "ACCESS_INVITE",
+            "action": "*"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "ALLOW",
+        "priority": 20,
+        "finalRule": true,
+        "andFilterString": "scope.realmRefName:${defaultRealm} && scope.dataDomain.tenantId:${pTenantId}"
+      },
+      {
+        "name": "admin-user_app_role-all",
+        "securityURI": {
+          "header": {
+            "identity": "admin",
+            "area": "SECURITY",
+            "functionalDomain": "USER_APP_ROLE",
+            "action": "*"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "ALLOW",
+        "priority": 20,
+        "finalRule": true,
+        "andFilterString": "realmRefName:${defaultRealm} && tenantIds:${pTenantId}"
+      },
+      {
+        "name": "admin-application_install-all",
+        "securityURI": {
+          "header": {
+            "identity": "admin",
+            "area": "SECURITY",
+            "functionalDomain": "APPLICATION_INSTALL",
+            "action": "*"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "ALLOW",
+        "priority": 20,
+        "finalRule": true,
+        "andFilterString": "realmRefName:${defaultRealm} && tenantId:${pTenantId}"
+      },
+      {
+        "name": "admin-permission-all",
+        "securityURI": {
+          "header": {
+            "identity": "admin",
+            "area": "system",
+            "functionalDomain": "permission",
+            "action": "*"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "ALLOW",
+        "priority": 20,
+        "finalRule": true,
+        "andFilterString": "realmRefName:${defaultRealm} && authorizedTenantIds:${pTenantId}"
+      },
+      {
+        "name": "admin-credential_userid_password-issue_application",
+        "securityURI": {
+          "header": {
+            "identity": "admin",
+            "area": "SECURITY",
+            "functionalDomain": "CREDENTIAL_USERID_PASSWORD",
+            "action": "ISSUE_APPLICATION"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "ALLOW",
+        "priority": 20,
+        "finalRule": true,
+        "andFilterString": "domainContext.defaultRealm:${defaultRealm} && dataDomain.tenantId:${pTenantId}"
+      },
+      {
+        "name": "admin-credential_userid_password-issue_delegating",
+        "securityURI": {
+          "header": {
+            "identity": "admin",
+            "area": "SECURITY",
+            "functionalDomain": "CREDENTIAL_USERID_PASSWORD",
+            "action": "ISSUE_DELEGATING"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "DENY",
+        "priority": 20,
+        "finalRule": true
+      }
+    ]
+  },
+  {
+    "refName": "realm-access-user",
+    "applicationId": "*",
+    "realmRefName": "template-realm",
+    "principalId": "user",
+    "principalType": "ROLE",
+    "rules": [
+      {
+        "name": "user-user_realm_role-all",
+        "securityURI": {
+          "header": {
+            "identity": "user",
+            "area": "SECURITY",
+            "functionalDomain": "USER_REALM_ROLE",
+            "action": "*"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "DENY",
+        "priority": 30,
+        "finalRule": true
+      },
+      {
+        "name": "user-access_invite-all",
+        "securityURI": {
+          "header": {
+            "identity": "user",
+            "area": "SECURITY",
+            "functionalDomain": "ACCESS_INVITE",
+            "action": "*"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "DENY",
+        "priority": 30,
+        "finalRule": true
+      },
+      {
+        "name": "user-user_app_role-all",
+        "securityURI": {
+          "header": {
+            "identity": "user",
+            "area": "SECURITY",
+            "functionalDomain": "USER_APP_ROLE",
+            "action": "*"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "DENY",
+        "priority": 30,
+        "finalRule": true
+      },
+      {
+        "name": "user-application_install-all",
+        "securityURI": {
+          "header": {
+            "identity": "user",
+            "area": "SECURITY",
+            "functionalDomain": "APPLICATION_INSTALL",
+            "action": "*"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "DENY",
+        "priority": 30,
+        "finalRule": true
+      },
+      {
+        "name": "user-permission-all",
+        "securityURI": {
+          "header": {
+            "identity": "user",
+            "area": "system",
+            "functionalDomain": "permission",
+            "action": "*"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "DENY",
+        "priority": 30,
+        "finalRule": true
+      },
+      {
+        "name": "user-credential_userid_password-issue_application",
+        "securityURI": {
+          "header": {
+            "identity": "user",
+            "area": "SECURITY",
+            "functionalDomain": "CREDENTIAL_USERID_PASSWORD",
+            "action": "ISSUE_APPLICATION"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "DENY",
+        "priority": 30,
+        "finalRule": true
+      },
+      {
+        "name": "user-credential_userid_password-issue_delegating",
+        "securityURI": {
+          "header": {
+            "identity": "user",
+            "area": "SECURITY",
+            "functionalDomain": "CREDENTIAL_USERID_PASSWORD",
+            "action": "ISSUE_DELEGATING"
+          },
+          "body": {
+            "realm": "*",
+            "orgRefName": "*",
+            "accountNumber": "*",
+            "tenantId": "*",
+            "ownerId": "*",
+            "dataSegment": "*",
+            "resourceId": "*"
+          }
+        },
+        "effect": "DENY",
+        "priority": 30,
+        "finalRule": true
+      }
+    ]
+  }
+]

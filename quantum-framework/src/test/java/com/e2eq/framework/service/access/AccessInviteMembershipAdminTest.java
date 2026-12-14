@@ -39,6 +39,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -56,14 +57,11 @@ class AccessInviteMembershipAdminTest extends BaseRepoTest {
     public static class MembershipAdminProfile implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of(
-                "quantum.access-invites.membership-admin-roles", MEMBERSHIP_ADMIN,
-                "quantum.access-invites.create-roles", MEMBERSHIP_ADMIN
-            );
+            return Map.of();
         }
     }
 
-    private static final String MEMBERSHIP_ADMIN = "membership-admin";
+    private static final String MEMBERSHIP_ADMIN = "admin";
     private static final String PASSWORD = "Inv1te-Members-P@ssw0rd!";
     private static final String POOLED = "invite-members-pooled";
     private static final String TENANT_A = "tenant-a.members";
@@ -90,6 +88,7 @@ class AccessInviteMembershipAdminTest extends BaseRepoTest {
     @Inject
     com.e2eq.framework.util.SecurityUtils securityUtils;
 
+    private RealmAccessPolicyFixture policies;
     private String suffix;
     private final List<String> userIds = new ArrayList<>();
 
@@ -97,6 +96,7 @@ class AccessInviteMembershipAdminTest extends BaseRepoTest {
     void setUp() {
         suffix = UUID.randomUUID().toString().substring(0, 8);
         registerPooledRealm();
+        policies = new RealmAccessPolicyFixture(ruleContext);
     }
 
     @AfterEach
@@ -115,178 +115,165 @@ class AccessInviteMembershipAdminTest extends BaseRepoTest {
         morphiaDataStoreWrapper.getDataStore(POOLED).find(AccessInvite.class)
             .filter(Filters.in("invitedByUserId", userIds)).delete(new dev.morphia.DeleteOptions().multi(true));
         userIds.clear();
+        policies.close();
     }
 
-    // ---- invite management ----------------------------------------------------------------
-
     @Test
-    void membershipAdministratorManagesEveryInviteOfItsTenantAndNoOther() {
-        String otherAdminA = member("other-admin-a", List.of(TENANT_A), List.of(MEMBERSHIP_ADMIN, "viewer"));
-        String adminB = member("admin-b", List.of(TENANT_B), List.of(MEMBERSHIP_ADMIN, "viewer"));
-        AccessInviteResponse inviteA = create(otherAdminA, TENANT_A, request(user("for-a"), "viewer"));
-        AccessInviteResponse inviteB = create(adminB, TENANT_B, request(user("for-b"), "viewer"));
-
-        String adminA = member("admin-a", List.of(TENANT_A), List.of(MEMBERSHIP_ADMIN, "viewer"));
-        PrincipalContext asAdminA = signedIn(adminA, TENANT_A);
-
-        List<String> listed = as(asAdminA, () -> inviteService.listInvites(POOLED)).stream().map(AccessInviteResponse::getRefName).toList();
-        assertTrue(listed.contains(inviteA.getRefName()), "an invite of its tenant from another inviter is listed");
-        assertFalse(listed.contains(inviteB.getRefName()), "another tenant's invite is not listed");
-        assertEquals(inviteA.getRefName(), as(asAdminA, () -> inviteService.getInvite(POOLED, inviteA.getRefName())).getRefName());
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(asAdminA, () -> inviteService.getInvite(POOLED, inviteB.getRefName())));
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(asAdminA, () -> inviteService.resendInvite(POOLED, inviteB.getRefName(), null)));
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(asAdminA, () -> inviteService.revokeInvite(POOLED, inviteB.getRefName())));
-        assertEquals(AccessInvite.Status.REVOKED.name(),
-            as(asAdminA, () -> inviteService.revokeInvite(POOLED, inviteA.getRefName())).getStatus());
+    void adminManagesOwnTenantInvitesAndCannotProbeAnotherTenant() {
+        String a = member("admin-a", List.of(TENANT_A), List.of("admin", "viewer"));
+        String b = member("admin-b", List.of(TENANT_B), List.of("admin", "viewer"));
+        var own = create(a, TENANT_A, request(user("own"), "viewer"));
+        var foreign = create(b, TENANT_B, request(user("foreign"), "viewer"));
+        as(signedIn(a, TENANT_A), () -> {
+            assertEquals(List.of(own.getRefName()), inviteService.listInvites(POOLED).stream().map(AccessInviteResponse::getRefName).toList());
+            for (String operation : List.of("get", "revoke", "resend")) {
+                assertRefused(Code.INVITE_NOT_FOUND, () -> {
+                    switch (operation) {
+                        case "get" -> inviteService.getInvite(POOLED, foreign.getRefName());
+                        case "revoke" -> inviteService.revokeInvite(POOLED, foreign.getRefName());
+                        default -> inviteService.resendInvite(POOLED, foreign.getRefName(), null);
+                    }
+                });
+            }
+            assertNotNull(inviteService.resendInvite(POOLED, own.getRefName(), null));
+            assertEquals("REVOKED", inviteService.revokeInvite(POOLED, own.getRefName()).getStatus());
+            return null;
+        });
     }
 
-    /**
-     * Realm roles apply in every tenant an assignment authorizes, and the request may select any
-     * of them (X-Tenant-Id), so a membership-admin role held by someone in two tenants cannot say
-     * which one it was granted for: it grants nothing in either.
-     */
     @Test
-    void membershipAdministratorRoleInATwoTenantAssignmentGrantsNothing() {
-        String adminA = member("admin-a2", List.of(TENANT_A), List.of(MEMBERSHIP_ADMIN, "viewer"));
-        String adminB = member("admin-b2", List.of(TENANT_B), List.of(MEMBERSHIP_ADMIN, "viewer"));
-        AccessInviteResponse inviteA = create(adminA, TENANT_A, request(user("for-a2"), "viewer"));
-        AccessInviteResponse inviteB = create(adminB, TENANT_B, request(user("for-b2"), "viewer"));
+    void adminSeesMembershipTenantNotCatalogPartition() {
+        String a = member("admin-a", List.of(TENANT_A), List.of("admin"));
+        String own = member("member-a", List.of(TENANT_A), List.of("user"));
+        String foreign = member("member-b", List.of(TENANT_B), List.of("user"));
+        as(signedIn(a, TENANT_A), () -> {
+            var rows = inviteService.listTenantMembers(POOLED, null).stream().map(AccessMemberResponse::getUserId).toList();
+            assertTrue(rows.containsAll(List.of(a, own)));
+            assertFalse(rows.contains(foreign));
+            assertTrue(inviteService.listTenantMembers(POOLED, TENANT_B).isEmpty());
+            return null;
+        });
+    }
 
-        String adminBoth = member("admin-both", List.of(TENANT_A, TENANT_B), List.of(MEMBERSHIP_ADMIN, "viewer"));
+    @Test
+    void userGets403ForMembersAndEveryInviteManagementAction() {
+        String user = member("plain", List.of(TENANT_A), List.of("user"));
+        as(signedIn(user, TENANT_A), () -> {
+            for (Executable action : List.<Executable>of(
+                    () -> inviteService.listTenantMembers(POOLED, null),
+                    () -> inviteService.listInvites(POOLED),
+                    () -> inviteService.createInvite(POOLED, user, request(user("invitee"))),
+                    () -> inviteService.getInvite(POOLED, "unknown"),
+                    () -> inviteService.revokeInvite(POOLED, "unknown"),
+                    () -> inviteService.resendInvite(POOLED, "unknown", null))) {
+                assertEquals(403, assertThrows(jakarta.ws.rs.ForbiddenException.class, action).getResponse().getStatus());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void selectedTenantControlsAdminScopeEvenWithMultipleAuthorizedTenants() {
+        String admin = member("multi-admin", List.of(TENANT_A, TENANT_B), List.of("admin"));
+        String a = member("a", List.of(TENANT_A), List.of("user"));
+        String b = member("b", List.of(TENANT_B), List.of("user"));
         for (String tenant : List.of(TENANT_A, TENANT_B)) {
-            PrincipalContext request = signedIn(adminBoth, tenant);
-            List<String> listed = as(request, () -> inviteService.listInvites(POOLED)).stream()
-                .map(AccessInviteResponse::getRefName).toList();
-            assertFalse(listed.contains(inviteA.getRefName()) || listed.contains(inviteB.getRefName()),
-                "no tenant's invites are listed for a request for " + tenant);
-            assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(request, () -> inviteService.getInvite(POOLED, inviteA.getRefName())));
-            assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(request, () -> inviteService.getInvite(POOLED, inviteB.getRefName())));
-            assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(request, () -> inviteService.listTenantMembers(POOLED, tenant)));
-            assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> create(adminBoth, tenant, request(user("by-both-" + tenant), "viewer")));
+            var rows = as(signedIn(admin, tenant), () -> inviteService.listTenantMembers(POOLED, null))
+                .stream().map(AccessMemberResponse::getUserId).toList();
+            assertTrue(rows.contains(tenant.equals(TENANT_A) ? a : b));
+            assertFalse(rows.contains(tenant.equals(TENANT_A) ? b : a));
         }
     }
 
     @Test
-    void regexAssignmentGrantsNothing() {
-        String adminA = member("admin-a6", List.of(TENANT_A), List.of(MEMBERSHIP_ADMIN, "viewer"));
-        AccessInviteResponse inviteA = create(adminA, TENANT_A, request(user("for-a6"), "viewer"));
-
-        String operator = user("regex-admin");
-        createAccount(operator, Set.of("user"), home(TENANT_A));
-        writeAssignment(operator, List.of(MEMBERSHIP_ADMIN, "viewer"), List.of(TENANT_A), UserRealmRole.STATUS_ACTIVE, "*");
-        PrincipalContext asOperator = signedIn(operator, TENANT_A);
-
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(asOperator, () -> inviteService.getInvite(POOLED, inviteA.getRefName())));
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(asOperator, () -> inviteService.listTenantMembers(POOLED, TENANT_A)));
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> create(operator, TENANT_A, request(user("by-regex"), "viewer")));
+    void superuserSeesAllTenantsAndCannotSelectAnotherRealmInTheServiceCall() {
+        String superuser = member("super", List.of(TENANT_A), List.of("superuser", "viewer"));
+        String a = member("a", List.of(TENANT_A), List.of("admin", "viewer"));
+        String b = member("b", List.of(TENANT_B), List.of("admin", "viewer"));
+        var ia = create(a, TENANT_A, request(user("ia"), "viewer"));
+        var ib = create(b, TENANT_B, request(user("ib"), "viewer"));
+        as(signedIn(superuser, TENANT_A), () -> {
+            assertTrue(inviteService.listTenantMembers(POOLED, null).stream().map(AccessMemberResponse::getUserId).toList().containsAll(List.of(a,b)));
+            assertEquals(2, inviteService.listInvites(POOLED).size());
+            assertNotNull(inviteService.resendInvite(POOLED, ib.getRefName(), null));
+            assertEquals("REVOKED", inviteService.revokeInvite(POOLED, ia.getRefName()).getStatus());
+            assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> inviteService.listTenantMembers("other-realm", null));
+            assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> inviteService.listInvites("other-realm"));
+            return null;
+        });
     }
 
     @Test
-    void invitedAssignmentGrantsNothing() {
-        String adminA = member("admin-a7", List.of(TENANT_A), List.of(MEMBERSHIP_ADMIN, "viewer"));
-        AccessInviteResponse inviteA = create(adminA, TENANT_A, request(user("for-a7"), "viewer"));
+    void frameworkSystemListsBothTenants() {
+        String a = member("a", List.of(TENANT_A), List.of("user"));
+        String b = member("b", List.of(TENANT_B), List.of("user"));
+        assertTrue(asSystem(() -> inviteService.listTenantMembers(POOLED, null)).stream()
+            .map(AccessMemberResponse::getUserId).toList().containsAll(List.of(a,b)));
+    }
 
-        String invited = member("invited-admin", List.of(TENANT_A), List.of(MEMBERSHIP_ADMIN, "viewer"));
-        writeAssignment(invited, List.of(MEMBERSHIP_ADMIN, "viewer"), List.of(TENANT_A), UserRealmRole.STATUS_INVITED);
-        PrincipalContext asInvited = signedIn(invited, TENANT_A);
+    @Inject com.e2eq.framework.rest.resources.security.UserRealmRoleResource roleResource;
+    @Inject com.e2eq.framework.rest.resources.AccessMemberResource memberResource;
+    @Inject com.e2eq.framework.model.persistent.morphia.CredentialRepo credentialRepo;
 
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(asInvited, () -> inviteService.getInvite(POOLED, inviteA.getRefName())));
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> create(invited, TENANT_A, request(user("by-invited"), "viewer")));
+    @Test
+    void membershipListAndAssignedUsersApplyTheSameRealmAndTenantFilters() {
+        String a = member("member-a", List.of(TENANT_A), List.of("user"));
+        String b = member("member-b", List.of(TENANT_B), List.of("user"));
+        asSystem(() -> realmMembershipService.upsertUserRealmRole(UserRealmRole.builder()
+            .refName("foreign-" + suffix).userId(a).realmRefName(envConfigUtils.getSystemRealm())
+            .status(UserRealmRole.STATUS_ACTIVE).roles(List.of("user")).authorizedTenantIds(List.of(TENANT_A))
+            .authorizedApplications(List.of("fixture-app")).dataDomain(securityUtils.getSystemDataDomain()).build()));
+        for (String role : List.of("admin", "superuser", "user")) {
+            String caller = member(role, List.of(TENANT_A), List.of(role));
+            as(signedIn(caller, TENANT_A), () -> {
+                if (role.equals("user")) {
+                    assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> roleResource.getList(null, 0, 100, null, null, null, false));
+                    assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> roleResource.listAssignedUsers("fixture-app", POOLED));
+                    assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> memberResource.list(null));
+                } else {
+                    var rows = roleResource.getList(null, 0, 100, null, null, null, false).getRows();
+                    assertTrue(rows.stream().allMatch(row -> POOLED.equals(row.getRealmRefName())));
+                    assertTrue(rows.stream().anyMatch(row -> a.equals(row.getUserId())));
+                    assertEquals(role.equals("superuser"), rows.stream().anyMatch(row -> b.equals(row.getUserId())));
+                    var assigned = (com.e2eq.framework.rest.models.Collection<UserRealmRole>) roleResource.listAssignedUsers("fixture-app", POOLED).getEntity();
+                    assertTrue(assigned.getRows().stream().allMatch(row -> POOLED.equals(row.getRealmRefName())));
+                    assertTrue(assigned.getRows().stream().anyMatch(row -> a.equals(row.getUserId())));
+                    assertEquals(role.equals("superuser"), assigned.getRows().stream().anyMatch(row -> b.equals(row.getUserId())));
+                    assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> roleResource.listAssignedUsers("fixture-app", "other-realm"));
+                    assertEquals(200, memberResource.list(null).getStatus());
+                }
+                return null;
+            });
+        }
     }
 
     @Test
-    void tokenTenantTheAssignmentDoesNotAuthorizeGrantsNothing() {
-        String adminB = member("admin-b3", List.of(TENANT_B), List.of(MEMBERSHIP_ADMIN, "viewer"));
-        AccessInviteResponse inviteB = create(adminB, TENANT_B, request(user("for-b3"), "viewer"));
-
-        String adminA = member("admin-a3", List.of(TENANT_A), List.of(MEMBERSHIP_ADMIN, "viewer"));
-        assertRefused(Code.INVITE_NOT_AUTHORIZED,
-            () -> as(signedIn(adminA, TENANT_B), () -> inviteService.getInvite(POOLED, inviteB.getRefName())));
+    void systemAccountWithoutSystemRoleUsesTheSharedException() {
+        String operator = member("operator", List.of(TENANT_A), List.of("user"));
+        String b = member("member-b", List.of(TENANT_B), List.of("user"));
+        asSystem(() -> {
+            var credential = credentialRepo.findByUserId(operator, envConfigUtils.getSystemRealm()).orElseThrow();
+            credential.setAccountType(com.e2eq.framework.model.security.AccountType.SYSTEM);
+            return credentialRepo.save(envConfigUtils.getSystemRealm(), credential);
+        });
+        as(signedIn(operator, TENANT_A), () -> {
+            assertTrue(inviteService.listTenantMembers(POOLED, null).stream().anyMatch(row -> b.equals(row.getUserId())));
+            assertTrue(roleResource.getList(null, 0, 100, null, null, null, false).getRows().stream().anyMatch(row -> b.equals(row.getUserId())));
+            var invite = inviteService.createInvite(POOLED, operator, request(user("system-invitee")));
+            assertNotNull(inviteService.resendInvite(POOLED, invite.getRefName(), null));
+            assertEquals("REVOKED", inviteService.revokeInvite(POOLED, invite.getRefName()).getStatus());
+            return null;
+        });
     }
 
     @Test
-    void flatMembershipAdminRoleDoesNotCount() {
-        String otherAdminA = member("other-admin-a4", List.of(TENANT_A), List.of(MEMBERSHIP_ADMIN, "viewer"));
-        AccessInviteResponse inviteA = create(otherAdminA, TENANT_A, request(user("for-a4"), "viewer"));
-
-        String flat = user("flat-admin");
-        createAccount(flat, Set.of("user", MEMBERSHIP_ADMIN), home(TENANT_A));
-        writeAssignment(flat, List.of("viewer"), List.of(TENANT_A), UserRealmRole.STATUS_ACTIVE);
-        PrincipalContext asFlat = signedIn(flat, TENANT_A);
-
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(asFlat, () -> inviteService.getInvite(POOLED, inviteA.getRefName())));
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> create(flat, TENANT_A, request(user("by-flat"), "viewer")));
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(asFlat, () -> inviteService.listTenantMembers(POOLED, TENANT_A)));
-    }
-
-    @Test
-    void suspendedAssignmentGrantsNothing() {
-        String otherAdminA = member("other-admin-a5", List.of(TENANT_A), List.of(MEMBERSHIP_ADMIN, "viewer"));
-        AccessInviteResponse inviteA = create(otherAdminA, TENANT_A, request(user("for-a5"), "viewer"));
-
-        String suspended = member("suspended-admin", List.of(TENANT_A), List.of(MEMBERSHIP_ADMIN, "viewer"));
-        writeAssignment(suspended, List.of(MEMBERSHIP_ADMIN, "viewer"), List.of(TENANT_A), UserRealmRole.STATUS_SUSPENDED);
-        PrincipalContext asSuspended = signedIn(suspended, TENANT_A);
-
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(asSuspended, () -> inviteService.getInvite(POOLED, inviteA.getRefName())));
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> create(suspended, TENANT_A, request(user("by-suspended"), "viewer")));
-    }
-
-    // ---- create roles ---------------------------------------------------------------------
-
-    @Test
-    void createRolesRefuseAPlainMember() {
-        String plain = member("plain-a", List.of(TENANT_A), List.of("viewer"));
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> create(plain, TENANT_A, request(user("by-plain"), "viewer")));
-    }
-
-    @Test
-    void realmAdministratorMayStillInviteWithoutACreateRole() {
-        String admin = member("realm-admin", List.of(TENANT_A), List.of("admin", "viewer"));
-        AccessInviteResponse invite = create(admin, TENANT_A, request(user("by-realm-admin"), "viewer"));
-        assertEquals(AccessInvite.Status.PENDING.name(), invite.getStatus());
-    }
-
-    // ---- members ----------------------------------------------------------------------------
-
-    @Test
-    void membershipAdministratorListsTheMembersOfItsTenantOnly() {
-        String adminA = member("list-admin-a", List.of(TENANT_A), List.of(MEMBERSHIP_ADMIN, "viewer"));
-        String memberA = member("list-member-a", List.of(TENANT_A), List.of("viewer"));
-        String memberB = member("list-member-b", List.of(TENANT_B), List.of("viewer"));
-        String operator = user("list-operator");
-        createAccount(operator, Set.of("user"), home(TENANT_B));
-        writeAssignment(operator, List.of("viewer"), List.of(TENANT_B), UserRealmRole.STATUS_ACTIVE, "*");
-        PrincipalContext asAdminA = signedIn(adminA, TENANT_A);
-
-        List<AccessMemberResponse> members = as(asAdminA, () -> inviteService.listTenantMembers(POOLED, null));
-        List<String> memberIds = members.stream().map(AccessMemberResponse::getUserId).toList();
-        assertTrue(memberIds.containsAll(List.of(adminA, memberA)), "the token tenant is the default: " + memberIds);
-        assertFalse(memberIds.contains(memberB), "another tenant's member is not listed");
-        assertFalse(memberIds.contains(operator), "an assignment reaching the tenant only through a regex is not listed");
-        assertTrue(members.stream().allMatch(member -> TENANT_A.equals(member.getTenantId())));
-        assertEquals("USER", members.stream().filter(member -> memberA.equals(member.getUserId()))
-            .findFirst().orElseThrow().getAccountType(), "the governed credential query classifies a persisted member");
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(asAdminA, () -> inviteService.listTenantMembers(POOLED, TENANT_B)));
-    }
-
-    @Test
-    void plainMemberCannotListMembers() {
-        String plain = member("list-plain-a", List.of(TENANT_A), List.of("viewer"));
-        assertRefused(Code.INVITE_NOT_AUTHORIZED,
-            () -> as(signedIn(plain, TENANT_A), () -> inviteService.listTenantMembers(POOLED, TENANT_A)));
-    }
-
-    @Test
-    void realmAdministratorListsMembersOfTenantsItsAssignmentAuthorizes() {
-        String admin = member("list-realm-admin", List.of(TENANT_A), List.of("admin", "viewer"));
-        String memberB = member("list-member-b2", List.of(TENANT_B), List.of("viewer"));
-        PrincipalContext asAdmin = signedIn(admin, TENANT_A);
-        List<String> memberIds = as(asAdmin, () -> inviteService.listTenantMembers(POOLED, TENANT_A)).stream()
-            .map(AccessMemberResponse::getUserId).toList();
-        assertTrue(memberIds.contains(admin), "the administrator's own tenant is listed: " + memberIds);
-        assertFalse(memberIds.contains(memberB), "another tenant's member is not listed");
-        assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(asAdmin, () -> inviteService.listTenantMembers(POOLED, TENANT_B)));
+    void anonymousTokenHolderAcceptsWithoutManagementRole() {
+        String admin = member("admin", List.of(TENANT_A), List.of("admin"));
+        var invite = create(admin, TENANT_A, request(user("accept")));
+        var request = new com.e2eq.framework.rest.requests.AccessInviteAcceptRequest();
+        request.setRealm(POOLED); request.setToken(invite.getInviteToken()); request.setPassword(PASSWORD);
+        var anonymous = SecurityCallScope.anonymous(POOLED, partition(TENANT_A), envConfigUtils.getAnonymousUserId());
+        assertNotNull(as(anonymous, () -> inviteService.acceptInvite(request)));
     }
 
     // ---- fixtures ---------------------------------------------------------------------------
@@ -364,7 +351,9 @@ class AccessInviteMembershipAdminTest extends BaseRepoTest {
             .withDataDomain(PooledRealmTenantInvitePolicy.copy(partition(tenant), userId))
             .withUserId(userId)
             .withScope("Authentication")
-            .withRoles(new String[]{"admin", "user"})
+            .withRoles(asSystem(() -> realmMembershipService.realmsForUser(userId)).stream()
+                .filter(row -> POOLED.equals(row.getRealmRefName()) && UserRealmRole.STATUS_ACTIVE.equals(row.getStatus()))
+                .flatMap(row -> row.getRoles().stream()).toArray(String[]::new))
             .build();
     }
 
@@ -396,9 +385,10 @@ class AccessInviteMembershipAdminTest extends BaseRepoTest {
                     .refName("user-realm-role:" + userId + ":" + POOLED)
                     .userId(userId)
                     .realmRefName(POOLED)
-                    .dataDomain(PooledRealmTenantInvitePolicy.copy(partition(tenants.get(0)), userId))
+                    .dataDomain(securityUtils.getSystemDataDomain())
                     .build());
             assignment.setRoles(new ArrayList<>(roles));
+            assignment.setAuthorizedApplications(List.of("fixture-app"));
             assignment.setAuthorizedTenantIds(new ArrayList<>(tenants));
             assignment.setStatus(status);
             assignment.setAuthorizedTenantRegEx(tenantRegEx);

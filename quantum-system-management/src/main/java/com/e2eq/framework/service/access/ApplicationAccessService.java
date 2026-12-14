@@ -175,14 +175,17 @@ public class ApplicationAccessService {
     */
    public List<UserAppRole> listBindings(String callerRealm, String applicationId, String tenantId) {
       accessDirectory.requireLocalDirectory();
-      String tenant = tenantOf(tenantId);
-      if (authorityFor(callerRealm, List.of(tenant)) == Authority.NONE) {
-         throw new ApplicationAccessException(Code.ROLE_NOT_GRANTABLE,
-            "only an administrator of tenant '" + tenant + "' may list its bindings");
-      }
+      String tenant = trimmed(tenantId);
+      ResourceContext resource = accessInviteService.requirePolicy(callerRealm, "SECURITY", "USER_APP_ROLE", "LIST");
       application(applicationId);
-      List<UserAppRole> rows = system(() ->
-         userAppRoleRepo.findByApplicationWithIgnoreRules(applicationId.trim(), callerRealm, tenant));
+      List<UserAppRole> rows;
+      try (var scope = accessInviteService.openPolicyScope(resource)) {
+         var filters = new ArrayList<dev.morphia.query.filters.Filter>();
+         filters.add(dev.morphia.query.filters.Filters.eq("applicationId", applicationId.trim()));
+         filters.add(dev.morphia.query.filters.Filters.eq("realmRefName", callerRealm));
+         if (tenant != null) filters.add(dev.morphia.query.filters.Filters.eq("tenantIds", tenant));
+         rows = userAppRoleRepo.getList(envConfigUtils.getSystemRealm(), 0, 0, filters, null);
+      }
       if (isPlatform()) {
          return rows;
       }
@@ -191,7 +194,7 @@ public class ApplicationAccessService {
       for (UserAppRole row : rows) {
          List<String> tenants = ApplicationBindingValidator.tenants(row).stream()
             .filter(candidate -> administered.computeIfAbsent(candidate,
-               key -> authorityFor(callerRealm, List.of(key)) != Authority.NONE))
+               key -> accessInviteService.bindingAuthority(callerRealm, List.of(key), "LIST") != Authority.NONE))
             .toList();
          if (tenants.isEmpty()) {
             continue;

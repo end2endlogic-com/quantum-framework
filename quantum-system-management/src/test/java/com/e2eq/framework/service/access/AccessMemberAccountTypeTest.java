@@ -22,6 +22,7 @@ class AccessMemberAccountTypeTest {
     @Test
     void listsClassificationUsingOneSystemScopedCredentialQuery() {
         var service = new AccessInviteService();
+        service.systemPrincipalAuthority = org.mockito.Mockito.mock(SystemPrincipalAuthority.class);
         service.securityUtils = mock(SecurityUtils.class);
         var environment = mock(com.e2eq.framework.util.EnvConfigUtils.class);
         when(service.securityUtils.getEnvConfigUtils()).thenReturn(environment);
@@ -35,13 +36,14 @@ class AccessMemberAccountTypeTest {
             .withDataDomain(new DataDomain("org", "account", "tenant", 0, "system")).build();
         var resource = new ResourceContext.Builder().withRealm("system").build();
         when(service.securityUtils.getSystemPrincipalContext()).thenReturn(principal);
+        when(service.systemPrincipalAuthority.isSystem(principal)).thenReturn(true);
         when(service.securityUtils.getSystemSecurityResourceContext()).thenReturn(resource);
         var realm = new Realm();
         realm.setTenancyMode(RealmTenancyMode.MULTI_TENANT);
         when(service.systemDirectory.findRealmByRefName("realm")).thenReturn(Optional.of(realm));
         var ids = List.of("user", "service", "token", "system", "legacy", "missing", "email",
             "conflict-service", "conflict-system", "interactive-with-token");
-        when(service.userRealmRoleRepo.findByRealmRefNameAndAuthorizedTenantWithIgnoreRules("realm", "tenant", "system"))
+        when(service.userRealmRoleRepo.getList(eq("system"), eq(0), eq(0), anyList(), isNull()))
             .thenReturn(ids.stream().<UserRealmRole>map(id -> UserRealmRole.builder().userId(id).realmRefName("realm")
                 .authorizedTenantIds(List.of("tenant")).build()).toList());
         when(service.credentialRepo.getList(eq("system"), eq(0), eq(0), anyList(), isNull()))

@@ -76,11 +76,13 @@ class AccessInviteDedicatedRealmTest extends BaseRepoTest {
     @Inject
     SecurityUtils securityUtils;
 
+    private RealmAccessPolicyFixture policies;
     private String suffix;
     private final List<String> userIds = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
+        policies = new RealmAccessPolicyFixture(ruleContext);
         suffix = UUID.randomUUID().toString().substring(0, 8);
         asSystem(() -> systemDirectory.findRealmByRefName(REALM).orElseGet(() -> systemDirectory.registerRealm(Realm.builder()
             .refName(REALM)
@@ -95,6 +97,7 @@ class AccessInviteDedicatedRealmTest extends BaseRepoTest {
 
     @AfterEach
     void tearDown() {
+        policies.close();
         String systemRealm = envConfigUtils.getSystemRealm();
         for (String userId : userIds) {
             morphiaDataStoreWrapper.getDataStore(systemRealm).find(CredentialUserIdPassword.class)
