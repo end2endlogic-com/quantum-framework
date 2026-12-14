@@ -167,4 +167,5 @@ database version alone is not evidence that every change set executed.
 Access-management policy selection uses the realm catalog's applicationRef, via
 `RealmPolicyApplicationResolver`, with a bounded principal/resource context.
 Preserve resolved roles, tenant and delegation constraints and restore the caller.
-Missing ownership fails closed; do not substitute the request's application.
+System/shared realms without one concrete owner use global policy scope (`*`),
+retaining the built-in rules; never substitute the request's application.

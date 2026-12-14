@@ -73,4 +73,27 @@ class AccessMemberPolicyTest {
             assertThrows(ForbiddenException.class, () -> service.requirePolicy("realm-b", "SECURITY", "USER_REALM_ROLE", "LIST"));
         }
     }
+    @Test void fallbackBindingProbeUsesTargetTenantAndDoesNotMutateCaller() {
+        var service = new AccessInviteService();
+        service.systemPrincipalAuthority = mock(SystemPrincipalAuthority.class);
+        service.policyApplications = mock(RealmPolicyApplicationResolver.class);
+        when(service.policyApplications.resolve("shared")).thenReturn("*");
+        service.ruleContext = mock(RuleContext.class);
+        service.securityUtils = mock(SecurityUtils.class);
+        var env = mock(EnvConfigUtils.class);
+        when(service.securityUtils.getEnvConfigUtils()).thenReturn(env);
+        when(env.getSystemUserId()).thenReturn("system");
+        var decision = new SecurityCheckResponse(); decision.setFinalEffect(RuleEffect.ALLOW);
+        when(service.ruleContext.checkRules(any(), any())).thenReturn(decision);
+        var caller = new PrincipalContext.Builder().withUserId("admin").withDefaultRealm("shared")
+            .withScope("AUTHENTICATED").withRoles(new String[]{"admin"})
+            .withDataDomain(new DataDomain("org", "account", "tenant-a", 0, "admin")).build();
+        try (var scope = SecurityCallScope.open(caller, new ResourceContext.Builder().withRealm("shared").build())) {
+            service.bindingAuthority("shared", java.util.List.of("tenant-b"));
+        }
+        verify(service.ruleContext).enforceWriteFilters(any(), any(), eq(decision), argThat(row ->
+            "tenant-b".equals(row.getDataDomain().getTenantId())));
+        assertEquals("tenant-a", caller.getDataDomain().getTenantId());
+    }
+
 }

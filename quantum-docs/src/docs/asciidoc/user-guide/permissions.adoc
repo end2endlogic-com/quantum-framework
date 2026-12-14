@@ -3108,20 +3108,21 @@ SYSTEM. Request metadata and a role string alone do not define that exception.
 Invite acceptance remains token-proved; role and application delegation limits
 are still checked against the inviter.
 
-The built-in `system-default-admin` wildcard grant has been removed, including
-on policy reload. Administrators now require an authored realm policy; clients
-that relied on implicit administration outside the covered management domains
-must supply their intended policies before upgrading. The three access policies
-use positive priorities 10 / 20 / 30 (superuser / admin / user).
+The built-in system and tenant-admin rules remain the seed-independent fail-safe.
+The three stored access policies use priorities -3 / -2 / -1 (superuser / admin /
+user), scoped to the access domains. This deliberate exception to the normal
+priority bands lets their membership/binding filters precede the unchanged
+priority-0 tenant-admin rule. Lint reports priority warnings, not errors.
+Without stored access policies, the built-in tenant filter still applies.
 
-The identity control plane must seed and verify all three policies for every
-catalog realm before removing persisted legacy admin grants. A failed replacement
-must stop startup cleanup rather than leave a realm without policies. Realm-wide
-legacy admin duties require an operator-reviewed `superuser` grant; no identity
-roles are changed automatically. Policy ownership remains unchanged in this
-candidate. Database acceptance and the lifecycle battery must pass before an
-operator applies a development image; no production activation is authorized.
-See `docs/verification/access-policy-candidate.md` for commands and coverage.
+The identity control plane migrates persisted `PLATFORM_SYSTEM_ADMIN_FULL` from
+role admin to role system in place, including its executable header identity.
+All other rule fields are retained. It never deletes `system-default-admin` and
+has no stored-policy completeness release gate. Realm-wide duties under the
+stored access policies require an operator-reviewed `superuser` grant; no user
+roles are changed automatically. Database acceptance and the lifecycle battery
+remain operator checks before a development rollout; no production activation is
+authorized. See `docs/verification/access-policy-candidate.md` for evidence.
 
 === Realm access policy application
 
@@ -3130,8 +3131,10 @@ application recorded in the realm catalog (`Realm.applicationRef.entityRefName`)
 The incoming application's id does not select these policies. The bounded policy
 context retains the resolved identity, realm roles, tenant and delegation fields;
 the original request context is restored after governed repository operations.
-An absent or wildcard owner fails with `REALM_POLICY_APPLICATION_UNAVAILABLE`
-(503). SYSTEM retains the shared `SystemPrincipalAuthority` exception.
+An absent or wildcard owner selects global application scope (`*`), so the
+built-ins and global policies decide system/shared-realm requests without a
+503 or borrowing the caller application's policies. SYSTEM retains the shared
+`SystemPrincipalAuthority` exception.
 
 An issuer may physically store these policies centrally while their
 `Policy.applicationId` names the realm's application and `realmRefName` names the

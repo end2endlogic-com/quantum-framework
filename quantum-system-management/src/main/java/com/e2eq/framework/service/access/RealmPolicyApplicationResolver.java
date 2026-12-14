@@ -4,7 +4,6 @@ import com.e2eq.framework.api.system.SystemDirectory;
 import com.e2eq.framework.model.security.Realm;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import jakarta.ws.rs.ForbiddenException;
 
 /** Selects policy ownership from the realm catalog, never from the calling application. */
 @ApplicationScoped
@@ -34,7 +33,9 @@ public class RealmPolicyApplicationResolver {
         String application = realm == null || realm.getApplicationRef() == null
             ? null : realm.getApplicationRef().getEntityRefName();
         if (application == null || application.isBlank() || "*".equals(application.trim())) {
-            throw new ForbiddenException("REALM_POLICY_APPLICATION_REQUIRED: realm has no concrete application owner");
+            // Shared/system realms have no application owner. Select only global policies
+            // (including the built-ins), never the request application.
+            return "*";
         }
         return application.trim();
     }

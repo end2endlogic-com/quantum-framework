@@ -336,7 +336,9 @@ public class AccessInviteService {
                 var row = new com.e2eq.framework.model.security.UserAppRole();
                 row.setRealmRefName(realm);
                 row.setTenantIds(List.of(tenant));
-                row.setDataDomain(requireCaller().getDataDomain());
+                DataDomain targetDomain = PooledRealmTenantInvitePolicy.copy(requireCaller().getDataDomain(), requireCaller().getUserId());
+                targetDomain.setTenantId(tenant);
+                row.setDataDomain(targetDomain);
                 enforcePolicyRow(resource, row);
             }
             return com.e2eq.framework.model.security.ApplicationBindingValidator.Authority.REALM_ADMIN;
@@ -355,7 +357,9 @@ public class AccessInviteService {
                 var target = new UserRealmRole();
                 target.setRealmRefName(realm);
                 target.setAuthorizedTenantIds(List.of(requestedTenant));
-                target.setDataDomain(requireCaller().getDataDomain());
+                DataDomain targetDomain = PooledRealmTenantInvitePolicy.copy(requireCaller().getDataDomain(), userId);
+                targetDomain.setTenantId(requestedTenant);
+                target.setDataDomain(targetDomain);
                 enforcePolicyRow(resource, target);
             }
             try (var scope = openPolicyScope(resource)) {

@@ -1,71 +1,80 @@
-# Access policy candidate — Round 4 (option B)
+# Access policy candidate — Round 6
 
-Implements BRIEF.md Round 4 across the Framework and Enterprise worktrees. The
-Round 3 fixes remain. `f805a8bd` is untouched: no RuleContext implementation change
-or further work on its built-in-admin decision. No push, deployment or Auth data
-changes. No planning tools were called. Mongo acceptance remains for the orchestrator.
+Round 6 supersedes earlier candidate reports. No push, deployment, role-data
+change or live Auth write. BRIEF.md is excluded. No planning tools were used.
 
-## Changes and compatibility
+## Implementation and compatibility
 
-- `RealmPolicyApplicationResolver` selects `Realm.applicationRef.entityRefName`
-  through SystemDirectory. Missing/unowned/wildcard ownership is a named 503;
-  the caller's application is never a fallback. No tenancy-list inference is used.
-- Access members, invites, membership resources and bindings share the existing
-  AccessInviteService policy path. Its bounded principal/resource context names
-  the realm's application while retaining identity, realm roles, tenant, custom
-  claims and delegation constraints. Governed repository reads use that context;
-  closing the scope restores the caller. Install listing and platform permission
-  inspection select their operating realm's application too.
-- Removed the remaining class-level user/admin/system RolesAllowed gates from
-  UserAppRoleResource and ApplicationInstallResource, retaining authentication.
-  A superuser with no accompanying user/admin role can now reach policy evaluation.
-- Policy declarations already supported Application.uses. One incompatibility
-  prevented the requested pack: borrowed-role checks refused platform admin/user,
-  while app declarations correctly forbid declaring those roles. The declaration
-  validator and PolicyRepo now share BORROWED_REALM_ROLES={admin,user}, accepted
-  only as ROLE principals over declared, owner-held vocabulary. Other foreign
-  roles, USER principals, missing uses, unknown actions and wildcard-domain
-  expansion remain refused. superuser remains an application-declared role.
-- The four access models now annotate the same area/domain their existing
-  bmFunctionalArea/bmFunctionalDomain methods return. Vocabulary generation accepts
-  an explicit includeTypes list for APIs served from dependencies, fails on missing
-  types, and derives their actions rather than hand-maintaining copied catalogs.
-  Enterprise Auth is the publisher; app packs use Application.uses.
+- RuleContext's built-in system and priority-0 tenant-admin rules are unchanged.
+  The owner revert da0e7152 stays. They need no vocabulary or seed policies.
+- RealmPolicyApplicationResolver still selects Realm.applicationRef.entityRefName.
+  Missing/blank/wildcard ownership selects global application scope `*`, not the
+  request application's policies. System/shared realms reach normal policy and
+  domain decisions without a new 403/503 ownership gate.
+- The stored domain-specific access rules precede the built-in admin rule at
+  -3/-2/-1 (superuser/admin/user). This is a deliberate Round 6 exception to the
+  old positive-priority instruction: a final priority-0 rule otherwise prevents
+  membership authorizedTenantIds and binding tenantIds filters from executing.
+  Enterprise migrates exact old 10/20/30 candidates; no RuleContext change is needed.
+- Binding and permission row probes now carry the target tenant in a copied
+  DataDomain. A probe for B cannot accidentally pass the built-in tenant filter
+  using caller A's partition. The caller remains unchanged.
+- Retained checkpoint 6133b707: row denials copy the cached decision instead of
+  poisoning later own-tenant checks; permission/install contexts use the realm
+  application; MongoDbInitResource stamps the raw realm fixture's persisted version.
+  This prevents Morphia treating its later ownership save as a duplicate insert.
+- Fixed the checkpoint's test compilation error: AccessInviteServiceTest injects
+  its own SecurityUtils instead of accessing a package-private base-class field.
+- Stored-policy completeness is no longer a release gate. Enterprise changes the
+  legacy platform wildcard principal in place rather than deleting policies.
+  Application.uses admission and Auth's vocabulary publisher remain intact.
 
-Token/provider wire shapes, grant delegation, SYSTEM exception and token-proved
-invite acceptance are unchanged. Existing app registrations need catalog ownership,
-Auth vocabulary and uses declarations before activation. This intentionally changes
-which application's policies decide these endpoints; it does not migrate roles.
+Provider and token interfaces are unchanged. Authorization behavior intentionally
+changes for cross-tenant probes and realm-owned access policies. Without stored
+policies, legacy built-in decisions apply; this does not promise the stored pack's
+membership semantics in an unseeded realm. No OAuth/provider/lifecycle implementation
+was changed in this round. The earlier provider probe is historical evidence, not
+rerun here.
 
 ## Verification
 
-**97 tests passed, 0 failures/errors/skips** across 14 non-Mongo suites.
+102 tests passed across 12 non-Mongo suites, zero failures/errors/skips. The affected
+Framework reactor installed locally and compiled all Mongo test fixtures. The
+resolver test was red against the checkpoint before the fallback implementation.
 
-Framework artifacts were installed locally for Enterprise and the Framework reactor
-compiled the Mongo tests. The released 1.4.2 provider binary/login-constructor probe
-passed with SHA-256 dfb38e46de891b4f6b7119e57f5bd75fc164cfe85ff7d822f566b38a942a9161.
-Policy lint against the Enterprise pack exits zero, with no findings. Quarkus emits
-unrelated startup validator deprecation warnings; these are not policy findings.
-No Mongo suite or live lifecycle battery was run here.
+| Suite | Tests |
+| --- | ---: |
+| RealmAccessPolicyPrecedenceTest | 4 |
+| RealmPolicyApplicationResolverTest | 2 |
+| AccessMemberPolicyTest | 3 |
+| RuleFilterFailClosedTest | 12 |
+| PermissionInspectionPolicyTest / PermissionResourceAuthorizationTest | 5 / 1 |
+| SystemPrincipalAuthorityTest | 1 |
+| ApplicationDeclarationValidatorTest | 34 |
+| PolicyRepoBorrowedVocabularyTest / PolicyRepoApplicationScopeTest | 13 / 7 |
+| VocabularyProcessorTest / TokenClaimReaderGuardTest | 12 / 8 |
+
+The new precedence suite uses the real built-in initialization plus the stored
+pack: system/shared fallback, own/foreign tenant rows, catalog partition versus
+membership tenant, cached denial followed by own-tenant success, realm isolation,
+and mixed-role precedence. AccessMemberPolicyTest checks the target-tenant probe.
+No existing Mongo authorization expectation was relaxed. The fixture-only change
+is the injection compile fix; the retained duplicate-insert regression test compiles.
+
+Policy CLI exits **0**, with **0 errors and 21 PRIORITY_BAND warnings**. The warnings
+are the scoped precedence exception above; they were not suppressed or described
+as a clean warning-free lint. Mongo and live lifecycle verification were not run
+in this sandbox and remain for the orchestrator on a wiped database.
 
 ```sh
-mvn -q -o -pl quantum-framework,quantum-system-management,quantum-vocabulary-processor -am install -DskipTests
-mvn -q -o -pl quantum-system-management,quantum-vocabulary-processor,quantum-system-rest -am test -Dtest=ApplicationDeclarationValidatorTest,PolicyRepoBorrowedVocabularyTest,PolicyRepoApplicationScopeTest,VocabularyProcessorTest,AccessMemberPolicyTest,RealmPolicyApplicationResolverTest,PermissionInspectionPolicyTest,PermissionResourceAuthorizationTest,SystemPrincipalAuthorityTest,AccessMemberAccountTypeTest,ExternalInviteKindTest,UserRealmRoleAssignedUsersTest,UserRealmRoleGrantDirectoryOwnerTest,TokenClaimReaderGuardTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:/Users/mingardia/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
-# Orchestrator: Mongo-backed acceptance (not run here)
-mvn -q -o -pl quantum-framework,quantum-system-management -am test -Dtest='AccessInvite*Test,ApplicationAccessAuthorityTest,AccessMemberPolicyTest' -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:/Users/mingardia/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+mvn -q -o -pl quantum-framework,quantum-system-management,quantum-system-rest,quantum-vocabulary-processor -am install -Dtest=RealmAccessPolicyPrecedenceTest,RealmPolicyApplicationResolverTest,AccessMemberPolicyTest,RuleFilterFailClosedTest,PermissionInspectionPolicyTest,PermissionResourceAuthorizationTest,SystemPrincipalAuthorityTest,ApplicationDeclarationValidatorTest,PolicyRepoBorrowedVocabularyTest,PolicyRepoApplicationScopeTest,VocabularyProcessorTest,TokenClaimReaderGuardTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:/Users/mingardia/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+java -jar quantum-cli/target/quarkus-app/quarkus-run.jar policy lint /Users/mingardia/dev/mrisys/end2endlogic/quantum/quantum-enterprise/.worktrees/service-token-policy-gate/quantum-auth-service/src/main/resources/identity/realm-access-policies
+# Orchestrator only, fresh replica-set fixture:
+MONGODB_CONNECTION_STRING='mongodb://localhost:27217/?retryWrites=false&directConnection=true' mvn -q -o -pl quantum-framework,quantum-system-management -am test -Dtest='AccessInvite*Test,ApplicationAccessAuthorityTest,AccessMemberPolicyTest,RealmAccessPolicyPrecedenceTest' -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:/Users/mingardia/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
 ```
 
-Round 4 test changes: AccessMemberPolicyTest verifies application selection and
-context restoration; RealmPolicyApplicationResolverTest covers owner/missing owner;
-VocabularyProcessorTest covers dependency inclusion/missing types. Admission tests
-now accept admin/user ROLE policies but keep foreign-role/USER refusal assertions.
-PermissionInspectionPolicyTest names its fixture's platform app. The six AccessInvite
-and ApplicationAccess Mongo fixtures name their catalog owner; their authorization
-assertions are unchanged. The shared Mongo initializer is unchanged. Round 3's
-failure fixes and delegation checks remain in the prior commits.
-
-Local evidence: /tmp/access-r4-framework-verified.log, /tmp/access-r4-install-final.log,
-/tmp/access-r4-binary.log and /tmp/access-r4-lint.log. These are run artifacts, not commits.
+Local logs: `/tmp/access-r6-red.log`, `/tmp/access-r6-install.log`,
+`/tmp/access-r6-verified.log`, `/tmp/access-r6-lint.log`.
 
 ## Retained checks: delegation, not management gates
 
@@ -73,10 +82,10 @@ Paths below are under `quantum-system-management/src/main/java/com/e2eq/framewor
 
 | Location | Classification and reason retained |
 | --- | --- |
-| `AccessInviteService.java:744` | Acceptance grant-policy input: inviter admin entitlement controls whether the grant can reach the invitee's other tenants. It does not authorize list/create/revoke/resend. |
-| `AccessInviteService.java:1335`, `:1338` | `requireRolesHeld`: inviter may delegate only held roles; reserved system/external roles cannot be handed out by an ordinary inviter. |
-| `AccessInviteService.java:1398` | `requireApplicationsHeld`: application/wildcard delegation entitlement, including the existing admin exception. |
-| `AccessInviteService.java:1425`, `:1440`, `:1453` | Revalidate inviter realm, requested roles, and existing invitee's carried flat roles at acceptance. A token must not create privileges the inviter cannot delegate. |
+| `AccessInviteService.java:748` | Acceptance grant-policy input: inviter admin entitlement controls whether the grant can reach the invitee's other tenants. It does not authorize list/create/revoke/resend. |
+| `AccessInviteService.java:1339`, `:1342` | `requireRolesHeld`: inviter may delegate only held roles; reserved system/external roles cannot be handed out by an ordinary inviter. |
+| `AccessInviteService.java:1402` | `requireApplicationsHeld`: application/wildcard delegation entitlement, including the existing admin exception. |
+| `AccessInviteService.java:1429`, `:1444`, `:1457` | Revalidate inviter realm, requested roles, and existing invitee's carried flat roles at acceptance. A token must not create privileges the inviter cannot delegate. |
 | `ApplicationAccessService.java:419` | `requireMayGrant`: declared application-role grantability and every affected tenant of a replacement binding; retained independently of LIST policy. |
 | `ApplicationAccessService.java:612` | Explicit policy-based cross-realm install listing and global-role provenance; this is already a policy check, not a hard-coded admin classifier. |
 
@@ -123,10 +132,10 @@ inferred tenant; SYSTEM → unchanged exception; custom-policy authority → eva
 filters. Dev's erik@helixor.ai, helixor-service and mingardia are brief-supplied candidates for
 review, not live-verified promotions. The new API command is not implemented in these worktrees.
 
+## Commit state
 
-## Local commit state
-
-The orchestrating session checkpointed the implementation as d7cd6ff8 during this
-run. Final staging/commit was refused: index.lock creation returned Operation not permitted.
-The report and PolicyRepo comment updates remain unstaged for the orchestrator. The
-held f805a8bd RuleContext commit has no diff from this work. BRIEF.md is excluded.
+Commit/staging was attempted and refused: git could not create
+`framework/.git/worktrees/access-policy-gates/index.lock` (Operation not permitted).
+The reviewed changes remain unstaged on checkpoint da0e7152; no new commit SHA.
+BRIEF.md was not edited/staged; nothing was pushed. The orchestrator can commit
+the files listed by git status, excluding BRIEF.md.

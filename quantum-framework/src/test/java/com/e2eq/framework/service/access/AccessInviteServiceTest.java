@@ -1293,10 +1293,13 @@ class AccessInviteServiceTest extends BaseRepoTest {
         return SecurityCallScope.runWithContexts(principal, rContext, action);
     }
 
-    /** Fixture provisioning uses the explicit framework system policy, never implicit admin. */
+    @Inject
+    com.e2eq.framework.util.SecurityUtils fixtureSecurityUtils;
+
+    /** Fixture provisioning uses the explicit framework system policy. */
     private <T> T asFixtureSystem(Supplier<T> action) {
-        return SecurityCallScope.runWithContexts(baseSecurityUtils.getSystemPrincipalContext(),
-            baseSecurityUtils.getSystemSecurityResourceContext(), action);
+        return SecurityCallScope.runWithContexts(fixtureSecurityUtils.getSystemPrincipalContext(),
+            fixtureSecurityUtils.getSystemSecurityResourceContext(), action);
     }
 
     private <T> T anonymous(Supplier<T> action) {
