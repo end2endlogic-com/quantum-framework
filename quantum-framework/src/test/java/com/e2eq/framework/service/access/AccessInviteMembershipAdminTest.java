@@ -265,6 +265,8 @@ class AccessInviteMembershipAdminTest extends BaseRepoTest {
         assertFalse(memberIds.contains(memberB), "another tenant's member is not listed");
         assertFalse(memberIds.contains(operator), "an assignment reaching the tenant only through a regex is not listed");
         assertTrue(members.stream().allMatch(member -> TENANT_A.equals(member.getTenantId())));
+        assertEquals("USER", members.stream().filter(member -> memberA.equals(member.getUserId()))
+            .findFirst().orElseThrow().getAccountType(), "the governed credential query classifies a persisted member");
         assertRefused(Code.INVITE_NOT_AUTHORIZED, () -> as(asAdminA, () -> inviteService.listTenantMembers(POOLED, TENANT_B)));
     }
 

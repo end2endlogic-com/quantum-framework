@@ -8,6 +8,9 @@ import com.e2eq.framework.model.persistent.morphia.CredentialRepo;
 import com.e2eq.framework.model.persistent.morphia.UserProfileRepo;
 import com.e2eq.framework.model.persistent.morphia.UserRealmRoleRepo;
 import com.e2eq.framework.model.security.AccessInvite;
+import com.e2eq.framework.model.security.AccountType;
+import com.e2eq.framework.model.security.CredentialType;
+import dev.morphia.query.filters.Filters;
 import com.e2eq.framework.model.security.CredentialUserIdPassword;
 import com.e2eq.framework.model.security.CredentialUserIdPassword.RealmEntry;
 import com.e2eq.framework.model.security.DataDomainResolution;
@@ -50,6 +53,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Date;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -504,6 +511,7 @@ public class AccessInviteService {
         List<UserRealmRole> assignments = inSystemScope(() -> pooled
             ? userRealmRoleRepo.findByRealmRefNameAndAuthorizedTenantWithIgnoreRules(realm, listed, systemRealm())
             : userRealmRoleRepo.findByRealmRefNameWithIgnoreRules(realm, systemRealm()));
+        Map<String, String> accountTypes = memberAccountTypes(assignments);
         return assignments.stream()
             .map(assignment -> AccessMemberResponse.builder()
                 .userId(assignment.getUserId())
@@ -515,8 +523,50 @@ public class AccessInviteService {
                 .roles(assignment.getRoles() == null ? List.of() : List.copyOf(assignment.getRoles()))
                 .authorizedApplications(assignment.getAuthorizedApplications() == null ? List.of() : List.copyOf(assignment.getAuthorizedApplications()))
                 .defaultApplication(assignment.getDefaultApplication())
+                .accountType(accountTypes.get(assignment.getUserId()))
                 .build())
             .toList();
+    }
+
+    /** Resolve classification without exposing credentials or issuing a query per member. */
+    private Map<String, String> memberAccountTypes(List<UserRealmRole> assignments) {
+        Set<String> userIds = assignments.stream().map(UserRealmRole::getUserId)
+            .filter(java.util.Objects::nonNull).collect(Collectors.toSet());
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        List<CredentialUserIdPassword> credentials = inSystemScope(() -> credentialRepo.getList(
+            systemRealm(), 0, 0, List.of(Filters.in("userId", userIds)), null));
+        Map<String, List<CredentialUserIdPassword>> byUser = credentials.stream()
+            .collect(Collectors.groupingBy(CredentialUserIdPassword::getUserId));
+        Map<String, String> accountTypes = new HashMap<>();
+        int conflicts = 0;
+        for (var entry : byUser.entrySet()) {
+            EnumSet<AccountType> interactiveTypes = EnumSet.noneOf(AccountType.class);
+            boolean serviceTokenOnly = true;
+            for (CredentialUserIdPassword credential : entry.getValue()) {
+                CredentialType mechanism = credential.getCredentialType();
+                serviceTokenOnly &= mechanism == CredentialType.SERVICE_TOKEN;
+                if ((mechanism == CredentialType.PASSWORD || mechanism == CredentialType.EMAIL)
+                    && credential.getAccountType() != null) {
+                    interactiveTypes.add(credential.getAccountType());
+                }
+            }
+            if (interactiveTypes.size() > 1) {
+                conflicts++;
+            }
+            AccountType type = interactiveTypes.contains(AccountType.SYSTEM) ? AccountType.SYSTEM
+                : interactiveTypes.contains(AccountType.SERVICE) ? AccountType.SERVICE
+                : interactiveTypes.contains(AccountType.USER) ? AccountType.USER
+                : serviceTokenOnly ? AccountType.SERVICE : null;
+            if (type != null) {
+                accountTypes.put(entry.getKey(), type.name());
+            }
+        }
+        if (conflicts > 0) {
+            Log.debugf("access-members.list conflicting account classifications for %d members; preferring SYSTEM, SERVICE, USER", conflicts);
+        }
+        return accountTypes;
     }
 
     public AccessInviteResponse getInvite(String realm, String refName) {

@@ -48,6 +48,11 @@ class AccessMemberAccountTypeTest {
             .thenAnswer(call -> {
                 assertEquals("system", SecurityContext.getPrincipalContext().orElseThrow().getUserId());
                 assertEquals("auth", SecurityContext.getPrincipalContext().orElseThrow().getApplicationId());
+                List<dev.morphia.query.filters.Filter> filters = call.getArgument(3);
+                assertEquals(1, filters.size());
+                assertEquals("userId", filters.get(0).getField());
+                assertEquals("$in", filters.get(0).getName());
+                assertEquals(java.util.Set.copyOf(ids), filters.get(0).getValue());
                 return List.of(
                     credential("user", CredentialType.PASSWORD, AccountType.USER),
                     credential("service", CredentialType.PASSWORD, AccountType.SERVICE),
@@ -80,6 +85,20 @@ class AccessMemberAccountTypeTest {
         }
         verify(service.credentialRepo).getList(eq("system"), eq(0), eq(0), anyList(), isNull());
         verifyNoMoreInteractions(service.credentialRepo);
+    }
+
+    @Test
+    void preservesConstructorsBuilderAndNullableSchema() throws Exception {
+        assertNull(new AccessMemberResponse("u", "r", "t", "active", List.of(), List.of(), null).getAccountType());
+        assertNull(new AccessMemberResponse("u", "r", "t", "active", List.of(), List.of(), null,
+            "member", "org").getAccountType());
+        assertEquals("SYSTEM", new AccessMemberResponse("u", "r", "t", "active", List.of(), List.of(), null,
+            "member", "org", "SYSTEM").getAccountType());
+        assertEquals("USER", AccessMemberResponse.builder().accountType("USER").build().getAccountType());
+        var schema = AccessMemberResponse.class.getDeclaredField("accountType")
+            .getAnnotation(org.eclipse.microprofile.openapi.annotations.media.Schema.class);
+        assertTrue(schema.nullable());
+        assertArrayEquals(new String[]{"USER", "SERVICE", "SYSTEM"}, schema.enumeration());
     }
 
     private static CredentialUserIdPassword credential(String user, CredentialType mechanism, AccountType type) {
