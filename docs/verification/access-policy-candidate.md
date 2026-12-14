@@ -1,141 +1,87 @@
-# Access policy candidate — Round 2
+# Access policy candidate — Round 3
 
-Round 2 source and test preparation are complete locally. **Activation remains blocked** by the
-legacy priority-zero rule and by the unexecuted Mongo-backed acceptance suites. This is not a
-production acceptance or deployment recommendation. No Auth data was read or changed. Nothing
-was pushed, merged or deployed. Round 1 base: `8afb1e92`.
+Implements the owner's **Replace both** decision and Round 3 addendum item 4.
+HOLD is respected: no vocabulary fragment, application ownership change, option B
+items 1–3, role-data changes, push, merge or deployment. BRIEF.md is untouched.
+The prior candidate's Java management-gate removals and delegation boundaries remain.
+Mongo acceptance is **not yet verified**; the orchestrator reruns it outside the sandbox.
 
-## Changes
+## Implementation and compatibility
 
-- Kept the Round 1 removal of Java management classifiers and resource `RolesAllowed` gates.
-- One exception definition: `service.access.SystemPrincipalAuthority.isSystem(PrincipalContext)`
-  recognizes the configured framework system principal or a credential with `AccountType.SYSTEM`.
-  Credential metadata is read through a governed system-directory scope, not request claims or
-  `ignoreRules`. Lookup failures propagate. Access/invite/binding/permission paths delegate to it;
-  Enterprise service-token issuance and the grant interceptor's caller classification reuse it.
-- `/access/members` uses governed catalog membership rows. `authorizedTenantIds` defines tenant
-  membership; `dataDomain.tenantId` may be `system.com`. An omitted tenant leaves narrowing to
-  policy; a supplied tenant additionally narrows the query. Another tenant's rows are absent.
-- `/security/user-realm-roles` list is pinned to the catalog store and checked in the caller's
-  selected realm. `assigned-users` no longer uses ignore-rules reads. Focused grant reads and
-  writes retain directory ownership but now enforce the returned/proposed membership row.
-- Binding listing uses `USER_APP_ROLE/LIST`, a governed query, and LIST row authority for each
-  returned tenant slice; it no longer borrows UPDATE authority or reads bindings ungoverned.
-- Permission inspection checks both the requested tenant and the target membership against the
-  inspection policy. SYSTEM uses the shared exception. Existing self-inspection and explicit
-  unscoped platform-policy inspection remain supported.
-- Removed `tools/realm-access` completely. The API-based report is owned by the orchestrating
-  session in `hx auth access-report`; no replacement direct-Mongo utility was added.
+- `system-default-admin` was not a JSON seed: `RuleContext.addSystemRules` constructed
+  it and `getDefaultSystemPolicies` exposed it under that name. Its wildcard admin
+  grant is removed at the source, including reload. SYSTEM and unrelated built-ins remain.
+- Enterprise removes `PLATFORM_SYSTEM_ADMIN_FULL` from platform-system-admin 1.5.7.
+  Its startup seed verifies the three replacement policies for every catalog realm
+  before deleting matching legacy records in Auth's policy store. See its candidate report.
+- The three policies retain normal priorities **10 / 20 / 30**, final, with no
+  negative-priority workaround. Their Round 2 ownership/location is unchanged.
+- `UserRealmRoleResource.getList` supplies an empty sort list when sort is omitted;
+  its collection response no longer dereferences null. The two Mongo resource cases
+  cover this path without a sort parameter.
+- `RealmAccessPolicyFixture` now loads actual built-ins unchanged. No simulated
+  priority repair remains. A policy reload can no longer restore the retired grant.
 
-## Policy precedence: concrete activation blocker
+Affected clients: an admin role alone no longer supplies the implicit wildcard grant.
+Applications relying on it outside the covered domains need authored policies before
+upgrading. Own-selected-tenant management uses the candidate policy's filters; realm-wide
+legacy duties require operator-reviewed superuser membership. No role is upgraded here.
+Provider interfaces, tokens, schemas, authentication and admission remain unchanged.
 
-Read `permissions.adoc`'s policy-authoring section and `PolicySetValidator` (lines 44–46): zero
-and negative priorities warn; documented bands are 1–99, 100–499, 500–999, 1000+.
-The three candidate policies now use **10 / 20 / 30** (superuser / admin / user), all final.
-They have zero lint findings. Their ordering also works when the caller holds multiple roles.
+## All 15 reported Mongo failures: change and expectation
 
-Two relevant legacy policies:
-
-| Policy | Rule | Effect / priority / final | Consequence |
-| --- | --- | --- | --- |
-| `system-default-admin` (`SYSTEM_DEFAULT`, constructed in `RuleContext.addSystemRules`) | `tenant admin can administer the tenant records`, `admin:*:*:*` | ALLOW / 0 / true; `dataDomain.tenantId:${pTenantId}` | Answers first, even for `superuser,admin,user`. Hides valid catalog memberships and allows admin delegating-token issuance. No lint-clean positive priority can precede it. |
-| `PLATFORM_SYSTEM_ADMIN_FULL` | `admin-platform-allow`, `admin:*:*:*`, every realm/application | ALLOW / 100 / true; no row filter | The new 10–30 rules precede it for covered domains; without the new rules it permits unscoped administration. |
-
-**Neither legacy policy was changed.** Proposed follow-up: narrow the priority-zero catch-all so
-it does not match the covered management domains (`SECURITY/USER_REALM_ROLE`, `ACCESS_INVITE`,
-`USER_APP_ROLE`, `APPLICATION_INSTALL`, the two credential issuance actions, and
-`system/permission`). Preserve its behavior on other capabilities. Review the platform catch-all
-at the same time, but priority 100 itself does not defeat 10–30. Do not globally reorder these
-legacy grants without an affected-client assessment.
-
-Enterprise `RealmAccessPolicySeedTest.legacyFinalAdminRuleIsAnActivationBlocker` loads the actual
-platform policy plus the exact built-in priority-zero rule into real RuleContext. It asserts
-that 20 beats 100, then that 0 defeats the intended admin denial and membership filter.
-Framework `RealmAccessPolicyFixture` is explicitly **isolated**: it copies the legacy admin rules
-to priority 1000 in memory, loads the three policy fixtures, and restores the original rules
-and invalidates caches afterward. This is test-only simulation, not a policy-store update and
-not evidence that the production combination is safe. The JSON fixture contains no tier dependency.
-
-## Verification and exact operator commands
-
-Latest local results:
-
-| Check | Result |
+| Reported case(s) | Fix / preserved acceptance |
 | --- | --- |
-| Framework focused unit suites below | 16 tests; 0 failures/errors/skips |
-| `mvn -q -o -pl quantum-framework -am test-compile` | success; Mongo suites compile |
-| `mvn -q -o -pl quantum-framework -am install -DskipTests` | success; artifacts installed locally for Enterprise |
-| Enterprise focused suites | 93 tests; see its candidate doc |
-| Policy lint on the candidate pack | exit 0; 0 policy errors and 0 policy warnings (unrelated Hibernate startup deprecation warnings still print) |
-| Token claim reader guard | 46 allowlisted readers; none new |
+| MembershipAdmin: `superuserSeesAllTenantsAndCannotSelectAnotherRealmInTheServiceCall` | Count the two invites belonging to this run by fixture email, and clean invitations by email as well as inviter. A SYSTEM-created invitation can carry the system creator and previously survived cleanup. Still require both tenants' exact invite refs and deny cross-realm service calls. |
+| PooledRealm: `partitionResolvedInAnotherRealmIsRefused` | Expect the earlier selected-realm policy 403 instead of the old Java scope classifier's typed exception. Cross-realm creation remains denied. |
+| Service: `staleCopyCannotOverwriteAnAcceptedInvite`, `staleCopyCannotOverwriteARevokedInvite`, `staleCopyCannotRestoreARotatedToken` | Full-save helper now selects the invite's realm and ACCESS_INVITE/UPDATE scope, rather than userprofile. Keep every optimistic-version, stored-state and current-copy control assertion. |
+| MembershipAdmin: `membershipListAndAssignedUsersApplyTheSameRealmAndTenantFilters`, `systemAccountWithoutSystemRoleUsesTheSharedException` | Production null-sort fix; test expectations unchanged. |
+| RequireApplication: `aNewAccountAcceptsAnInviteAnonymously`, `anExistingSignedInAccountAcceptsAnInvite` | Load candidate policies and use the target-realm principal for invite creation. Acceptance expectations unchanged; anonymous acceptance still requires no management role. |
+| ApplicationAuthority: `anInstallIdKeepsItsTenantAndNeedsAuthorityOverTheStoredTenant`, `aTenantAdministratorGrantsTenantAdminRolesInItsOwnTenantOnly` | Removing the built-in priority-zero rule prevents reload from defeating the candidate policy. Existing install/grant assertions unchanged. |
+| ApplicationAuthority: `permissionInspectionUsesMembershipContainingSelectedTenant` | Same reload fix prevents the catalog row being filtered by the legacy dataDomain tenant rule. All assertions unchanged. |
+| ApplicationAuthority: `anAdministratorSeesOnlyTheTenantsItAdministers` | Foreign-tenant binding lists now expect empty governed results rather than the removed Java ROLE_NOT_GRANTABLE gate. Stored binding contents and visible tenant slicing remain checked. |
+| ApplicationAuthority: `anAdministratorOfEveryTenantReadsAPersonsWholeBindingOthersAreRefused` | Replace old all-authorized-tenants management authority with selected-tenant semantics: explicitly deny B's whole binding while selected in A; select B for the successful read. Role-delegation restrictions remain. |
+| ApplicationAuthority: `permissionEndpointScopesInspectionToThePolicyVisibleMembership` | Supply Quarkus TestSecurity identity for the real @Authenticated interceptor; the explicit framework principal still supplies each matrix role/tenant. Do not disable endpoint authentication. |
 
-Framework focused test counts: `SystemPrincipalAuthorityTest` 1, `AccessMemberPolicyTest` 1,
-`AccessMemberAccountTypeTest` 2, `ExternalInviteKindTest` 4, `UserRealmRoleAssignedUsersTest` 3,
-`UserRealmRoleGrantDirectoryOwnerTest` 4, `PermissionResourceAuthorizationTest` 1.
+Only the three old-gate expectations described above changed (cross-realm exception,
+foreign-tenant list result, and whole-binding selected-tenant semantics). Other fixes
+repair source or fixtures. No production bypass or new management role classifier was added.
 
-Run from this Framework worktree:
+## Verification
+
+- Framework focused non-Mongo tests: **19 passed, 0 failures/errors/skips**.
+  NoImplicitAdmin 1; ReloadKeepsContributedRules 2; SystemPrincipalAuthority 1;
+  AccessMemberPolicy 1; AccessMemberAccountType 2; ExternalInviteKind 4;
+  UserRealmRoleAssignedUsers 3; UserRealmRoleGrantDirectoryOwner 4;
+  PermissionResourceAuthorization 1.
+- Reactor install below: **BUILD SUCCESS**, including compilation of all affected
+  source and Mongo test classes. Installs candidate artifacts only in local Maven.
+- Enterprise against those installed artifacts: **104 passed**; see its report.
+- CLI policy lint: exit 0, **0 findings**; unit PolicySetValidator also asserts no findings.
+- Claim-reader guard: **46 allowlisted, none new**. `git diff --check` passed.
+- Mongo suites were compiled, **not executed in this sandbox**. No live Auth inventory,
+  lifecycle battery, image build or production/development deployment was performed.
+
+Commands from this worktree (the first quiet install attempt exited 1 without diagnostics;
+its verbose repeat completed successfully):
 
 ```sh
-mvn -q -o -pl quantum-framework -am test-compile
-mvn -q -o -pl quantum-system-rest -am test -Dtest=SystemPrincipalAuthorityTest,AccessMemberPolicyTest,AccessMemberAccountTypeTest,ExternalInviteKindTest,UserRealmRoleAssignedUsersTest,UserRealmRoleGrantDirectoryOwnerTest,PermissionResourceAuthorizationTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:/Users/mingardia/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
-mvn -q -o -pl quantum-framework -am test -Dtest=AccessInviteServiceTest,AccessInvitePooledRealmTest,AccessInviteDedicatedRealmTest,AccessInviteMembershipAdminTest,ApplicationAccessAuthorityTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:/Users/mingardia/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+mvn -o -pl quantum-framework,quantum-system-management -am install -DskipTests
+mvn -q -o -pl quantum-system-rest -am test -Dtest=RuleContextNoImplicitAdminTest,RuleContextReloadKeepsContributedRulesTest,SystemPrincipalAuthorityTest,AccessMemberPolicyTest,AccessMemberAccountTypeTest,ExternalInviteKindTest,UserRealmRoleAssignedUsersTest,UserRealmRoleGrantDirectoryOwnerTest,PermissionResourceAuthorizationTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:/Users/mingardia/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+java -jar quantum-cli/target/quarkus-app/quarkus-run.jar policy lint /Users/mingardia/dev/mrisys/end2endlogic/quantum/quantum-enterprise/.worktrees/service-token-policy-gate/quantum-auth-service/src/main/resources/identity/realm-access-policies
 ```
 
-The final command needs the configured replica-set Mongo **outside this sandbox**. No Mongo suite
-was executed in Round 2, per the brief; do not interpret compile success as passing acceptance.
-Expected declared tests: Service 60, Pooled 23, Dedicated 2, Membership 9, ApplicationAuthority 26
-(**120 total**; require executed counts with zero skips). Send actual failures back for the next
-round. The membership suite includes direct calls to AccessMemberResource and UserRealmRoleResource
-list/assigned-users; ApplicationAuthority includes the permission resource and binding service.
-These are resource/service acceptance cases, not proof of HTTP filter/interceptor routing.
+Exact external Mongo rerun, matching the supplied Round 2 selection (expected **123 tests**):
 
-The new matrix checks tenant/cross-realm visibility, catalog placement, user management 403,
-SYSTEM account and framework-principal behavior, anonymous token acceptance, bindings, permission
-inspection, and service issuance. Existing dedicated/pooled acceptance and delivery/concurrency
-checks remain in their suites. Authentication, tenant admission and provider interfaces are
-unchanged; a direct service fixture supplies an already admitted principal. No new OAuth/OIDC,
-provider binary-compatibility or browser-flow claim is made.
+```sh
+mvn -q -o -pl quantum-framework,quantum-system-management -am test -Dtest='AccessInvite*Test,ApplicationAccessAuthorityTest,AccessMemberPolicyTest' -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:/Users/mingardia/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+```
 
-## Tests changed and why
-
-- All five Mongo suites load/restore isolated candidate policies. Dedicated's two test bodies are
-  unchanged; only setup/teardown changed. This removes the known legacy-priority collision from
-  the endpoint matrix while preserving a separate regression for the collision.
-- `AccessInviteMembershipAdminTest`: replaced tests for the removed configurable membership-admin,
-  flat-role provenance, regex, active-assignment and single-tenant management classifiers with
-  nine tests of policy decisions. The fixture reads actual active assignment roles, uses catalog
-  placement, and no longer gives every caller `admin`. The former status/provenance cases belong
-  to principal admission; no admission bypass was implemented. Added list/assigned-users resource,
-  SYSTEM-account and anonymous-acceptance cases.
-- `AccessInviteServiceTest`: `revokeByNonInviterIsRefused`, `adminOfAnotherRealmIsNotAdminHere`,
-  `resendByNonInviterIsRefused`, and renamed `listUsesPolicyAndNeverReturnsTokens` now expect policy
-  denial rather than the removed ownership/classifier exception. An out-of-realm administrator
-  fixture has only the roles resolved in the selected realm. Management calls in
-  `resendByInviterRotatesTheToken`, `failedResendDeliveryLeavesThePreviousTokenWorking`,
-  `resendActivatesTheNewTokenOnlyAfterDelivery`,
-  `acceptanceDuringResendDeliveryWinsAndTheNewTokenIsNeverActivated`,
-  `secondResendIsRefusedWhileTheFirstIsDelivering`, `anAbandonedStagingLeaseIsTakenOver`,
-  `expiredTokenPresentedDuringResendDeliveryDoesNotStrandTheResend`,
-  `aNotifierThatSavesTheInviteCannotActivateTheNewToken`,
-  `everyTransitionIncrementsTheVersionAndStampsTheAudit`,
-  `staleCopyCannotOverwriteARevokedInvite`, `staleCopyCannotRestoreARotatedToken`, and
-  `inviterCannotGrantARoleItDoesNotHold` use an admitted admin management context; their delivery,
-  version, rollback and delegation assertions are unchanged. Create helpers now select the
-  actual target realm. Delegation fixtures deliberately retain their stored grant-role sets.
-- `AccessInvitePooledRealmTest`: `tenantAdministratorManagesOnlyItsTenantsInvites` expects not-found
-  for filtered rows. Renamed `createUsesResolvedTenantPolicyAndAcceptanceStillChecksDelegation`
-  separates the removed create-time membership classifier from retained acceptance delegation.
-- `ApplicationAccessAuthorityTest`: fixture roles now reflect active assignments. Renamed
-  `permissionInspectionUsesMembershipContainingSelectedTenant` accepts shared memberships visible
-  in T and ordinary admins, replacing the former all-tenants/membership-admin classifier.
-  `aTenantAdministratorGrantsTenantAdminRolesInItsOwnTenantOnly` no longer treats a separate
-  membership-admin role as weaker than admin. Added binding and permission endpoint role matrices.
-- `AccessMemberAccountTypeTest`: mock the new shared classifier and governed membership query.
-  `AccessMemberPolicyTest`, `ExternalInviteKindTest`, `PermissionResourceAuthorizationTest` and
-  `UserRealmRoleGrantDirectoryOwnerTest`: wire/stub the shared authorization seam; retain original
-  denial-before-read, external-invite and remote-owner assertions.
-- New `SystemPrincipalAuthorityTest` distinguishes SYSTEM metadata/framework identity from a role
-  string and SERVICE account type. Existing assigned-users admission-helper tests are unchanged.
+Require zero failures/errors/skips. The cases call real services/resources and Mongo;
+they do not establish the full HTTP/provider lifecycle. The lifecycle battery must pass
+against the new image before Michael applies it to development. No production rollout.
+Local logs: `/tmp/access-r3-framework-tests.log`, `/tmp/access-r3-framework-install-verbose.log`,
+`/tmp/access-r3-lint.log`. These temporary logs are not committed acceptance artifacts.
 
 ## Retained checks: delegation, not management gates
 
@@ -179,8 +125,7 @@ and the minimal proposed role. In particular:
    realm with exactly one verified tenant may propose that tenant; pooled, unknown or ambiguous
    topology requires review. Preserve and report regex grants separately; never expand them silently.
 4. Also flag unintended candidate grants, active custom/group-policy effects, missing membership,
-   SYSTEM exceptions and identities without a membership. Priority-zero conflict must appear as a
-   blocker, not as a successful before/after migration. Do not write any proposed repair.
+   SYSTEM exceptions and identities without a membership. Report any surviving legacy grant or incomplete replacement as a blocker. Do not write any proposed repair.
 
 Preserved fixture expectation (the deleted utility's input/output):
 
@@ -196,8 +141,7 @@ review, not live-verified promotions. The new API command is not implemented in 
 
 ## Commit outcome
 
-This session's staging was refused: `fatal: Unable to create
-framework/.git/worktrees/access-policy-gates/index.lock: Operation not permitted`.
-The orchestrating Claude session subsequently created checkpoint **b5003311** while this run
-was still active. This report's checkpoint update remains unstaged for Claude; this session
-created no commit. BRIEF.md was excluded from the staging paths. No push attempted.
+Git staging was attempted with explicit paths excluding BRIEF.md and refused:
+`fatal: Unable to create .../framework/.git/worktrees/access-policy-gates/index.lock: Operation not permitted`.
+No new commit SHA exists. Changes remain **unstaged** for the orchestrating session
+to review and commit. No push was attempted. BRIEF.md was neither edited nor staged.

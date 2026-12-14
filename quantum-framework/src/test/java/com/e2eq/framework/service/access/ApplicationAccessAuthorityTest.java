@@ -219,6 +219,7 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
     @Inject com.e2eq.framework.rest.resources.security.PermissionResource permissionResource;
 
     @Test
+    @io.quarkus.test.security.TestSecurity(user = "fixture-authenticated")
     void permissionEndpointScopesInspectionToThePolicyVisibleMembership() {
         String a = member("permission-a", List.of(TENANT_A), List.of("viewer"));
         String b = member("permission-b", List.of(TENANT_B), List.of("viewer"));
@@ -561,8 +562,8 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
         assertEquals(1, asAdminA.size());
         assertEquals(List.of(TENANT_A), asAdminA.get(0).getTenantIds(), "tenant B is not shown to A's administrator");
         assertEquals(null, asAdminA.get(0).getDefaultTenantId(), "nor is a default outside A");
-        refused(Code.ROLE_NOT_GRANTABLE, () -> as(signedIn(realmAdminA, TENANT_A), () -> accessService.listBindings(POOLED, app, TENANT_B)));
-        refused(Code.ROLE_NOT_GRANTABLE, () -> as(signedIn(adminB, TENANT_B), () -> accessService.listBindings(POOLED, app, TENANT_A)));
+        assertTrue(as(signedIn(realmAdminA, TENANT_A), () -> accessService.listBindings(POOLED, app, TENANT_B)).isEmpty());
+        assertTrue(as(signedIn(adminB, TENANT_B), () -> accessService.listBindings(POOLED, app, TENANT_A)).isEmpty());
 
         assertEquals(List.of(TENANT_A, TENANT_B),
             asSystem(() -> accessService.listBindings(POOLED, app, TENANT_A)).get(0).getTenantIds());
@@ -583,8 +584,10 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
         asSystem(() -> accessService.putBinding(POOLED, binding(bob, List.of(TENANT_B), null, "planner-user")));
         assertTrue(as(signedIn(realmAdminAB, TENANT_A), () -> accessService.listBindings(POOLED, app, TENANT_A)).isEmpty());
 
-        UserAppRole whole = as(signedIn(realmAdminAB, TENANT_A), () -> accessService.findUserBinding(POOLED, app, bob)).orElseThrow();
-        assertEquals(List.of(TENANT_B), whole.getTenantIds(), "the whole binding, whatever the request's tenant");
+        refused(Code.ROLE_NOT_GRANTABLE, () -> as(signedIn(realmAdminAB, TENANT_A),
+            () -> accessService.findUserBinding(POOLED, app, bob)));
+        UserAppRole whole = as(signedIn(realmAdminAB, TENANT_B), () -> accessService.findUserBinding(POOLED, app, bob)).orElseThrow();
+        assertEquals(List.of(TENANT_B), whole.getTenantIds(), "the whole binding in the selected authorized tenant");
         assertEquals(List.of("planner-user"), whole.getRoles());
         assertTrue(as(signedIn(realmAdminAB, TENANT_A), () -> accessService.findUserBinding(POOLED, app, carol)).isEmpty(),
             "no binding reads as empty");

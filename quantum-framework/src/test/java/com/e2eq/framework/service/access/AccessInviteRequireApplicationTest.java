@@ -78,6 +78,8 @@ class AccessInviteRequireApplicationTest extends BaseRepoTest {
     @Inject SecurityUtils securityUtils;
     @Inject RecordingTestInviteProvisioner recorder;
 
+    @Inject com.e2eq.framework.security.runtime.RuleContext ruleContext;
+    private RealmAccessPolicyFixture policies;
     private String realm;
     private String suffix;
     private final List<String> userIds = new ArrayList<>();
@@ -85,12 +87,14 @@ class AccessInviteRequireApplicationTest extends BaseRepoTest {
 
     @BeforeEach
     void setUp() {
+        policies = new RealmAccessPolicyFixture(ruleContext);
         realm = testUtils.getTestRealm();
         suffix = UUID.randomUUID().toString().substring(0, 8);
     }
 
     @AfterEach
     void tearDown() {
+        policies.close();
         String systemRealm = envConfigUtils.getSystemRealm();
         for (String userId : userIds) {
             morphiaDataStoreWrapper.getDataStore(systemRealm).find(CredentialUserIdPassword.class)
@@ -174,7 +178,7 @@ class AccessInviteRequireApplicationTest extends BaseRepoTest {
         }
         AccessInviteRequest request = new AccessInviteRequest();
         request.setEmail(email);
-        PrincipalContext saver = withApplication(testUtils.getDefaultPrincipalContext(inviter, new String[]{"admin", "user"}));
+        PrincipalContext saver = withApplication(testUtils.getTestPrincipalContext(inviter, new String[]{"admin", "user"}));
         AccessInviteResponse response = as(saver, () -> inviteService.createInvite(realm, inviter, request));
         inviteRefNames.add(response.getRefName());
         assertNotNull(response.getInviteToken());

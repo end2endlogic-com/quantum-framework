@@ -89,7 +89,7 @@ public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealm
       String realm = SecurityContext.getPrincipalContext().orElseThrow().getDefaultRealm();
       ResourceContext resource = accessPolicies.requirePolicy(realm, "SECURITY", "USER_REALM_ROLE", "LIST");
       try (var scope = accessPolicies.openPolicyScope(resource)) {
-         var sorts = sort == null ? null : convertToSortField(sort);
+         var sorts = sort == null ? java.util.List.<com.e2eq.framework.model.persistent.base.SortField>of() : convertToSortField(sort);
          var projections = projection == null ? null : com.e2eq.framework.rest.query.FilterUtils.convertProjectionFields(projection);
          boolean computeActions = projection == null ? !Boolean.FALSE.equals(uiActions) : Boolean.TRUE.equals(uiActions);
          if (computeActions && projections != null && projections.stream().noneMatch(p -> "dataDomain".equals(p.getFieldName()))) {

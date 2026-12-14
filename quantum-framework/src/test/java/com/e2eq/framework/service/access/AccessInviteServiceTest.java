@@ -1432,8 +1432,12 @@ class AccessInviteServiceTest extends BaseRepoTest {
      * only come from Morphia's optimistic-lock check.
      */
     private AccessInvite fullSave(AccessInvite invite) {
-        PrincipalContext saver = testUtils.getDefaultPrincipalContext(invite.getInvitedByUserId(), new String[]{"admin", "user"});
-        return as(saver, () -> inviteRepo.save(realm, invite));
+        PrincipalContext saver = principal(invite.getInvitedByUserId(), "admin", "user");
+        return as(saver, () -> {
+            try (var scope = inviteService.openPolicyScope(inviteService.requirePolicy(realm, "SECURITY", "ACCESS_INVITE", "UPDATE"))) {
+                return inviteRepo.save(realm, invite);
+            }
+        });
     }
 
     /** The stale save must fail on Morphia's optimistic-lock check, not for any other reason. */

@@ -3088,20 +3088,6 @@ Cross‑references:
 - Label SPI and hasLabel: see xref:{doc-root}/user-guide/permissions.adoc#label-resolution-spi[Label resolution SPI].
 - AccessListResolver for list variables in filters: see "AccessListResolvers (SPI) for list-based access" above.
 
-=== Access management policy candidate (not accepted)
-
-The current worktree routes member listing and invite management through
-`RuleContext`. Membership tenant filters use `authorizedTenantIds`, because
-membership rows may be stored in a catalog partition whose `dataDomain.tenantId`
-is not the target tenant. Member reads remain constrained by `realmRefName`.
-The candidate removes the access-resource role annotations and the
-`quantum.access-invites.membership-admin-roles`/`create-roles` management gates.
-This work is not yet accepted: SYSTEM account handling, remaining grant checks,
-policy priority compatibility and database-backed endpoint checks remain open.
-See `docs/verification/access-policy-candidate.md` in the repository for exact
-verification, migration-inventory limitations and the blocked acceptance checks.
-
-
 === Access-management policy candidate
 
 Access member lists use `SECURITY/USER_REALM_ROLE/LIST`. Membership rows live in
@@ -3122,7 +3108,17 @@ SYSTEM. Request metadata and a role string alone do not define that exception.
 Invite acceptance remains token-proved; role and application delegation limits
 are still checked against the inviter.
 
-These are candidate changes, not activated guarantees. Positive priorities do
-not override the built-in final admin rule at priority zero. See
-`docs/verification/access-policy-candidate.md` for the conflict, test coverage
-and the required operator-run database verification before activation.
+The built-in `system-default-admin` wildcard grant has been removed, including
+on policy reload. Administrators now require an authored realm policy; clients
+that relied on implicit administration outside the covered management domains
+must supply their intended policies before upgrading. The three access policies
+use positive priorities 10 / 20 / 30 (superuser / admin / user).
+
+The identity control plane must seed and verify all three policies for every
+catalog realm before removing persisted legacy admin grants. A failed replacement
+must stop startup cleanup rather than leave a realm without policies. Realm-wide
+legacy admin duties require an operator-reviewed `superuser` grant; no identity
+roles are changed automatically. Policy ownership remains unchanged in this
+candidate. Database acceptance and the lifecycle battery must pass before an
+operator applies a development image; no production activation is authorized.
+See `docs/verification/access-policy-candidate.md` for commands and coverage.

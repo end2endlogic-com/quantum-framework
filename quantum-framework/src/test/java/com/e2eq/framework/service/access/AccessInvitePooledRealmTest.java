@@ -252,7 +252,7 @@ class AccessInvitePooledRealmTest extends BaseRepoTest {
     void partitionResolvedInAnotherRealmIsRefused() {
         String inviter = member("inviter-elsewhere", TENANT_A, List.of("viewer"));
         // The inviter's verified context is another realm; its partition there says nothing about this one.
-        assertRefused(Code.INVITE_SCOPE_UNRESOLVABLE,
+        assertThrows(jakarta.ws.rs.ForbiddenException.class,
             () -> create(POOLED, inviterIn(POOLED_OTHER, inviter, partition(TENANT_A, 0)), request(user("x"), "viewer")));
     }
 

@@ -113,7 +113,7 @@ class AccessInviteMembershipAdminTest extends BaseRepoTest {
         morphiaDataStoreWrapper.getDataStore(POOLED).find(UserProfile.class)
             .filter(Filters.in("userId", userIds)).delete(new dev.morphia.DeleteOptions().multi(true));
         morphiaDataStoreWrapper.getDataStore(POOLED).find(AccessInvite.class)
-            .filter(Filters.in("invitedByUserId", userIds)).delete(new dev.morphia.DeleteOptions().multi(true));
+            .filter(Filters.or(Filters.in("invitedByUserId", userIds), Filters.in("email", userIds))).delete(new dev.morphia.DeleteOptions().multi(true));
         userIds.clear();
         policies.close();
     }
@@ -194,7 +194,9 @@ class AccessInviteMembershipAdminTest extends BaseRepoTest {
         var ib = create(b, TENANT_B, request(user("ib"), "viewer"));
         as(signedIn(superuser, TENANT_A), () -> {
             assertTrue(inviteService.listTenantMembers(POOLED, null).stream().map(AccessMemberResponse::getUserId).toList().containsAll(List.of(a,b)));
-            assertEquals(2, inviteService.listInvites(POOLED).size());
+            assertEquals(java.util.Set.of(ia.getRefName(), ib.getRefName()), inviteService.listInvites(POOLED).stream()
+                .filter(row -> userIds.contains(row.getEmail()))
+                .map(AccessInviteResponse::getRefName).collect(java.util.stream.Collectors.toSet()));
             assertNotNull(inviteService.resendInvite(POOLED, ib.getRefName(), null));
             assertEquals("REVOKED", inviteService.revokeInvite(POOLED, ia.getRefName()).getStatus());
             assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> inviteService.listTenantMembers("other-realm", null));
