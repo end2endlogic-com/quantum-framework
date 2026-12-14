@@ -1,4 +1,30 @@
-# Access policy candidate — Round 8
+# Access policy candidate — Round 8b
+
+## Round 8b: lifecycle fixture corrections
+
+The orchestrator reported 128 Mongo-backed tests on `ccae8095`, with one failure
+and one error, both in the new lifecycle fixtures. This round changes tests only:
+
+- `SystemCredentialStartupLifecycleTest` selects `quantum-system` for both the
+  fresh and repaired SYSTEM credential login, avoiding the legitimate
+  `ApplicationSelectionRequired` response. The repaired login now also reports
+  its negative response on failure.
+- `IdentityStoreLifecycleTest` supplies an authenticated Quarkus identity using
+  `@TestSecurity` with admin/user roles, following the existing resource-test
+  pattern. Its distinct framework PrincipalContexts still drive tenant A,
+  tenant B and SYSTEM policy/row scopes. All storage, login, listing, isolation,
+  delete refusal and teardown assertions are retained. CredentialsResource
+  already allows the admin role; the reported anonymous CDI invocation does
+  not demonstrate a product authorization defect.
+
+The non-Mongo Maven command below passed again: **127 tests across 17 suites**,
+zero failures, errors or skips, and both changed Mongo fixtures compiled.
+Log: `/tmp/r8b-tests.log`. `git diff --check` passed. Mongo execution remains
+with the orchestrator as requested; these two corrected fixtures are not yet
+runtime-verified. No product or Enterprise code changed, and no commit, push,
+install or shared Maven repository write was performed.
+
+## Round 8 context
 
 Round 8 starts at `2bb4408a` and retains the owner's uncommitted
 `AddSystemUserCredential` SYSTEM classification change. Framework-only candidate:

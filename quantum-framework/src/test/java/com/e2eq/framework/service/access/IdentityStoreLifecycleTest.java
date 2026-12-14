@@ -12,6 +12,7 @@ import com.e2eq.framework.system.membership.RealmMembershipService;
 import com.e2eq.framework.util.*;
 import dev.morphia.query.filters.Filters;
 import io.quarkus.test.junit.*;
+import io.quarkus.test.security.TestSecurity;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.core.HttpHeaders;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,9 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
     @Inject SecurityUtils security;
 
     @Test
+    // Resource role annotations need a Quarkus identity as well as the framework contexts.
+    // Both tenant callers are admins; call(...) still selects their distinct policy/row scope.
+    @TestSecurity(user = "fixture-authenticated", roles = {"admin", "user"})
     void adminCrudAndLoginShareOneStoreAndOtherTenantCannotReadOrDelete() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String realm = "test-quantum-identity-" + suffix;

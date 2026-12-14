@@ -36,7 +36,7 @@ class SystemCredentialStartupLifecycleTest extends BaseRepoTest {
                 var credential = credentials.findByUserId(seed.systemUserId, seed.systemRealm, true).orElseThrow();
                 assertEquals(AccountType.SYSTEM, credential.getAccountType());
                 assertTrue(profiles.getByUserIdWithIgnoreRules(seed.systemRealm, seed.systemUserId).isEmpty());
-                var login = providers.getAuthProvider().login(seed.systemUserId, seed.defaultSystemPassword);
+                var login = providers.getAuthProvider().login(seed.systemUserId, seed.defaultSystemPassword, "quantum-system");
                 assertTrue(login.authenticated(), () -> String.valueOf(login.negativeResponse()));
                 credential.setAccountType(AccountType.USER);
                 credentials.save(seed.systemRealm, credential);
@@ -48,7 +48,9 @@ class SystemCredentialStartupLifecycleTest extends BaseRepoTest {
                 assertEquals(repaired.getVersion(), unchanged.getVersion());
                 assertEquals(repaired.getPasswordHash(), unchanged.getPasswordHash());
                 assertTrue(profiles.getByUserIdWithIgnoreRules(seed.systemRealm, seed.systemUserId).isEmpty());
-                assertTrue(providers.getAuthProvider().login(seed.systemUserId, seed.defaultSystemPassword).authenticated());
+                var repairedLogin = providers.getAuthProvider().login(
+                    seed.systemUserId, seed.defaultSystemPassword, "quantum-system");
+                assertTrue(repairedLogin.authenticated(), () -> String.valueOf(repairedLogin.negativeResponse()));
             } finally {
                 credentials.findByUserId(seed.systemUserId, seed.systemRealm, true).ifPresent(row -> {
                     try { credentials.delete(seed.systemRealm, row); }
