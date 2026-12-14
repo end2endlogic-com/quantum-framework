@@ -114,9 +114,11 @@ class AccessInviteServiceTest extends BaseRepoTest {
     void setUp() {
         policies = new RealmAccessPolicyFixture(ruleContext);
         realm = testUtils.getTestRealm();
+        RealmAccessPolicyFixture.ownRealm(realm);
         otherRealm = testUtils.getDefaultRealm();
+        RealmAccessPolicyFixture.ownRealm(otherRealm);
         // Invites are only ever created into, and accepted from, registered realms.
-        as(pContext, () -> systemDirectory.findRealmByRefName(otherRealm).orElseGet(() -> systemDirectory.registerRealm(Realm.builder()
+        as(pContext, () -> systemDirectory.findRealmByRefName(otherRealm).orElseGet(() -> systemDirectory.registerRealm(Realm.builder().applicationRef(com.e2eq.framework.model.persistent.base.EntityReference.builder().entityRefName("access-test-app").entityDisplayName("Access test").build())
             .refName(otherRealm)
             .displayName(otherRealm)
             .databaseName(otherRealm)

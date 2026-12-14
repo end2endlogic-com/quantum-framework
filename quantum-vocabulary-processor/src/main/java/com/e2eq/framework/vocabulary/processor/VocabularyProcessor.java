@@ -75,9 +75,12 @@ import java.util.TreeSet;
    VocabularyProcessor.OPTION_APPLICATION,
    VocabularyProcessor.OPTION_MODE,
    VocabularyProcessor.OPTION_PERSISTENCE_ACTIONS,
-   VocabularyProcessor.OPTION_REGENERATE
+   VocabularyProcessor.OPTION_REGENERATE,
+   VocabularyProcessor.OPTION_INCLUDE_TYPES
 })
 public final class VocabularyProcessor extends AbstractProcessor {
+
+   public static final String OPTION_INCLUDE_TYPES = "quantum.vocabulary.includeTypes";
 
    public static final String OPTION_PACK = "quantum.vocabulary.pack";
    public static final String OPTION_APPLICATION = "quantum.vocabulary.application";
@@ -117,6 +120,16 @@ public final class VocabularyProcessor extends AbstractProcessor {
    public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment round) {
       if (!configured()) {
          return false;
+      }
+      if (!round.processingOver()) {
+         for (String name : processingEnv.getOptions().getOrDefault(OPTION_INCLUDE_TYPES, "").split(",")) {
+            if (name.isBlank()) continue;
+            TypeElement included = processingEnv.getElementUtils().getTypeElement(name.trim());
+            if (included == null) {
+               processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR,
+                  "VOCABULARY_INCLUDED_TYPE_MISSING: " + name);
+            } else collectType(included);
+         }
       }
       for (Element root : round.getRootElements()) {
          collect(root);

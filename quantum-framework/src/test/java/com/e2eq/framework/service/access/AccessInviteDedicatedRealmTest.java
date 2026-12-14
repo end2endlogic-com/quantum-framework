@@ -84,7 +84,7 @@ class AccessInviteDedicatedRealmTest extends BaseRepoTest {
     void setUp() {
         policies = new RealmAccessPolicyFixture(ruleContext);
         suffix = UUID.randomUUID().toString().substring(0, 8);
-        asSystem(() -> systemDirectory.findRealmByRefName(REALM).orElseGet(() -> systemDirectory.registerRealm(Realm.builder()
+        asSystem(() -> systemDirectory.findRealmByRefName(REALM).orElseGet(() -> systemDirectory.registerRealm(Realm.builder().applicationRef(com.e2eq.framework.model.persistent.base.EntityReference.builder().entityRefName("access-test-app").entityDisplayName("Access test").build())
             .refName(REALM)
             .displayName(REALM)
             .databaseName(REALM)

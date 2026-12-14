@@ -618,9 +618,10 @@ public class ApplicationAccessService {
       if (roles == null) {
          roles = new String[0];
       }
+      String policyApplication = accessInviteService.policyApplicationId(realm);
       PrincipalContext inRealm = new PrincipalContext.Builder()
          .withDefaultRealm(realm)
-         .withApplicationId(caller.getApplicationId())
+         .withApplicationId(policyApplication)
          .withDataDomain(caller.getDataDomain())
          .withUserId(caller.getUserId())
          .withSubjectId(caller.getSubjectId())
@@ -639,7 +640,7 @@ public class ApplicationAccessService {
          .build();
       ResourceContext list = new ResourceContext.Builder()
          .withRealm(realm)
-         .withApplicationId(caller.getApplicationId())
+         .withApplicationId(policyApplication)
          .withArea("SECURITY")
          .withFunctionalDomain("APPLICATION_INSTALL")
          .withAction("LIST")

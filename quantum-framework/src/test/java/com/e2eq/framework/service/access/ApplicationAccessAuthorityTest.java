@@ -888,7 +888,7 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
 
     private void registerPooledRealm() {
         asSystem(() -> {
-            Realm realm = systemDirectory.findRealmByRefName(POOLED).orElseGet(() -> systemDirectory.registerRealm(Realm.builder()
+            Realm realm = systemDirectory.findRealmByRefName(POOLED).orElseGet(() -> systemDirectory.registerRealm(Realm.builder().applicationRef(com.e2eq.framework.model.persistent.base.EntityReference.builder().entityRefName("access-test-app").entityDisplayName("Access test").build())
                 .refName(POOLED)
                 .displayName(POOLED)
                 .databaseName(POOLED)

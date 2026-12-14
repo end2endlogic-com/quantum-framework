@@ -35,6 +35,7 @@ import java.util.List;
       options = @IndexOptions(unique = true, name = "uidx_application_install_active",
          partialFilter = "{ 'status': 'active' }"))
 })
+@com.e2eq.framework.annotations.FunctionalMapping(area = "SECURITY", domain = "APPLICATION_INSTALL")
 public class ApplicationInstall extends BaseModel {
 
    public static final String STATUS_ACTIVE = "active";

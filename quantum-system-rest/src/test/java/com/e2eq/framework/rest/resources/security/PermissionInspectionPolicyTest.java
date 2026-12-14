@@ -32,6 +32,7 @@ class PermissionInspectionPolicyTest {
         Roles(String... roles) { this.roles = Set.of(roles); }
         @Override public Set<String> platformRoles(PrincipalContext caller) { return roles; }
         @Override public String platformRealm() { return PLATFORM; }
+        @Override public String policyApplicationId(String realm) { return "platform-app"; }
     }
 
     static Rule rule(String name, String identity, String area, String domain, String action, String filter, int priority) {

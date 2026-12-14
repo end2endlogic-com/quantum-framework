@@ -84,12 +84,20 @@ class PolicyRepoBorrowedVocabularyTest {
         PolicyRepo repo = repo(List.of(), ownerIntake("CREATE"));
         Application application = repo.applicationRepo.findByRefNameWithIgnoreRules(BORROWER).orElseThrow();
         application.setRoles(List.of(role("registration-intake")));
-        Policy policy = policy("admin", rule("admin", "SECURITY", "REGISTRATION_INTAKE", "CREATE"));
+        Policy policy = policy("foreign-admin", rule("foreign-admin", "SECURITY", "REGISTRATION_INTAKE", "CREATE"));
 
         PolicyAdmissionRefusedException refused = assertThrows(PolicyAdmissionRefusedException.class, () -> repo.setDefaultValues(policy));
         assertEquals(Code.POLICY_BORROWED_FOREIGN_ROLE, refused.code());
 
         repo.setDefaultValues(policy("registration-intake", rule("registration-intake", "SECURITY", "REGISTRATION_INTAKE", "CREATE")));
+    }
+
+    @Test
+    void platformRealmRolePoliciesUseBorrowedVocabularyWithoutDeclaringReservedRoles() {
+        PolicyRepo repo = repo(List.of(), ownerIntake("CREATE"));
+        for (String role : List.of("admin", "user")) {
+            repo.setDefaultValues(policy(role, rule(role, "SECURITY", "REGISTRATION_INTAKE", "CREATE")));
+        }
     }
 
     @Test

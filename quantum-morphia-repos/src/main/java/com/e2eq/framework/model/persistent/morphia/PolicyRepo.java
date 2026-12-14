@@ -134,7 +134,9 @@ public class PolicyRepo extends MorphiaRepo<Policy> {
          // depend on principalType (as ApplicationDeclarationValidator's POLICY_BORROWED_FOREIGN_ROLE).
          String role = !wildcard(header.getIdentity()) ? axis(header.getIdentity())
             : policy.getPrincipalId() == null ? null : axis(policy.getPrincipalId());
-         if (!declaredRoles.isEmpty() && (role == null || !declaredRoles.contains(role))) {
+         if (!declaredRoles.isEmpty() && (role == null || !declaredRoles.contains(role))
+               && !((policy.getPrincipalType() == null || policy.getPrincipalType() == Policy.PrincipalType.ROLE)
+                  && role != null && com.e2eq.framework.model.security.ApplicationDeclarationValidator.BORROWED_REALM_ROLES.contains(role))) {
             throw new PolicyAdmissionRefusedException(Code.POLICY_BORROWED_FOREIGN_ROLE,
                where + " grants borrowed " + key + " to '" + role + "', which is not a role of " + applicationId);
          }

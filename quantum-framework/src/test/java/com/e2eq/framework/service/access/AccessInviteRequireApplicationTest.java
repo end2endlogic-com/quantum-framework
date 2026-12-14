@@ -89,6 +89,7 @@ class AccessInviteRequireApplicationTest extends BaseRepoTest {
     void setUp() {
         policies = new RealmAccessPolicyFixture(ruleContext);
         realm = testUtils.getTestRealm();
+        RealmAccessPolicyFixture.ownRealm(realm);
         suffix = UUID.randomUUID().toString().substring(0, 8);
     }
 

@@ -122,11 +122,7 @@ public class PermissionResource {
               .withRoles(roles.toArray(new String[0]))
               .withScope(caller.getScope() != null ? caller.getScope() : "AUTHENTICATED")
               .build();
-      // Decided under the application the request runs as, so application-scoped authorization
-      // (quantum.security.policy-scope.require-application) has a scope to resolve.
-      String applicationId = SecurityContext.getResourceContext().map(ResourceContext::getApplicationId)
-              .filter(id -> !isBlank(id))
-              .orElse(caller.getApplicationId());
+      String applicationId = accessInviteService.policyApplicationId(platformRealm);
       ResourceContext inspect = new ResourceContext.Builder()
               .withRealm(platformRealm)
               .withApplicationId(applicationId)

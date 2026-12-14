@@ -58,6 +58,7 @@ import java.util.Objects;
 @Indexes({
     @Index(fields = {@Field("userId"), @Field("realmRefName")})
 })
+@com.e2eq.framework.annotations.FunctionalMapping(area = "SECURITY", domain = "USER_REALM_ROLE")
 public class UserRealmRole extends BaseModel {
 
    /** The user's global identity (credential userId in the system realm). */

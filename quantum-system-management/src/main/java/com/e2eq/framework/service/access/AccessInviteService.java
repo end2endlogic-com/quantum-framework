@@ -105,6 +105,13 @@ public class AccessInviteService {
     SystemDirectory systemDirectory;
 
     @Inject
+    RealmPolicyApplicationResolver policyApplications;
+
+    public String policyApplicationId(String realm) {
+        return policyApplications.resolve(realm);
+    }
+
+    @Inject
     QuantumModeConfig quantumModeConfig;
 
     @Inject
@@ -168,6 +175,8 @@ public class AccessInviteService {
      * {@link #credentialCanAccessRealm}); the request header alone is not trusted. Roles and
      * applications the invite grants apply only in that realm.
      */
+    @com.e2eq.framework.annotations.FunctionalMapping(area = "SECURITY", domain = "ACCESS_INVITE")
+    @com.e2eq.framework.annotations.FunctionalAction("CREATE")
     public AccessInviteResponse createInvite(String realm, String inviterUserId, AccessInviteRequest request) {
         if (request == null) {
             throw failure(Code.INVALID_REQUEST, "Invite request body is required.");
@@ -301,6 +310,8 @@ public class AccessInviteService {
      * realm only those for tenants their realm assignment authorizes); any other caller sees only
      * the invites it created. Tokens are never included.
      */
+    @com.e2eq.framework.annotations.FunctionalMapping(area = "SECURITY", domain = "ACCESS_INVITE")
+    @com.e2eq.framework.annotations.FunctionalAction("LIST")
     public List<AccessInviteResponse> listInvites(String realm) {
         ResourceContext resource = requirePolicy(realm, "SECURITY", "ACCESS_INVITE", "LIST");
         try (var scope = openPolicyScope(resource)) {
@@ -335,6 +346,8 @@ public class AccessInviteService {
     }
 
     /** Inspection uses the target membership as the policy's row, including authorizedTenantIds. */
+    @com.e2eq.framework.annotations.FunctionalMapping(area = "system", domain = "permission")
+    @com.e2eq.framework.annotations.FunctionalAction("inspect")
     public boolean policyAllowsPermissionInspection(String realm, String userId, String requestedTenant) {
         try {
             ResourceContext resource = requirePolicy(realm, "system", "permission", "inspect");
@@ -363,10 +376,10 @@ public class AccessInviteService {
             throw new jakarta.ws.rs.ForbiddenException("Select the target realm before accessing it.");
         }
         ResourceContext resource = new ResourceContext.Builder().withRealm(realm)
-            .withApplicationId(caller.getApplicationId()).withArea(area).withFunctionalDomain(domain)
+            .withApplicationId(isSystemPrincipal(caller) ? caller.getApplicationId() : policyApplicationId(realm)).withArea(area).withFunctionalDomain(domain)
             .withAction(action).build();
         if (!isSystemPrincipal(caller)) {
-            var decision = ruleContext.checkRules(caller, resource);
+            var decision = ruleContext.checkRules(RealmPolicyApplicationResolver.forPolicy(caller, resource.getApplicationId()), resource);
             if (decision == null || decision.getFinalEffect() != com.e2eq.framework.model.securityrules.RuleEffect.ALLOW) {
                 throw new jakarta.ws.rs.ForbiddenException("Policy denies " + domain + "/" + action);
             }
@@ -375,7 +388,7 @@ public class AccessInviteService {
     }
 
     public SecurityCallScope.Scope openPolicyScope(ResourceContext resource) {
-        if (!isSystemPrincipal(requireCaller())) return SecurityCallScope.openResourceOnly(resource);
+        if (!isSystemPrincipal(requireCaller())) return SecurityCallScope.open(RealmPolicyApplicationResolver.forPolicy(requireCaller(), resource.getApplicationId()), resource);
         ResourceContext system = securityUtils.getSystemSecurityResourceContext();
         ResourceContext scoped = new ResourceContext.Builder().withRealm(system.getRealm())
             .withApplicationId(issuerApplicationId()).withArea(system.getArea())
@@ -387,11 +400,11 @@ public class AccessInviteService {
     public void enforcePolicyRow(ResourceContext resource, com.e2eq.framework.model.persistent.base.UnversionedBaseModel row) {
         PrincipalContext caller = requireCaller();
         if (!isSystemPrincipal(caller)) {
-            var decision = ruleContext.checkRules(caller, resource);
+            var decision = ruleContext.checkRules(RealmPolicyApplicationResolver.forPolicy(caller, resource.getApplicationId()), resource);
             if (decision == null || decision.getFinalEffect() != com.e2eq.framework.model.securityrules.RuleEffect.ALLOW) {
                 throw new jakarta.ws.rs.ForbiddenException("Policy denies this operation.");
             }
-            ruleContext.enforceWriteFilters(caller, resource, decision, row);
+            ruleContext.enforceWriteFilters(RealmPolicyApplicationResolver.forPolicy(caller, resource.getApplicationId()), resource, decision, row);
         }
     }
 
@@ -510,6 +523,8 @@ public class AccessInviteService {
         return toResponse(invite, null);
     }
 
+    @com.e2eq.framework.annotations.FunctionalMapping(area = "SECURITY", domain = "ACCESS_INVITE")
+    @com.e2eq.framework.annotations.FunctionalAction("REVOKE")
     public AccessInviteResponse revokeInvite(String realm, String refName) {
         AccessInvite invite = requireManageableInvite(realm, refName, "revoke");
         AccessInvite revoked = inviteRepo.revokePending(realm, invite.getId())
@@ -530,6 +545,8 @@ public class AccessInviteService {
      * call fails with {@code INVITE_NOTIFICATION_FAILED}. The new raw token is returned to the
      * caller only under the same rule as creation ({@link #tokenForInviter}).
      */
+    @com.e2eq.framework.annotations.FunctionalMapping(area = "SECURITY", domain = "ACCESS_INVITE")
+    @com.e2eq.framework.annotations.FunctionalAction("RESEND")
     public AccessInviteResponse resendInvite(String realm, String refName, Integer expiresInDays) {
         AccessInvite invite = requireManageableInvite(realm, refName, "resend");
         if (invite.getStatus() != AccessInvite.Status.PENDING) {

@@ -26,6 +26,9 @@ import java.util.Set;
 public final class ApplicationDeclarationValidator {
 
    /** Roles the platform owns. An application never declares them as its own roles. */
+   /** Platform roles used by application-owned realm access policies; never app role declarations. */
+   public static final Set<String> BORROWED_REALM_ROLES = Set.of("admin", "user");
+
    public static final Set<String> RESERVED_ROLES = Set.of("system", "admin", "user", UserRealmRole.ROLE_EXTERNAL);
 
    private static final String WILDCARD = "*";
@@ -534,7 +537,8 @@ public final class ApplicationDeclarationValidator {
             continue;
          }
          checkTriple(borrowedArea, area, domain, action, where, vocabulary, out);
-         if (!declaredRoles.isEmpty() && (role == null || !declaredRoles.contains(role))) {
+         if (!declaredRoles.isEmpty() && (role == null || !declaredRoles.contains(role))
+               && !(rolePrincipal && role != null && BORROWED_REALM_ROLES.contains(role))) {
             out.add(new Diagnostic(Code.POLICY_BORROWED_FOREIGN_ROLE, vocabulary, where + " grants borrowed "
                + area + "/" + domain + " to '" + role + "', which is not a role of " + applicationId + "."));
          }

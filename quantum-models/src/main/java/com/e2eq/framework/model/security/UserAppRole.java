@@ -49,6 +49,7 @@ import java.util.List;
       options = @IndexOptions(unique = true, name = "uidx_user_app_role_group",
          partialFilter = "{ 'groupRefName': { '$type': 'string' } }"))
 })
+@com.e2eq.framework.annotations.FunctionalMapping(area = "SECURITY", domain = "USER_APP_ROLE")
 public class UserAppRole extends BaseModel {
 
    public static final String STATUS_ACTIVE = "active";

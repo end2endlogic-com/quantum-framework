@@ -356,6 +356,19 @@ class VocabularyProcessorTest {
    }
 
    @Test
+   void includesDependencyVocabularyAndRefusesMissingTypes() throws IOException {
+      var sources = Map.of("demo.Empty", "package demo; public class Empty { }");
+      Result included = compile(sources, Map.of(VocabularyProcessor.OPTION_APPLICATION, "issuer",
+         VocabularyProcessor.OPTION_INCLUDE_TYPES, "com.e2eq.framework.model.security.UserRealmRole"));
+      assertTrue(included.success(), included.errors().toString());
+      assertTrue(included.json().toString().contains("USER_REALM_ROLE"), included.json().toString());
+      Result missing = compile(sources, Map.of(VocabularyProcessor.OPTION_APPLICATION, "issuer",
+         VocabularyProcessor.OPTION_INCLUDE_TYPES, "missing.Resource"));
+      assertFalse(missing.success());
+      assertTrue(missing.errors().toString().contains("VOCABULARY_INCLUDED_TYPE_MISSING"));
+   }
+
+   @Test
    void unconfiguredProcessorDoesNothing() throws IOException {
       Result result = compile(app(), Map.of());
       assertTrue(result.success(), () -> String.join("\n", result.errors()));

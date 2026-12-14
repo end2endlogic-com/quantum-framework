@@ -3122,3 +3122,21 @@ roles are changed automatically. Policy ownership remains unchanged in this
 candidate. Database acceptance and the lifecycle battery must pass before an
 operator applies a development image; no production activation is authorized.
 See `docs/verification/access-policy-candidate.md` for commands and coverage.
+
+=== Realm access policy application
+
+Realm member, invite, binding, install and permission-inspection checks use the
+application recorded in the realm catalog (`Realm.applicationRef.entityRefName`).
+The incoming application's id does not select these policies. The bounded policy
+context retains the resolved identity, realm roles, tenant and delegation fields;
+the original request context is restored after governed repository operations.
+An absent or wildcard owner fails with `REALM_POLICY_APPLICATION_UNAVAILABLE`
+(503). SYSTEM retains the shared `SystemPrincipalAuthority` exception.
+
+An issuer may physically store these policies centrally while their
+`Policy.applicationId` names the realm's application and `realmRefName` names the
+realm. Applications borrow the issuer's existing domains using `Application.uses`;
+they must not duplicate its functional-domain records. Vocabulary ownership does
+not grant access: the application's policies and row filters decide. No role or
+membership migration is implied. Deployments need catalog ownership, vocabulary
+and application declarations reconciled before activation.

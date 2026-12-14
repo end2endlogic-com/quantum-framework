@@ -10,7 +10,7 @@ import com.e2eq.framework.model.securityrules.SecurityContext;
 import com.e2eq.framework.rest.models.RestError;
 import com.e2eq.framework.security.runtime.RuleContext;
 import com.e2eq.framework.service.access.ApplicationAccessService;
-import jakarta.annotation.security.RolesAllowed;
+import io.quarkus.security.Authenticated;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
@@ -42,7 +42,7 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 @Path("/api/security/userAppRole")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-@RolesAllowed({"user", "admin", "system"})
+@Authenticated
 @SecurityRequirement(name = "bearerAuth")
 @Tag(name = "application-access", description = "Application bindings and installs")
 public class UserAppRoleResource {

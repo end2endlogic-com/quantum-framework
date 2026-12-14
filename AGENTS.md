@@ -161,3 +161,10 @@ Verify the real runner executes either form, respects non-empty restrictions, an
 rolls back failed work without advancing the target version. When correcting an
 older runner, audit previously skipped changes before enabling migration; an advanced
 database version alone is not evidence that every change set executed.
+
+## Realm access policy ownership
+
+Access-management policy selection uses the realm catalog's applicationRef, via
+`RealmPolicyApplicationResolver`, with a bounded principal/resource context.
+Preserve resolved roles, tenant and delegation constraints and restore the caller.
+Missing ownership fails closed; do not substitute the request's application.

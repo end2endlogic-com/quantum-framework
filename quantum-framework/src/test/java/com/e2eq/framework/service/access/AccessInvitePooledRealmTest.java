@@ -527,7 +527,7 @@ class AccessInvitePooledRealmTest extends BaseRepoTest {
 
     @Test
     void sharedRealmThatIsNotMultiTenantIsNotServedByThePooledPolicy() {
-        Realm shared = Realm.builder()
+        Realm shared = Realm.builder().applicationRef(com.e2eq.framework.model.persistent.base.EntityReference.builder().entityRefName("access-test-app").entityDisplayName("Access test").build())
             .refName(SHARED_SINGLE).displayName(SHARED_SINGLE).databaseName(SHARED_SINGLE)
             .emailDomain(SHARED_SINGLE + ".invite-test.example")
             .tenancyMode(RealmTenancyMode.SINGLE_TENANT)
@@ -572,7 +572,7 @@ class AccessInvitePooledRealmTest extends BaseRepoTest {
 
     private void registerPooledRealm(String refName) {
         asSystem(() -> {
-            Realm realm = systemDirectory.findRealmByRefName(refName).orElseGet(() -> systemDirectory.registerRealm(Realm.builder()
+            Realm realm = systemDirectory.findRealmByRefName(refName).orElseGet(() -> systemDirectory.registerRealm(Realm.builder().applicationRef(com.e2eq.framework.model.persistent.base.EntityReference.builder().entityRefName("access-test-app").entityDisplayName("Access test").build())
                 .refName(refName)
                 .displayName(refName)
                 .databaseName(refName)

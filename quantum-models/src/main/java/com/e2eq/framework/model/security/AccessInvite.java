@@ -39,6 +39,7 @@ import java.util.List;
 @NoArgsConstructor
 @RegisterForReflection
 @EqualsAndHashCode(callSuper = true)
+@com.e2eq.framework.annotations.FunctionalMapping(area = "SECURITY", domain = "ACCESS_INVITE")
 public class AccessInvite extends BaseModel {
 
     public enum Status {

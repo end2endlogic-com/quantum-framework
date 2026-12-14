@@ -22,6 +22,15 @@ final class RealmAccessPolicyFixture implements AutoCloseable {
         } catch (java.io.IOException e) { throw new IllegalStateException(e); }
         rules.invalidateAllCaches();
     }
+    static void ownRealm(String realm) {
+        var directory = io.quarkus.arc.Arc.container().instance(com.e2eq.framework.api.system.SystemDirectory.class).get();
+        var catalog = directory.findRealmByRefName(realm).orElseThrow();
+        if (catalog.getApplicationRef() == null) {
+            catalog.setApplicationRef(com.e2eq.framework.model.persistent.base.EntityReference.builder()
+                .entityRefName("access-test-app").entityDisplayName("Access test").build());
+            directory.registerRealm(catalog);
+        }
+    }
     @Override public void close() {
         rules.clear();
         original.forEach(r -> rules.addRule(r.getSecurityURI().getHeader(), r));
