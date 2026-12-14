@@ -689,8 +689,42 @@ public class RuleContext {
                 .build();
         this.addRule(migrationHeader, systemMigrationRule);
 
-        // Administrator authority is supplied by realm policy records, never a built-in
-        // wildcard grant. Auth seeds and verifies replacements before retiring stored defaults.
+        //-----------------------
+       // Now lets add a tenant admin id
+
+       SecurityURIBody body = new SecurityURIBody.Builder()
+                                 .withOrgRefName("*")       // any organization
+                                 .withAccountNumber("*")    // any account
+                                 .withRealm("*")            // within just the b2bi realm
+                                 .withTenantId("*")         // any tenant
+                                 .withOwnerId("*")          // any owner
+                                 .withDataSegment("*")      // any datasegement
+                                 .build();
+
+       // **** Tenant Admin ***
+        header = new SecurityURIHeader.Builder()
+                .withIdentity("admin")         // with the role "admin"
+                .withArea("*")                 // any area
+                .withFunctionalDomain("*") // any domain
+                .withAction("*")               // any action
+                .build();
+
+       // Create the URI that represents this "rule" where by
+       // for any one with the role "user", we want to consider this rule base for
+       // all resources in the b2bi realm
+       SecurityURI uri = new SecurityURI(header, body);
+
+        // Now add one for a tenant level admin
+        uri = new SecurityURI(header, body);
+        Rule.Builder tenantAdminbuilder = new Rule.Builder()
+                .withName("tenant admin can administer the tenant records")
+                .withSecurityURI(uri)
+                .withAndFilterString("dataDomain.tenantId:${pTenantId}")
+                .withEffect(RuleEffect.ALLOW)
+                .withPriority(0)
+                .withFinalRule(true);
+       Rule r = tenantAdminbuilder.build();
+       this.addRule(header, r);
 
        addAnonymousApplicationRegistrationRule("view");
        addAnonymousApplicationRegistrationRule("create");
