@@ -39,7 +39,7 @@ which application's policies decide these endpoints; it does not migrate roles.
 
 ## Verification
 
-COUNTS_PENDING
+**97 tests passed, 0 failures/errors/skips** across 14 non-Mongo suites.
 
 Framework artifacts were installed locally for Enterprise and the Framework reactor
 compiled the Mongo tests. The released 1.4.2 provider binary/login-constructor probe
@@ -73,10 +73,10 @@ Paths below are under `quantum-system-management/src/main/java/com/e2eq/framewor
 
 | Location | Classification and reason retained |
 | --- | --- |
-| `AccessInviteService.java:727` | Acceptance grant-policy input: inviter admin entitlement controls whether the grant can reach the invitee's other tenants. It does not authorize list/create/revoke/resend. |
-| `AccessInviteService.java:1318`, `:1321` | `requireRolesHeld`: inviter may delegate only held roles; reserved system/external roles cannot be handed out by an ordinary inviter. |
-| `AccessInviteService.java:1381` | `requireApplicationsHeld`: application/wildcard delegation entitlement, including the existing admin exception. |
-| `AccessInviteService.java:1408`, `:1423`, `:1436` | Revalidate inviter realm, requested roles, and existing invitee's carried flat roles at acceptance. A token must not create privileges the inviter cannot delegate. |
+| `AccessInviteService.java:744` | Acceptance grant-policy input: inviter admin entitlement controls whether the grant can reach the invitee's other tenants. It does not authorize list/create/revoke/resend. |
+| `AccessInviteService.java:1335`, `:1338` | `requireRolesHeld`: inviter may delegate only held roles; reserved system/external roles cannot be handed out by an ordinary inviter. |
+| `AccessInviteService.java:1398` | `requireApplicationsHeld`: application/wildcard delegation entitlement, including the existing admin exception. |
+| `AccessInviteService.java:1425`, `:1440`, `:1453` | Revalidate inviter realm, requested roles, and existing invitee's carried flat roles at acceptance. A token must not create privileges the inviter cannot delegate. |
 | `ApplicationAccessService.java:419` | `requireMayGrant`: declared application-role grantability and every affected tenant of a replacement binding; retained independently of LIST policy. |
 | `ApplicationAccessService.java:612` | Explicit policy-based cross-realm install listing and global-role provenance; this is already a policy check, not a hard-coded admin classifier. |
 
@@ -123,3 +123,10 @@ inferred tenant; SYSTEM → unchanged exception; custom-policy authority → eva
 filters. Dev's erik@helixor.ai, helixor-service and mingardia are brief-supplied candidates for
 review, not live-verified promotions. The new API command is not implemented in these worktrees.
 
+
+## Local commit state
+
+The orchestrating session checkpointed the implementation as d7cd6ff8 during this
+run. Final staging/commit was refused: index.lock creation returned Operation not permitted.
+The report and PolicyRepo comment updates remain unstaged for the orchestrator. The
+held f805a8bd RuleContext commit has no diff from this work. BRIEF.md is excluded.

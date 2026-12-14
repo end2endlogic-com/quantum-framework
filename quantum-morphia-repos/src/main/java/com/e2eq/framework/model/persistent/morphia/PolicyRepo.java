@@ -55,7 +55,8 @@ public class PolicyRepo extends MorphiaRepo<Policy> {
     * through {@code uses} and the owning application actually holds (that domain, that action).
     * Anything else is refused with a {@link PolicyAdmissionRefusedException} naming the
     * {@link ApplicationDeclarationValidator.Code}. A borrowed rule must grant one of the
-    * application's own declared roles when it declares any, and a wildcard area or domain is admitted
+    * application's own declared roles when it declares any, or the platform admin/user ROLE principals.
+    * A wildcard area or domain is admitted
     * only over vocabulary the application owns.
     */
    private void validatePolicyScopeAndVocabulary(Policy policy) {
