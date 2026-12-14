@@ -178,6 +178,11 @@ public class ApplicationAccessService {
       String tenant = trimmed(tenantId);
       ResourceContext resource = accessInviteService.requirePolicy(callerRealm, "SECURITY", "USER_APP_ROLE", "LIST");
       application(applicationId);
+      // A shared A/B row can match both the caller's A policy and a requested B filter.
+      // Authorize the selector itself before querying; it never changes the principal's tenant.
+      if (tenant != null && accessInviteService.bindingAuthority(callerRealm, List.of(tenant), "LIST") == Authority.NONE) {
+         return List.of();
+      }
       List<UserAppRole> rows;
       try (var scope = accessInviteService.openPolicyScope(resource)) {
          var filters = new ArrayList<dev.morphia.query.filters.Filter>();

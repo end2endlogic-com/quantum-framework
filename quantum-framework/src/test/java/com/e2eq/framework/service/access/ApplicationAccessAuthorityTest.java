@@ -572,6 +572,40 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
     }
 
     @Test
+    @io.quarkus.test.security.TestSecurity(user = "fixture-authenticated")
+    void foreignTenantSelectorsCannotWidenListingOrInspection() {
+        String admin = member("selector-admin", List.of(TENANT_A), List.of("admin"));
+        String shared = member("selector-shared", List.of(TENANT_A, TENANT_B), List.of("viewer"));
+        asSystem(() -> accessService.install(POOLED, install(null, null, TENANT_A)));
+        asSystem(() -> accessService.install(POOLED, install(null, null, TENANT_B)));
+        asSystem(() -> accessService.putBinding(POOLED, binding(shared, List.of(TENANT_A, TENANT_B), TENANT_B, "planner-user")));
+        PrincipalContext caller = signedIn(admin, TENANT_A);
+        as(caller, () -> {
+            assertTrue(accessService.listBindings(POOLED, app, TENANT_B).isEmpty());
+            assertTrue(accessService.listInstalls(POOLED, null, app, TENANT_B).isEmpty());
+            assertTrue(inviteService.listTenantMembers(POOLED, TENANT_B).isEmpty());
+            refused(Code.ROLE_NOT_GRANTABLE, () -> accessService.findUserBinding(POOLED, app, shared));
+            org.junit.jupiter.api.Assertions.assertFalse(inviteService.policyAllowsPermissionInspection(POOLED, shared, TENANT_B));
+            var check = new com.e2eq.framework.rest.resources.security.PermissionResource.CheckRequest();
+            check.identity = shared; check.realm = POOLED; check.applicationId = app; check.tenantId = TENANT_B;
+            check.area = "SECURITY"; check.functionalDomain = "USER_REALM_ROLE"; check.action = "LIST";
+            assertEquals(403, assertThrows(ApplicationAccessException.class, () -> permissionResource.check(check)).code().httpStatus());
+            assertEquals(403, assertThrows(ApplicationAccessException.class, () -> permissionResource.checkWithIndex(check)).code().httpStatus());
+            var evaluate = new com.e2eq.framework.rest.resources.security.PermissionResource.EvaluateRequest();
+            evaluate.identity = shared; evaluate.realm = POOLED; evaluate.applicationId = app; evaluate.tenantId = TENANT_B;
+            for (boolean useIndex : List.of(false, true)) {
+                assertEquals(403, assertThrows(ApplicationAccessException.class,
+                    () -> permissionResource.evaluateFunctionalAccess(useIndex, evaluate)).code().httpStatus());
+            }
+            assertEquals(TENANT_A, caller.getDataDomain().getTenantId());
+            assertEquals(1, accessService.listBindings(POOLED, app, TENANT_A).size());
+            assertEquals(1, accessService.listInstalls(POOLED, null, app, TENANT_A).size());
+            assertTrue(inviteService.policyAllowsPermissionInspection(POOLED, shared, TENANT_A));
+            return null;
+        });
+    }
+
+    @Test
     void anAdministratorOfEveryTenantReadsAPersonsWholeBindingOthersAreRefused() {
         String realmAdminAB = member("person-admin-ab", List.of(TENANT_A, TENANT_B), List.of("admin"));
         String realmAdminA = member("person-admin-a", List.of(TENANT_A), List.of("admin"));

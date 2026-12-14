@@ -218,6 +218,29 @@ class AccessInviteMembershipAdminTest extends BaseRepoTest {
     @Inject com.e2eq.framework.model.persistent.morphia.CredentialRepo credentialRepo;
 
     @Test
+    void foreignTenantMembersAndInviteReferencesStayOutsideTheSelectedTenant() {
+        String admin = member("selector-admin", List.of(TENANT_A), List.of("admin", "viewer"));
+        String foreign = member("selector-foreign", List.of(TENANT_B), List.of("admin", "viewer"));
+        member("selector-shared", List.of(TENANT_A, TENANT_B), List.of("viewer"));
+        var invite = create(foreign, TENANT_B, request(user("selector-invite"), "viewer"));
+        as(signedIn(admin, TENANT_A), () -> {
+            assertTrue(inviteService.listTenantMembers(POOLED, TENANT_B).isEmpty());
+            var members = (List<?>) memberResource.list(TENANT_B).getEntity();
+            assertTrue(members.isEmpty());
+            assertTrue(roleResource.getList(null, 0, 100, "userId:" + foreign, null, null, false).getRows().isEmpty());
+            var assigned = (com.e2eq.framework.rest.models.Collection<UserRealmRole>)
+                roleResource.listAssignedUsers("fixture-app", POOLED).getEntity();
+            assertFalse(assigned.getRows().stream().anyMatch(row -> foreign.equals(row.getUserId())));
+            assertEquals(404, roleResource.getTenantGrant(foreign, POOLED).getStatus());
+            assertFalse(inviteService.listInvites(POOLED).stream().anyMatch(row -> invite.getRefName().equals(row.getRefName())));
+            assertEquals(Code.INVITE_NOT_FOUND, assertThrows(AccessInviteException.class,
+                () -> inviteService.getInvite(POOLED, invite.getRefName())).getCode());
+            assertEquals(TENANT_A, com.e2eq.framework.model.securityrules.SecurityContext.getPrincipalContext().orElseThrow().getDataDomain().getTenantId());
+            return null;
+        });
+    }
+
+    @Test
     void membershipListAndAssignedUsersApplyTheSameRealmAndTenantFilters() {
         String a = member("member-a", List.of(TENANT_A), List.of("user"));
         String b = member("member-b", List.of(TENANT_B), List.of("user"));

@@ -3095,6 +3095,10 @@ the identity catalog; their `dataDomain.tenantId` is not membership tenancy.
 Tenant administration filters use `realmRefName:${defaultRealm} &&
 authorizedTenantIds:${pTenantId}`. Realm-wide membership access still filters
 `realmRefName:${defaultRealm}`. The optional tenant query narrows these results.
+An explicit tenant selector is checked against the caller's policy before the
+member or binding query. A row shared by tenants A and B must not make a request
+for B succeed through A's visibility. The selector never replaces the principal's
+resolved tenant; unfiltered lists still return policy-visible rows.
 An excluded row is absent, not an authorization probe. Assigned-users applies
 the same governed read before application-admission filtering.
 

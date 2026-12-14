@@ -353,15 +353,7 @@ public class AccessInviteService {
     public boolean policyAllowsPermissionInspection(String realm, String userId, String requestedTenant) {
         try {
             ResourceContext resource = requirePolicy(realm, "system", "permission", "inspect");
-            if (requestedTenant != null) {
-                var target = new UserRealmRole();
-                target.setRealmRefName(realm);
-                target.setAuthorizedTenantIds(List.of(requestedTenant));
-                DataDomain targetDomain = PooledRealmTenantInvitePolicy.copy(requireCaller().getDataDomain(), userId);
-                targetDomain.setTenantId(requestedTenant);
-                target.setDataDomain(targetDomain);
-                enforcePolicyRow(resource, target);
-            }
+            enforceMembershipTenant(resource, realm, userId, requestedTenant);
             try (var scope = openPolicyScope(resource)) {
                 var filters = new ArrayList<dev.morphia.query.filters.Filter>();
                 filters.add(Filters.eq("realmRefName", realm));
@@ -372,6 +364,18 @@ public class AccessInviteService {
         } catch (jakarta.ws.rs.ForbiddenException | com.e2eq.framework.model.securityrules.SecurityCheckException denied) {
             return false;
         }
+    }
+
+    /** A tenant selector is a target row, never a replacement for the caller's tenant. */
+    private void enforceMembershipTenant(ResourceContext resource, String realm, String userId, String tenant) {
+        if (tenant == null || callerIsSystemPrincipal()) return;
+        var target = new UserRealmRole();
+        target.setRealmRefName(realm);
+        target.setAuthorizedTenantIds(List.of(tenant));
+        DataDomain targetDomain = PooledRealmTenantInvitePolicy.copy(requireCaller().getDataDomain(), userId);
+        targetDomain.setTenantId(tenant);
+        target.setDataDomain(targetDomain);
+        enforcePolicyRow(resource, target);
     }
 
     public ResourceContext requirePolicy(String realm, String area, String domain, String action) {
@@ -456,6 +460,11 @@ public class AccessInviteService {
         PrincipalContext caller = requireCaller();
         String tenant = trimToNull(tenantId);
         ResourceContext resource = requirePolicy(realm, "SECURITY", "USER_REALM_ROLE", "LIST");
+        try {
+            enforceMembershipTenant(resource, realm, caller.getUserId(), tenant);
+        } catch (jakarta.ws.rs.ForbiddenException | com.e2eq.framework.model.securityrules.SecurityCheckException denied) {
+            return List.of();
+        }
         String listed = tenant;
         List<UserRealmRole> assignments;
         try (var scope = openPolicyScope(resource)) {
