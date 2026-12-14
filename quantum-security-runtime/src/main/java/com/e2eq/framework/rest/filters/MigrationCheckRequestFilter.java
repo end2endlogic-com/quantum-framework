@@ -27,6 +27,12 @@ import java.util.Optional;
 public class MigrationCheckRequestFilter implements ContainerRequestFilter {
 
     @Inject
+    IdentityStoreRequestRealm identityStoreRequestRealm;
+
+    @jakarta.ws.rs.core.Context
+    jakarta.ws.rs.container.ResourceInfo resourceInfo;
+
+    @Inject
     SecurityIdentity identity;
 
     @Inject
@@ -87,6 +93,19 @@ public class MigrationCheckRequestFilter implements ContainerRequestFilter {
     @Override
     public void filter(ContainerRequestContext requestContext) throws IOException {
         if (requestContext.getUriInfo().getPath().contains("hello")) {
+            return;
+        }
+
+        Optional<String> identityRealm = identityStoreRequestRealm == null ? Optional.empty()
+                : identityStoreRequestRealm.realm(resourceInfo);
+        if (identityRealm.isPresent()) {
+            if (migrationCheckEnabled) {
+                try {
+                    checkOwnedRealm(identityRealm.get());
+                } catch (DatabaseMigrationException failure) {
+                    throw realmNotMigrated(identityRealm.get(), failure);
+                }
+            }
             return;
         }
 

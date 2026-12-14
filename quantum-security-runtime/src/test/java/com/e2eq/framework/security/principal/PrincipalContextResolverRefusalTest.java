@@ -25,6 +25,25 @@ class PrincipalContextResolverRefusalTest {
 
     private final PrincipalFixture world = new PrincipalFixture();
 
+    @Test
+    void systemAccountCanSelectAnActiveTenantWithoutAPersonalAssignment() {
+        var credential = world.credential("alice@acme");
+        credential.setAccountType(com.e2eq.framework.model.security.AccountType.SYSTEM);
+        credential.setRealmRegEx("*");
+        credential.setApplicationRegEx("*");
+        world.assignments.remove("alice@acme|pooled");
+        String tenant = world.memberships.stream().filter(m -> "pooled".equals(m.getRealmRefName()))
+                .findFirst().orElseThrow().getTenantId();
+        var context = resolve(world.identity("alice@acme").realm("pooled").tenantId(tenant));
+        assertEquals("pooled", context.getDefaultRealm());
+        assertEquals(tenant, context.getDataDomain().getTenantId());
+        refused(PrincipalResolutionError.TENANT_NOT_AUTHORIZED, 403,
+                () -> resolve(world.identity("alice@acme").realm("pooled").tenantId("missing-tenant")));
+        credential.setAccountType(com.e2eq.framework.model.security.AccountType.USER);
+        refused(PrincipalResolutionError.TENANT_NOT_AUTHORIZED, 403,
+                () -> resolve(world.identity("alice@acme").realm("pooled").tenantId(tenant)));
+    }
+
     // --- PRINCIPAL_UNKNOWN / PRINCIPAL_DISABLED ---
 
     @Test

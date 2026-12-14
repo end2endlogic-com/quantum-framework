@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Optional;
 
 @ApplicationScoped
-public class UserRealmRoleRepo extends MorphiaRepo<UserRealmRole> {
+public class UserRealmRoleRepo extends IdentityMorphiaRepo<UserRealmRole> {
 
     @jakarta.inject.Inject
     DirectoryOwnership directoryOwnership;
@@ -84,7 +84,7 @@ public class UserRealmRoleRepo extends MorphiaRepo<UserRealmRole> {
      * duplicate-key error is reported with the remedy instead of being ignored. Idempotent.
      */
     public void ensureUniqueAssignmentIndex(String systemRealmId) {
-        MorphiaDatastore ds = morphiaDataStoreWrapper.getDataStore(systemRealmId);
+        MorphiaDatastore ds = repositoryDataStore(systemRealmId);
         String collection = ds.getMapper().getEntityModel(UserRealmRole.class).collectionName();
         try {
             ds.getDatabase().getCollection(collection).createIndex(
@@ -99,7 +99,7 @@ public class UserRealmRoleRepo extends MorphiaRepo<UserRealmRole> {
     }
 
     public List<UserRealmRole> findByUserIdWithIgnoreRules(String userId, String systemRealmId) {
-        MorphiaDatastore ds = morphiaDataStoreWrapper.getDataStore(systemRealmId);
+        MorphiaDatastore ds = repositoryDataStore(systemRealmId);
         try (var cursor = ds.find(UserRealmRole.class)
                 .filter(Filters.eq("userId", userId))
                 .iterator()) {
@@ -108,7 +108,7 @@ public class UserRealmRoleRepo extends MorphiaRepo<UserRealmRole> {
     }
 
     public List<UserRealmRole> findByRealmRefNameWithIgnoreRules(String realmRefName, String systemRealmId) {
-        MorphiaDatastore ds = morphiaDataStoreWrapper.getDataStore(systemRealmId);
+        MorphiaDatastore ds = repositoryDataStore(systemRealmId);
         try (var cursor = ds.find(UserRealmRole.class)
                 .filter(Filters.eq("realmRefName", realmRefName))
                 .iterator()) {
@@ -119,7 +119,7 @@ public class UserRealmRoleRepo extends MorphiaRepo<UserRealmRole> {
     /** Assignments in {@code realmRefName} that name {@code tenantId} explicitly in authorizedTenantIds. */
     public List<UserRealmRole> findByRealmRefNameAndAuthorizedTenantWithIgnoreRules(String realmRefName, String tenantId,
                                                                                     String systemRealmId) {
-        MorphiaDatastore ds = morphiaDataStoreWrapper.getDataStore(systemRealmId);
+        MorphiaDatastore ds = repositoryDataStore(systemRealmId);
         try (var cursor = ds.find(UserRealmRole.class)
                 .filter(Filters.eq("realmRefName", realmRefName), Filters.eq("authorizedTenantIds", tenantId))
                 .iterator()) {
@@ -128,7 +128,7 @@ public class UserRealmRoleRepo extends MorphiaRepo<UserRealmRole> {
     }
 
     public List<UserRealmRole> findAllWithIgnoreRules(String systemRealmId) {
-        MorphiaDatastore ds = morphiaDataStoreWrapper.getDataStore(systemRealmId);
+        MorphiaDatastore ds = repositoryDataStore(systemRealmId);
         try (var cursor = ds.find(UserRealmRole.class).iterator()) {
             return cursor.toList();
         }
@@ -162,7 +162,7 @@ public class UserRealmRoleRepo extends MorphiaRepo<UserRealmRole> {
      * (which must live in — and be read back from — the system realm the login path uses).
      */
     public Optional<UserRealmRole> findAssignmentForRealmWithIgnoreRules(String userId, String realmRefName, String systemRealmId) {
-        MorphiaDatastore ds = morphiaDataStoreWrapper.getDataStore(systemRealmId);
+        MorphiaDatastore ds = repositoryDataStore(systemRealmId);
         try (var cursor = ds.find(UserRealmRole.class)
                 .filter(Filters.eq("userId", userId), Filters.eq("realmRefName", realmRefName))
                 .iterator()) {

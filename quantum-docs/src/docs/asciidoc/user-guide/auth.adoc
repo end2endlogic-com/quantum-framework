@@ -1150,3 +1150,28 @@ Keep authentication, context selection and authorization distinct. Avoid paralle
 validators, policy engines and token formats. No new extension is required merely
 to enumerate future possibilities. Preserve existing defaults; a change in role
 freshness or admission is an explicit behavioral change, not a transparent refactor.
+
+=== Identity store placement in an Auth deployment
+
+When `quantum.security.identity-store-realm` is configured, credentials,
+`UserRealmRole` memberships and user profiles use that store for repository
+CRUD, including explicit-realm overloads. Configure it to the system realm
+used by sign-in. The caller's selected realm and tenant remain the authorization
+context: storage routing does not change policy application selection, row
+filters or the scope of a requested tenant. Without the setting, existing
+repository placement remains unchanged. Explicit datastore/session overloads
+are for trusted transaction owners and retain their supplied datastore.
+
+The migration filter checks this identity store for these model resources and
+membership-list resources. It neither checks nor initializes the caller's app
+realm for them; the identity store must still be migrated. App data resources
+retain their existing migration requirements. Auth still reads the target realm's
+catalog and active tenant memberships from the system directory for admission.
+
+After migrations, the local identity owner's startup hook repairs the configured
+system credential's account type to `SYSTEM`, if necessary. This repair does not
+create a user profile, reset the password or require local bootstrap. The
+creation migration also classifies a fresh system credential as `SYSTEM`.
+A SYSTEM credential may select an existing active tenant without a personal
+membership; USER accounts still require their authorized membership. Realm and
+application admission and resource policy checks continue to apply.

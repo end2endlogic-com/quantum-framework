@@ -165,6 +165,15 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
         return securityContextResolver().getSecurityContextRealmId();
     }
 
+    /** Storage routing only: does not alter the principal or resource used for rule filters. */
+    protected String resolveStorageRealm(String requestedRealm) {
+        return requestedRealm;
+    }
+
+    protected MorphiaDatastore repositoryDataStore(String requestedRealm) {
+        return morphiaDataStoreWrapper.getDataStore(resolveStorageRealm(requestedRealm));
+    }
+
     @Override
     public MorphiaDataStoreWrapper getMorphiaDataStoreWrapper () {
        return morphiaDataStoreWrapper;
@@ -172,12 +181,12 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
     @Override
     public MorphiaDatastore getMorphiaDataStore() {
-       return morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId());
+       return repositoryDataStore(getSecurityContextRealmId());
     }
 
     @Override
     public String getDatabaseName () {
-       return morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()).getDatabase().getName();
+       return repositoryDataStore(getSecurityContextRealmId()).getDatabase().getName();
     }
 
     /**
@@ -213,7 +222,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
     /** {@link #securedQuery(Datastore, List)} on the datastore of {@code realm}. */
     public SecuredQuery<T> securedQuery(@NotNull String realm, @NotNull List<Filter> callerFilters) {
-        return securedQuery(morphiaDataStoreWrapper.getDataStore(realm), callerFilters);
+        return securedQuery(repositoryDataStore(realm), callerFilters);
     }
 
     private RepoLifecycleHooks lifecycleHooks() {
@@ -255,7 +264,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
     public void ensureIndexes (String realmId, String collection) {
       Objects.requireNonNull(realmId, "RealmId cannot be null");
       Objects.requireNonNull(collection, "Collection cannot be null");
-      morphiaDataStoreWrapper.getDataStore(realmId).ensureIndexes(getPersistentClass());
+      repositoryDataStore(realmId).ensureIndexes(getPersistentClass());
    }
 
 
@@ -271,7 +280,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
    @Override
    public Optional<T> findById (@NotNull String id, boolean ignoreRules) {
        ObjectId oid = new ObjectId(id);
-      return this.findById(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()), oid, ignoreRules);
+      return this.findById(repositoryDataStore(getSecurityContextRealmId()), oid, ignoreRules);
    }
 
    @Override
@@ -283,17 +292,17 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
     @Override
     public Optional<T> findById(@NotNull ObjectId id) {
-        return findById(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()), id);
+        return findById(repositoryDataStore(getSecurityContextRealmId()), id);
     }
 
    @Override
    public Optional<T> findById (@NotNull ObjectId id, String realmId) {
-      return findById(morphiaDataStoreWrapper.getDataStore(realmId), id, false);
+      return findById(repositoryDataStore(realmId), id, false);
    }
 
    @Override
    public Optional<T> findById (@NotNull ObjectId id, String realmId, boolean ignoreRules) {
-       return findById(morphiaDataStoreWrapper.getDataStore(realmId), id, ignoreRules);
+       return findById(repositoryDataStore(realmId), id, ignoreRules);
    }
 
    @Override
@@ -329,13 +338,13 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
     @Override
     public Optional<T> findByRefName(@NotNull String refName) {
-        return findByRefName(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()), refName);
+        return findByRefName(repositoryDataStore(getSecurityContextRealmId()), refName);
     }
 
 
    @Override
    public Optional<T> findByRefName (@NotNull String refName, String realmId) {
-      return findByRefName(morphiaDataStoreWrapper.getDataStore(realmId), refName);
+      return findByRefName(repositoryDataStore(realmId), refName);
    }
 
    @Override
@@ -382,12 +391,12 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
     @Override
     public List<T> getAllList() {
-        return this.getAllList(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()));
+        return this.getAllList(repositoryDataStore(getSecurityContextRealmId()));
     }
 
     @Override
     public List<T> getAllList (String realmId) {
-      return this.getAllList(morphiaDataStoreWrapper.getDataStore(realmId));
+      return this.getAllList(repositoryDataStore(realmId));
    }
 
     @Override
@@ -403,12 +412,12 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
     @Override
     public List<EntityReference> getEntityReferenceListByQuery(int skip, int limit, @Nullable String query, @Nullable List<SortField> sortFields) {
-        return this.getEntityReferenceListByQuery(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()), skip, limit, query, sortFields);
+        return this.getEntityReferenceListByQuery(repositoryDataStore(getSecurityContextRealmId()), skip, limit, query, sortFields);
     }
 
     @Override
     public List<EntityReference> getEntityReferenceListByQuery(String realmId, int skip, int limit, @Nullable String query, @Nullable List<SortField> sortFields) {
-        return this.getEntityReferenceListByQuery(morphiaDataStoreWrapper.getDataStore(realmId),skip, limit, query, sortFields);
+        return this.getEntityReferenceListByQuery(repositoryDataStore(realmId),skip, limit, query, sortFields);
     }
 
     @Override
@@ -460,12 +469,12 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
     }
     @Override
     public List<T> getListFromReferences(List<EntityReference> references) {
-        return getListFromReferences(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()), references);
+        return getListFromReferences(repositoryDataStore(getSecurityContextRealmId()), references);
     }
 
     @Override
     public List<T> getListFromReferences(String realmId, List<EntityReference> references) {
-        return getListFromReferences(morphiaDataStoreWrapper.getDataStore(realmId), references);
+        return getListFromReferences(repositoryDataStore(realmId), references);
     }
     @Override
     public List<T> getListFromReferences(Datastore datastore, List<EntityReference> references) {
@@ -752,7 +761,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
             throw new IllegalArgumentException("skip and limit cannot be negative for aggregation");
         }
         Objects.requireNonNull(query, "aggregation query cannot be null");
-        Datastore datastore = morphiaDataStoreWrapper.getDataStore(
+        Datastore datastore = repositoryDataStore(
                 realmId == null || realmId.isBlank() ? getSecurityContextRealmId() : realmId);
         if (!(datastore instanceof MorphiaDatastore morphiaDatastore)) {
             throw new IllegalStateException("Governed aggregation requires a MorphiaDatastore");
@@ -950,27 +959,27 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
     // Convenience method that uses the default datastore
     @Override
     public CloseableIterator<T> getStreamByQuery(int skip, int limit, @Nullable String query, @Nullable List<SortField> sortFields, @Nullable List<ProjectionField> projectionFields) {
-        return getStreamByQuery(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()), skip, limit, query, sortFields, projectionFields);
+        return getStreamByQuery(repositoryDataStore(getSecurityContextRealmId()), skip, limit, query, sortFields, projectionFields);
     }
 
    @Override
    public List<T> getListByQuery (String realmId, int skip, int limit, @Nullable String query, List<SortField> sortFields, @Nullable List<ProjectionField> projectionFields) {
-      return getListByQuery(morphiaDataStoreWrapper.getDataStore(realmId), skip, limit, query, sortFields, projectionFields);
+      return getListByQuery(repositoryDataStore(realmId), skip, limit, query, sortFields, projectionFields);
    }
 
     @Override
     public List<T> getListByQuery(int skip, int limit, @Nullable String query, List<SortField> sortFields, @Nullable List<ProjectionField> projectionFields) {
-        return getListByQuery(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()), skip, limit, query, sortFields, projectionFields);
+        return getListByQuery(repositoryDataStore(getSecurityContextRealmId()), skip, limit, query, sortFields, projectionFields);
     }
 
     @Override
     public List<T> getList(int skip, int limit, @Nullable List<Filter> filters, @Nullable List<SortField> sortFields) {
-        return getList(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()), skip, limit, filters, sortFields);
+        return getList(repositoryDataStore(getSecurityContextRealmId()), skip, limit, filters, sortFields);
     }
 
    @Override
    public List<T> getList (String realmId, int skip, int limit, @Nullable List<Filter> filters, @Nullable List<SortField> sortFields) {
-      return getList(morphiaDataStoreWrapper.getDataStore(realmId), skip, limit, filters, sortFields);
+      return getList(repositoryDataStore(realmId), skip, limit, filters, sortFields);
    }
 
     @Override
@@ -1019,7 +1028,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
    @Override
     public List<T> getListFromIds(@NotNull(value = "RealmId can not be null") String realmId,@NotNull(value="List of objectids can not be null") @NotEmpty (message = "list of ids can not be empty") List<ObjectId> ids) {
-        return getListFromIds(morphiaDataStoreWrapper.getDataStore(realmId), ids);
+        return getListFromIds(repositoryDataStore(realmId), ids);
     }
 
     @Override
@@ -1055,7 +1064,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
    @Override
     public List<T> getListFromRefNames(String realmId,List<String> refNames) {
-        return getListFromRefNames(morphiaDataStoreWrapper.getDataStore(realmId), refNames);
+        return getListFromRefNames(repositoryDataStore(realmId), refNames);
     }
 
     @Override
@@ -1090,7 +1099,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
    @Override
     public long getCount(@NotNull(value="realmId can not be null") String realmId, @Nullable String query) {
-        return getCount(morphiaDataStoreWrapper.getDataStore(realmId), query);
+        return getCount(repositoryDataStore(realmId), query);
     }
 
 
@@ -1117,7 +1126,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
     // have different implementations for read vs. write.
 
     public MorphiaSession startSession(String realm) {
-        return morphiaDataStoreWrapper.getDataStore(realm).startSession();
+        return repositoryDataStore(realm).startSession();
     }
 
     protected void setDefaultValues(T model) {
@@ -1236,7 +1245,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
     @Override
     public List<T> save(List<T> entities) {
-        return save(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()),entities);
+        return save(repositoryDataStore(getSecurityContextRealmId()),entities);
     }
 
     @Override
@@ -1301,7 +1310,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
    @Override
    public T save(@NotNull String realmId, @Valid T value) {
-      return save(morphiaDataStoreWrapper.getDataStore(realmId), value);
+      return save(repositoryDataStore(realmId), value);
    }
 
 
@@ -1311,7 +1320,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
      * @param session - the session we are participating in i.e the transaction
      */
     public void removeReferenceConstraint(T obj, MorphiaSession session) {
-        Mapper mapper = morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()).getMapper();
+        Mapper mapper = repositoryDataStore(getSecurityContextRealmId()).getMapper();
         EntityModel mappedClass = mapper.getEntityModel(obj.getClass());
 
         for (PropertyModel mappedField : mappedClass.getProperties()) {
@@ -1376,15 +1385,15 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
         Optional<T> found = this.findById(id, realmId);
         if (found.isEmpty()) return 0;
-        try (MorphiaSession session = morphiaDataStoreWrapper.getDataStore(realmId).startSession()) {
+        try (MorphiaSession session = repositoryDataStore(realmId).startSession()) {
             session.startTransaction();
             try {
                 // The session overload validates the complete reference set before deleting.
                 T object = found.get();
-                callPreDeleteHooks(realmId, object);
+                callPreDeleteHooks(resolveStorageRealm(realmId), object);
                 long deleted = delete(session, object);
                 if (deleted > 0) {
-                    callPostDeleteHooks(realmId, object.getClass(),
+                    callPostDeleteHooks(resolveStorageRealm(realmId), object.getClass(),
                             String.valueOf(object.getRefName() != null ? object.getRefName() : object.getId()));
                 }
                 session.commitTransaction();
@@ -1463,7 +1472,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
     @Override
     public long updateActiveStatus (@PathParam("id") ObjectId id, ActiveStatus activeStatus) {
-       return updateActiveStatus(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()), id, activeStatus);
+       return updateActiveStatus(repositoryDataStore(getSecurityContextRealmId()), id, activeStatus);
    }
 
    @Override
@@ -1500,7 +1509,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
    @Override
    public long updateActiveStatus(@NotNull String realmId, @NotNull String id, ActiveStatus activeStatus) {
-      return updateActiveStatus(morphiaDataStoreWrapper.getDataStore(realmId), new ObjectId(id), activeStatus);
+      return updateActiveStatus(repositoryDataStore(realmId), new ObjectId(id), activeStatus);
    }
 
     @Override
@@ -1512,19 +1521,19 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
    @Override
    @SafeVarargs
    public final long update (String realmId, @NotNull String id, @NotNull Pair<String, Object>... pairs) throws InvalidStateTransitionException {
-      return update(morphiaDataStoreWrapper.getDataStore(realmId), id, pairs);
+      return update(repositoryDataStore(realmId), id, pairs);
    }
 
    @Override
    public long update (@NotNull ObjectId id, @NotNull Pair<String, Object>... pairs) throws InvalidStateTransitionException {
-       return update(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()), id, pairs);
+       return update(repositoryDataStore(getSecurityContextRealmId()), id, pairs);
    }
 
 
     @Override
     @SafeVarargs
     public final long update (String realmId, @NotNull ObjectId id, @NotNull Pair<String, Object>... pairs) throws InvalidStateTransitionException {
-        return update(morphiaDataStoreWrapper.getDataStore(realmId), id, pairs);
+        return update(repositoryDataStore(realmId), id, pairs);
     }
 
     private Field getFieldFromHierarchy(Class<?> clazz, String fieldName)  throws NoSuchFieldException {
@@ -1720,13 +1729,13 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
     @Override
     @SafeVarargs
     public final long updateManyByQuery(@Nullable String query, @NotNull Pair<String, Object>... pairs) throws InvalidStateTransitionException {
-        return updateManyByQuery(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()), query, false, pairs);
+        return updateManyByQuery(repositoryDataStore(getSecurityContextRealmId()), query, false, pairs);
     }
 
     @Override
     @SafeVarargs
     public final long updateManyByQuery(@NotNull String realmId, @Nullable String query, @NotNull Pair<String, Object>... pairs) throws InvalidStateTransitionException {
-        return updateManyByQuery(morphiaDataStoreWrapper.getDataStore(realmId), query, false, pairs);
+        return updateManyByQuery(repositoryDataStore(realmId), query, false, pairs);
     }
 
     @Override
@@ -1765,13 +1774,13 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
     @Override
     @SafeVarargs
     public final long updateManyByIds(@NotNull List<ObjectId> ids, @NotNull Pair<String, Object>... pairs) throws InvalidStateTransitionException {
-        return updateManyByIds(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()), ids, false, pairs);
+        return updateManyByIds(repositoryDataStore(getSecurityContextRealmId()), ids, false, pairs);
     }
 
     @Override
     @SafeVarargs
     public final long updateManyByIds(@NotNull String realmId, @NotNull List<ObjectId> ids, @NotNull Pair<String, Object>... pairs) throws InvalidStateTransitionException {
-        return updateManyByIds(morphiaDataStoreWrapper.getDataStore(realmId), ids, false, pairs);
+        return updateManyByIds(repositoryDataStore(realmId), ids, false, pairs);
     }
 
     @Override
@@ -1810,7 +1819,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
     @SafeVarargs
     public final long updateManyByRefAndDomain(@NotNull List<Pair<String, com.e2eq.framework.model.persistent.base.DataDomain>> items,
                                          @NotNull Pair<String, Object>... pairs) throws InvalidStateTransitionException {
-        return updateManyByRefAndDomain(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()), items, false, pairs);
+        return updateManyByRefAndDomain(repositoryDataStore(getSecurityContextRealmId()), items, false, pairs);
     }
 
     @Override
@@ -1818,7 +1827,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
     public final long updateManyByRefAndDomain(@NotNull String realmId,
                                          @NotNull List<Pair<String, com.e2eq.framework.model.persistent.base.DataDomain>> items,
                                          @NotNull Pair<String, Object>... pairs) throws InvalidStateTransitionException {
-        return updateManyByRefAndDomain(morphiaDataStoreWrapper.getDataStore(realmId), items, false, pairs);
+        return updateManyByRefAndDomain(repositoryDataStore(realmId), items, false, pairs);
     }
 
     @Override
@@ -2063,7 +2072,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
     @Override
     public T merge(@NotNull T entity){
-        return merge(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()), entity);
+        return merge(repositoryDataStore(getSecurityContextRealmId()), entity);
     }
 
     @Override
@@ -2094,7 +2103,7 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
 
     @Override
     public List<T> merge(List<T> entities) {
-        return merge(morphiaDataStoreWrapper.getDataStore(getSecurityContextRealmId()), entities);
+        return merge(repositoryDataStore(getSecurityContextRealmId()), entities);
     }
 
     @Override

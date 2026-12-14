@@ -31,6 +31,23 @@ class RealmSetupRequestFilterTest {
     }
 
     @Test
+    void identityRequestNeverSetsUpTheCallersAppRealm() {
+        List<String> calls = new ArrayList<>();
+        TestMigrationService migrations = new TestMigrationService();
+        var filter = filter(new TestSecurityIdentity("admin"), migrations, calls);
+        authorized("unmigrated-app");
+        filter.identityStoreRequestRealm = new IdentityStoreRequestRealm();
+        filter.identityStoreRequestRealm.identityStoreRealm = java.util.Optional.of("system-com");
+        filter.resourceInfo = org.mockito.Mockito.mock(jakarta.ws.rs.container.ResourceInfo.class);
+        org.mockito.Mockito.doReturn(MigrationCheckRequestFilterTest.MembershipResource.class)
+                .when(filter.resourceInfo).getResourceClass();
+        filter.filter(new StubRequestContext("/security/user-realm-roles", "POST"));
+        assertTrue(calls.isEmpty());
+        assertTrue(migrations.checkedRealms.isEmpty());
+        assertEquals("unmigrated-app", SecurityContext.getPrincipalContext().orElseThrow().getDefaultRealm());
+    }
+
+    @Test
     void runsAfterSecurityFilter() {
         assertTrue(RealmSetupRequestFilter.PRIORITY > SecurityFilter.SECURITY_FILTER_PRIORITY);
         jakarta.annotation.Priority priority = RealmSetupRequestFilter.class.getAnnotation(jakarta.annotation.Priority.class);

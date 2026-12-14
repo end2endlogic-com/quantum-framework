@@ -41,6 +41,12 @@ public class RealmSetupRequestFilter implements ContainerRequestFilter {
     public static final int PRIORITY = SecurityFilter.SECURITY_FILTER_PRIORITY + 10;
 
     @Inject
+    IdentityStoreRequestRealm identityStoreRequestRealm;
+
+    @jakarta.ws.rs.core.Context
+    jakarta.ws.rs.container.ResourceInfo resourceInfo;
+
+    @Inject
     Instance<RequestRealmSetup> realmSetups;
 
     RequestRealmSetup realmSetup;
@@ -67,6 +73,10 @@ public class RealmSetupRequestFilter implements ContainerRequestFilter {
     @Override
     public void filter(ContainerRequestContext requestContext) {
         if (realmSetup == null || requestContext.getUriInfo().getPath().contains("hello")) {
+            return;
+        }
+        // The identity store was checked by MigrationCheckRequestFilter. No app datastore is touched.
+        if (identityStoreRequestRealm != null && identityStoreRequestRealm.realm(resourceInfo).isPresent()) {
             return;
         }
         PrincipalContext caller = SecurityContext.getPrincipalContext().orElse(null);

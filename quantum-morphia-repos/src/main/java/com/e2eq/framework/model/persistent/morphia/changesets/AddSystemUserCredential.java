@@ -57,6 +57,18 @@ public class AddSystemUserCredential extends ChangeSetBase {
     @ConfigProperty(name = "quantum.defaultSystemPassword", defaultValue = "test123456")
     String defaultSystemPassword;
 
+    /** Startup repair of the platform classification only; never resets passwords or creates profiles. */
+    public void repairSystemAccountType() {
+        if (!authProviderFactory.supportsUserManagement()) return;
+        credentialRepo.findByUserId(systemUserId, systemRealm, true).ifPresent(credential -> {
+            if (credential.getAccountType() != com.e2eq.framework.model.security.AccountType.SYSTEM) {
+                credential.setAccountType(com.e2eq.framework.model.security.AccountType.SYSTEM);
+                credentialRepo.save(systemRealm, credential);
+                Log.infof("Repaired SYSTEM account type for configured system user in realm %s", systemRealm);
+            }
+        });
+    }
+
     @Override
     public String getId() {
         return "00005";
@@ -175,6 +187,14 @@ public class AddSystemUserCredential extends ChangeSetBase {
                     emitter.emit("Realm regex updated for system user");
                 }
 
+                if (cred.getAccountType() != com.e2eq.framework.model.security.AccountType.SYSTEM) {
+                    // A platform principal: login refuses a USER account without a directory profile.
+                    cred.setAccountType(com.e2eq.framework.model.security.AccountType.SYSTEM);
+                    updated = true;
+                    Log.infof("Account type set to SYSTEM for system user %s in realm %s", systemUserId, realmName);
+                    emitter.emit("Account type set to SYSTEM for system user");
+                }
+
                 if (updated) {
                     credentialRepo.save(systemRealm, cred);
                 }
@@ -200,6 +220,9 @@ public class AddSystemUserCredential extends ChangeSetBase {
         if (createdCredential.isPresent()) {
             CredentialUserIdPassword cred = createdCredential.get();
             cred.setRealmRegEx(SYSTEM_REALM_REGEX);
+            // The seeded system id is a platform principal, not a person: SYSTEM needs no directory
+            // profile, where USER (the provider's default) is refused at login without one.
+            cred.setAccountType(com.e2eq.framework.model.security.AccountType.SYSTEM);
             credentialRepo.save(systemRealm, cred);
             Log.infof("Configured realm regex for system user %s in realm %s", systemUserId, realmName);
             emitter.emit("Configured realm regex for system user");

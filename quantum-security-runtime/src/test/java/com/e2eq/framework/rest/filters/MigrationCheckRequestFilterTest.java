@@ -40,6 +40,61 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class MigrationCheckRequestFilterTest {
 
     @Test
+    void identityCrudChecksItsStoreInsteadOfTheUnmigratedHomeRealm() throws Exception {
+        for (Class<?> resource : List.of(CredentialResource.class, MembershipResource.class, ProfileResource.class,
+                MembersResource.class)) {
+            TestMigrationService service = new TestMigrationService();
+            service.failedRealm = "tenant-home-realm";
+            var filter = buildFilter(identity("admin"), testEnvConfig(),
+                    new TestCredentialRepo("admin", "tenant-home-realm"), service, null);
+            filter.identityStoreRequestRealm = new IdentityStoreRequestRealm();
+            filter.identityStoreRequestRealm.identityStoreRealm = Optional.of("system-com");
+            filter.resourceInfo = org.mockito.Mockito.mock(jakarta.ws.rs.container.ResourceInfo.class);
+            org.mockito.Mockito.doReturn(resource).when(filter.resourceInfo).getResourceClass();
+            for (String method : List.of("GET", "POST", "PUT", "DELETE")) {
+                service.checkedRealms.clear();
+                filter.filter(new StubRequestContext("/identity", method));
+                assertEquals(List.of("system-com"), service.checkedRealms);
+            }
+            service.failedRealm = "system-com";
+            assertRealmNotMigrated(assertThrows(jakarta.ws.rs.WebApplicationException.class,
+                    () -> filter.filter(new StubRequestContext("/identity", "GET"))), "system-com");
+            service.failedRealm = "tenant-home-realm";
+            filter.identityStoreRequestRealm.identityStoreRealm = Optional.empty();
+            assertRealmNotMigrated(assertThrows(jakarta.ws.rs.WebApplicationException.class,
+                    () -> filter.filter(new StubRequestContext("/identity", "GET"))), "tenant-home-realm");
+        }
+    }
+
+    @Test
+    void identityStoreConfigurationDoesNotExemptApplicationData() {
+        var service = new TestMigrationService();
+        service.failedRealm = "tenant-home-realm";
+        var filter = buildFilter(identity("admin"), testEnvConfig(),
+                new TestCredentialRepo("admin", "tenant-home-realm"), service, null);
+        filter.identityStoreRequestRealm = new IdentityStoreRequestRealm();
+        filter.identityStoreRequestRealm.identityStoreRealm = Optional.of("system-com");
+        filter.resourceInfo = org.mockito.Mockito.mock(jakarta.ws.rs.container.ResourceInfo.class);
+        org.mockito.Mockito.doReturn(Object.class).when(filter.resourceInfo).getResourceClass();
+        assertRealmNotMigrated(assertThrows(jakarta.ws.rs.WebApplicationException.class,
+                () -> filter.filter(new StubRequestContext("/api/orders", "GET"))), "tenant-home-realm");
+    }
+
+    static class CredentialResource extends com.e2eq.framework.rest.core.BaseResource<CredentialUserIdPassword, CredentialRepo> {
+        CredentialResource() { super(null); }
+    }
+    static class MembershipResource extends com.e2eq.framework.rest.core.BaseResource<com.e2eq.framework.model.security.UserRealmRole,
+            com.e2eq.framework.model.persistent.morphia.UserRealmRoleRepo> {
+        MembershipResource() { super(null); }
+    }
+    static class ProfileResource extends com.e2eq.framework.rest.core.BaseResource<com.e2eq.framework.model.security.UserProfile,
+            com.e2eq.framework.model.persistent.morphia.UserProfileRepo> {
+        ProfileResource() { super(null); }
+    }
+    @com.e2eq.framework.annotations.FunctionalMapping(area = "SECURITY", domain = "USER_REALM_ROLE")
+    static class MembersResource { }
+
+    @Test
     void usesAuthenticatedUsersDefaultRealmWhenXRealmMissing() throws Exception {
         TestMigrationService migrationService = new TestMigrationService();
         MigrationCheckRequestFilter filter = buildFilter(

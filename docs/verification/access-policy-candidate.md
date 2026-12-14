@@ -1,99 +1,132 @@
-# Access policy candidate — Round 7
+# Access policy candidate — Round 8
 
-Round 7 fixes the remaining Round 6 binding-list isolation failure on c6508752.
-No built-in rules, policy priorities, provider/token contracts, Enterprise files,
-Auth data or BRIEF.md changed. No install, push, migration or deployment ran.
+Round 8 starts at `2bb4408a` and retains the owner's uncommitted
+`AddSystemUserCredential` SYSTEM classification change. Framework-only candidate:
+Enterprise's Auth service already includes `quantum-system-management` and sets
+`quantum.security.identity-store-realm`, so no Enterprise source change is needed.
+No Auth data, policy datasets, built-in rules, BRIEF.md, tokens, public endpoint
+signatures or response shapes were changed. No install, push or deployment ran.
 
-## Cause and behavior
+## Mechanism and affected clients
 
-The requested tenant did **not** replace the principal's tenant. A binding with
-`tenantIds=[A,B]` matched both the database's requested-B predicate and the
-policy's caller-A predicate. The existing post-query projection then returned its
-A slice, making the B request nonempty. Array predicates can match different
-values in the same shared row.
+- `MorphiaRepo.repositoryDataStore` is the common realm-to-datastore boundary.
+  Its default is unchanged. `IdentityMorphiaRepo` uses the existing optional
+  `quantum.security.identity-store-realm` setting for credentials, memberships
+  and profiles. All inherited realm-based CRUD and custom repository lookups
+  pass through it. Explicit Datastore/session overloads retain transaction-owner
+  placement. Profile's partial collection of CRUD overrides is consolidated here.
+- The caller's PrincipalContext and ResourceContext are not rewritten for storage.
+  Target realm/application policy selection and tenant filters continue to use
+  the admitted caller. Delete hooks receive the actual storage realm.
+- `IdentityStoreRequestRealm` recognizes CRUD resources by their model, and
+  membership-list resources by the existing USER_REALM_ROLE functional mapping.
+  Migration checks validate the identity store; realm setup does not create or
+  migrate the caller's app database for these requests. App data resources still
+  require their app schema; an outdated identity store is still rejected.
+- Auth still needs the target realm catalog and active tenant memberships, read
+  through the system directory, for admission and policy application ownership.
+  It does not need target-realm identity collections. No startup-migrate setting
+  or new request headers were introduced.
+- `IdentityStoreStartupHook` uses the existing post-migration hook to repair only
+  the configured system credential's account type on every local identity-owner
+  start. The migration's fresh SYSTEM classification is preserved. Repair is
+  idempotent and does not reset passwords or manufacture a profile.
+- The reported system teardown failure also required fixing tenant selection:
+  a directory-classified SYSTEM credential may select a registered active tenant
+  without a personal membership. Ordinary USER accounts still require membership;
+  realm/application admission and policy evaluation remain in force. The effective
+  credential is used, so impersonating a USER does not inherit SYSTEM treatment.
 
-`ApplicationAccessService.listBindings` now checks the explicit tenant selector
-with the existing `bindingAuthority(..., "LIST")` policy probe before reading
-rows. Denied selectors return an empty list. No role-string comparison or tenant
-context override was added; SYSTEM and policy-granted realm-wide access retain
-their existing authority. Unfiltered listing and tenant projection are unchanged.
+Clients of Auth now find new identity records in its sign-in store regardless of
+selected app realm. Deployments without the existing identity-store setting retain
+legacy repository placement. Previously misplaced records are not moved by this
+candidate; any data repair remains a separate operator action.
 
-`AccessInviteService.listTenantMembers` had the same overlap risk for shared
-`authorizedTenantIds=[A,B]` memberships. It now checks an explicit selector using
-the existing membership target-row probe extracted from permission inspection.
-The probe sets the target's tenant, never the principal's. Permission inspection
-continues using the same check. Own-tenant requests still work after a denial.
-Clients intentionally lose the nonempty response to an unauthorized tenant
-selector; public signatures and response shapes are unchanged.
+## Tests and evidence
 
-## Verification
+New tests:
 
-- **37 non-Mongo tests passed in 9 suites**, zero failures, errors or skips.
-- The new `AccessRequestedTenantTest` failed on the original binding-list
-  implementation before the fix (`expected true but was false`, line 60), then
-  passed with the fix. It exercises both the legacy tenant filter and stored
-  domain-specific filters, shared rows, no repository read on denied selectors,
-  caller-context preservation, and own-tenant success after denial. Persistence
-  is mocked; the policy evaluator is real.
-- The reactor compiled the Mongo-backed fixtures. Mongo execution remains for
-  the orchestrator on its wiped replica-set fixture, as requested. Compilation
-  is not evidence of database acceptance.
-- The original `anAdministratorSeesOnlyTheTenantsItAdministers` assertion and all
-  other existing authorization expectations are unchanged.
-- `git diff --check` passed. No policy data changed, so policy lint was not rerun.
-  Round 6's lint result remains historical: zero errors, 21 priority warnings.
+- `IdentityRepositoryRoutingTest`: credential/membership/profile CRUD overloads
+  reach the configured identity datastore, including explicit app-realm inputs;
+  model type resolution and omitted/blank configuration retain compatibility.
+- `AddSystemUserCredentialTest`: fresh SYSTEM classification, USER repair and a
+  second run with no save (mocked repository/provider).
+- `IdentityStoreStartupHookTest`: every local identity-owner start invokes repair;
+  non-identity and remote deployments do not.
+- `IdentityStoreLifecycleTest` (Mongo): real resource create and metadata update,
+  system-store placement, provider password sign-in, membership/member listing,
+  foreign-tenant invisibility and delete refusal, system delete by refName. It
+  invokes resource methods with explicit test security contexts, not HTTP.
+- `SystemCredentialStartupLifecycleTest` (Mongo): fresh system credential signs
+  in without UserProfile; startup repair changes USER to SYSTEM; second repair
+  preserves version/hash and still needs no profile or local bootstrap.
 
-| Non-Mongo suite | Tests |
-| --- | ---: |
-| AccessRequestedTenantTest | 1 (legacy and stored-policy cases) |
-| RealmAccessPolicyPrecedenceTest | 4 |
-| RealmPolicyApplicationResolverTest | 2 |
-| AccessMemberPolicyTest | 3 |
-| RuleFilterFailClosedTest | 12 |
-| PermissionInspectionPolicyTest | 5 |
-| PermissionResourceAuthorizationTest | 1 |
-| SystemPrincipalAuthorityTest | 1 |
-| TokenClaimReaderGuardTest | 8 |
+Existing tests extended without weakening expectations:
+`MigrationCheckRequestFilterTest` covers identity CRUD from an unmigrated home
+realm, identity-store failure, unset configuration and normal app-data rejection;
+`RealmSetupRequestFilterTest` proves no app setup for identity requests;
+`PrincipalContextResolverRefusalTest` proves SYSTEM tenant selection without a
+personal assignment and rejection of unknown tenants and ordinary USER callers.
+The existing Round 7 policy/tenant-isolation suites are also included.
 
-New Mongo regressions (compiled, not run):
+All **127 selected non-HTTP tests passed across 17 suites**, with zero failures,
+errors or skips. The final reactor also compiled both new Mongo-backed fixtures
+and all affected module test sources. `git diff --check` passed. The startup-hook
+unit fixture initially omitted required DataDomain/scope values; those fixture
+values were corrected without changing any production expectation. The aggregate
+module has no Mockito dependency, so its Mongo fixtures use JDK/Mutiny fixtures.
+The full runtime unit suite also passed: **410 tests in 45 suites**, zero failures,
+errors or skips. Accounting for overlap with the selected suites above, the total
+is **453 distinct passing non-HTTP tests in 58 suites**. Runtime evidence:
+`/tmp/r8-runtime-units.log`; the exact 45-suite selector is in
+`/tmp/r8-runtime-unit-suites.txt`. It consists of every runtime `*Test.java` except
+the eight `@QuarkusTest` HTTP suites.
 
-- `ApplicationAccessAuthorityTest.foreignTenantSelectorsCannotWidenListingOrInspection`:
-  admin A naming B gets empty binding/install/member lists, refusal for a shared
-  binding read, and refusal for permission `check`, `checkWithIndex`, and
-  `evaluateFunctionalAccess` with both index modes. Then own-A requests succeed.
-- `AccessInviteMembershipAdminTest.foreignTenantMembersAndInviteReferencesStayOutsideTheSelectedTenant`:
-  member service and resource reject the B selector even with an A/B membership;
-  membership resource filtering, assigned-users, tenant-grant read, invite list
-  and invite-reference inspection exclude B-only targets. Assigned-users and
-  invite listing have no tenant selector; their foreign rows/references are
-  checked through their existing API inputs instead.
+The three HTTP suites were attempted: `AuthorizationLifecycleHttpTest`,
+`CrossApplicationAHttpTest`, `CrossApplicationBHttpTest`. Quarkus reached startup,
+but all three boots failed at server bind with `java.net.SocketException:
+Operation not permitted` (3 boot errors, 13 skipped cases). This is not a passing
+HTTP result. Initial attempts also hit Quarkus's cached path to a read-only
+`~/.m2` dependency; copying morphia-core into the authorized scratch repository
+and removing the generated runtime test-app-model cache resolved that build issue.
+No shared Maven repository writes succeeded or were authorized.
 
-Commands run (no `install`, all dependencies built in the reactor):
+Policy lint ran against Enterprise's current realm-access-policies directory
+using the existing built `quantum-cli/target/quarkus-app/quarkus-run.jar`: exit 0,
+zero errors, 21 existing PRIORITY_BAND warnings. Policy content is unchanged.
+
+## Reproduce
+
+Every Maven invocation uses these options (no install):
 
 ```sh
-mvn -q -o -pl quantum-system-management -am test -Dtest=AccessRequestedTenantTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:/Users/mingardia/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
-mvn -q -o -pl quantum-framework,quantum-system-management,quantum-system-rest -am test -Dtest=AccessRequestedTenantTest,RealmAccessPolicyPrecedenceTest,RealmPolicyApplicationResolverTest,AccessMemberPolicyTest,RuleFilterFailClosedTest,PermissionInspectionPolicyTest,PermissionResourceAuthorizationTest,SystemPrincipalAuthorityTest,TokenClaimReaderGuardTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:/Users/mingardia/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+-Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r8 \
+-Dmaven.repo.local.tail=$HOME/.m2/repository -o
 ```
 
-Orchestrator command with its approved fresh replica-set environment:
+Non-Mongo verification and compilation of all affected modules/test sources:
 
 ```sh
-mvn -q -o -pl quantum-framework,quantum-system-management -am test -Dtest='AccessInvite*Test,ApplicationAccessAuthorityTest,AccessMemberPolicyTest,AccessRequestedTenantTest,RealmAccessPolicyPrecedenceTest' -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:/Users/mingardia/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+mvn -q -o -Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r8 -Dmaven.repo.local.tail=$HOME/.m2/repository -pl quantum-framework,quantum-system-management,quantum-system-rest -am test -Dtest=IdentityStoreStartupHookTest,IdentityRepositoryRoutingTest,UserProfileRepoIdentityStoreRealmTest,AddSystemUserCredentialTest,MigrationCheckRequestFilterTest,RealmSetupRequestFilterTest,PrincipalContextResolverRefusalTest,IdentityOnlySignedTenantSelectionTest,AccessRequestedTenantTest,RealmAccessPolicyPrecedenceTest,RealmPolicyApplicationResolverTest,AccessMemberPolicyTest,RuleFilterFailClosedTest,PermissionInspectionPolicyTest,PermissionResourceAuthorizationTest,SystemPrincipalAuthorityTest,TokenClaimReaderGuardTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
 ```
 
-Local evidence: `/tmp/access-r7-red.log`, `/tmp/access-r7-tests.log`, and the
-selected modules' Surefire reports. Source lookup used local search after the
-workspace index reported missing indexes; the status call was blocked by tool
-approval policy. No planning tools were called.
+Outside the sandbox, on the orchestrator's approved fresh Mongo replica-set fixture:
+
+```sh
+mvn -q -o -Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r8 -Dmaven.repo.local.tail=$HOME/.m2/repository -pl quantum-framework,quantum-system-rest -am test '-Dtest=IdentityStoreLifecycleTest,SystemCredentialStartupLifecycleTest,AccessInvite*Test,ApplicationAccessAuthorityTest,AccessMemberPolicyTest,AuthorizationLifecycleHttpTest,CrossApplicationAHttpTest,CrossApplicationBHttpTest' -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+```
+
+Mongo execution is left to the orchestrator as directed; compilation alone does
+not establish persistent or end-to-end acceptance. Logs: `/tmp/r8-final-tests.log`, `/tmp/r8-final-compile.log`, `/tmp/r8-compile.log`,
+`/tmp/r8-lifecycle-tests-3.log`, `/tmp/r8-policy-lint.log`.
 
 ## Delivery
 
-Framework-only change. Enterprise remains at its existing commit. Git staging
-was attempted with an explicit file list excluding BRIEF.md, but failed:
-`Unable to create framework/.git/worktrees/access-policy-gates/index.lock:
-Operation not permitted`. No Round 7 commit was created; all seven changed/new
-files remain unstaged on c6508752. The orchestrator must commit them, excluding
-BRIEF.md. Nothing was pushed.
+Local staging was attempted with an explicit 23-file allowlist excluding BRIEF.md,
+but the sandbox refused `framework/.git/worktrees/access-policy-gates/index.lock`
+with `Operation not permitted`. No Round 8 commit was created; changes remain
+unstaged for the orchestrator to commit. Enterprise is unchanged. No push, merge
+or deployment.
 
 ## Retained checks: delegation, not management gates
 
