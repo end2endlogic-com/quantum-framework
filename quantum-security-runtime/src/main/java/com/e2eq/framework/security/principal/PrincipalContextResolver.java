@@ -1233,7 +1233,8 @@ public class PrincipalContextResolver {
 
     /**
      * Applies a realm selection as {@code SecurityFilter} always has. Switching realms keeps the
-     * identity and roles and adopts the target realm's DomainContext; the original data domain
+     * identity and adopts the target realm's DomainContext; active members take the target realm's
+     * authoritative roles, while non-members retain their existing roles. The original data domain
      * is kept for audit. Skipped while impersonating. A user's application must be admitted in the
      * realm ({@link #applicationAdmitted}); the credential is read by user id, and never where
      * token claims are trusted.
@@ -1287,11 +1288,34 @@ public class PrincipalContextResolver {
                             "Realm '" + realm + "' has no data-domain configuration");
         }
         DataDomain effectiveDataDomain = targetDomainContext.toDataDomain(context.getUserId());
+        String[] roles = context.getRoles();
+        if (!service && realmMembershipService != null) {
+            Optional<UserRealmRole> assignment = realmMembershipService
+                    .assignmentForUser(context.getUserId(), realm)
+                    .filter(PrincipalContextResolver::activeAssignment);
+            if (assignment.isPresent()) {
+                // Delegated callers read membership through Auth's directory, not token claims
+                // or a local credential catalog. Embedded callers retain the role resolver SPI.
+                if (trustTokenClaims) {
+                    List<String> assignedRoles = assignment.get().getRoles();
+                    roles = assignedRoles == null ? new String[0]
+                            : assignedRoles.stream().filter(Objects::nonNull).toArray(String[]::new);
+                    if (roles.length == 0) roles = new String[]{"ANONYMOUS"};
+                } else {
+                    CredentialUserIdPassword member = credential.get();
+                    if (member != null) {
+                        roles = resolveEffectiveRoles(null, member, context.getDefaultRealm(),
+                                realm, applicationId);
+                    }
+                }
+            }
+        }
         Log.infof("Applying realm override: user=%s, originalRealm=%s, targetRealm=%s, "
                         + "originalDataDomain=%s, effectiveDataDomain=%s",
                 context.getUserId(), context.getDefaultRealm(), realm, context.getDataDomain(), effectiveDataDomain);
         return copy(context)
                 .withDefaultRealm(realm)
+                .withRoles(roles)
                 .withDomainContext(targetDomainContext)
                 .withDataDomain(effectiveDataDomain)
                 .withRealmOverrideActive(true)

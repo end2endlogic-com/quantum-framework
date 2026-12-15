@@ -1840,8 +1840,8 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
      * 1. Created records are stamped with the correct DataDomain for that realm
      * 2. Query filters use the correct DataDomain for that realm
      *
-     * The user's identity (userId, roles) remains unchanged - they stay "themselves" but act
-     * within the target realm's data context.
+     * The userId remains unchanged. Active target-realm members take that realm's authoritative
+     * roles; other callers retain their existing roles.
      *
      * @param context the current PrincipalContext
      * @param realm the target realm from X-Realm header (may be null)
