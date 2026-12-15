@@ -172,9 +172,11 @@ retaining the built-in rules; never substitute the request's application.
 
 ## Dedicated security grant inputs
 
-General REST role inputs use `DedicatedSecurityInputs`: refuse `system` and
+General REST role inputs use `DedicatedSecurityInputs`: compare against the stored row
+(by id, or refName without id) and refuse additions or removals of `system` and
 `admin` with 400 `PROTECTED_ROLE_DEDICATED_ENDPOINT`, directing clients to the
 corresponding membership endpoint (`/security/system-role` or `/security/admin-role`).
-Groups may carry `admin`, but general group inputs never accept `system`. Preserve
+Groups may carry `admin`; general group inputs refuse changes to `system`.
+Unchanged protected roles must survive full-record, CSV and field-pair updates. Preserve
 policy row filters on existing system-tenant groups; internal bootstrap writes
 remain outside REST validation. Keep CSV and field-pair/bulk paths on the same helper.

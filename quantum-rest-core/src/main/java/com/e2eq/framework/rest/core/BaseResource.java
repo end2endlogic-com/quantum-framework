@@ -949,7 +949,7 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
    @Consumes(MediaType.APPLICATION_JSON)
    @SecurityRequirement(name = "bearerAuth")
    public T save(@Context HttpHeaders headers, T model) {
-       DedicatedSecurityInputs.validate(model);
+       DedicatedSecurityInputs.validate(repo, headers == null ? null : headers.getHeaderString("X-Realm"), model);
        if (model == null) {
            throw new WebApplicationException( "Attempt to save null, check body of request, or the serialization of the body failed", Response.Status.BAD_REQUEST);
        }
@@ -1058,10 +1058,11 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
    @Consumes(MediaType.APPLICATION_JSON)
    @SecurityRequirement(name = "bearerAuth")
    public Response update(@Context HttpHeaders headers, @QueryParam("id") String id, @QueryParam("pairs") Pair<String,Object>... pairs) throws InvalidStateTransitionException {
-      DedicatedSecurityInputs.pairs(repo.getPersistentClass(), pairs);
+      String realmId = headers == null ? null : headers.getHeaderString("X-Realm");
+      Object stored = DedicatedSecurityInputs.needsStoredPairs(repo.getPersistentClass(), pairs)
+              ? (realmId == null ? repo.findById(id) : repo.findById(id, realmId)).orElse(null) : null;
+      DedicatedSecurityInputs.pairs(repo.getPersistentClass(), stored, pairs);
       rejectDataDomainPairs(pairs);
-
-      String realmId = headers.getHeaderString("X-Realm");
       long updated = 0;
       if (realmId == null) {
         updated =  repo.update(id, pairs);
@@ -1097,10 +1098,14 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
                                      @QueryParam("filter") String filter,
                                      @QueryParam("ignoreRules") @DefaultValue("false") boolean ignoreRules,
                                      @QueryParam("pairs") Pair<String,Object>... pairs) {
-       DedicatedSecurityInputs.pairs(repo.getPersistentClass(), pairs);
        rejectDataDomainPairs(pairs);
        try {
-           String realmId = headers.getHeaderString("X-Realm");
+           String realmId = headers == null ? null : headers.getHeaderString("X-Realm");
+           if (DedicatedSecurityInputs.needsStoredPairs(repo.getPersistentClass(), pairs)) {
+               List<T> targets = realmId == null ? repo.getListByQuery(0, 0, filter)
+                       : repo.getListByQuery(realmId, 0, 0, filter, null, null);
+               validateStoredPairs(targets, pairs);
+           } else DedicatedSecurityInputs.pairs(repo.getPersistentClass(), pairs);
            long modified;
            if (realmId == null) {
                if (!ignoreRules) {
@@ -1151,10 +1156,10 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
    public Response updateManyByIds(@Context HttpHeaders headers,
                                    @RequestBody(description = "List of ids to update") List<String> ids,
                                    @QueryParam("pairs") Pair<String,Object>... pairs) {
-       DedicatedSecurityInputs.pairs(repo.getPersistentClass(), pairs);
        rejectDataDomainPairs(pairs);
        try {
            if (ids == null || ids.isEmpty()) {
+               DedicatedSecurityInputs.pairs(repo.getPersistentClass(), pairs);
                CounterResponse response = new CounterResponse(0);
                response.setStatusCode(Response.Status.OK.getStatusCode());
                response.setMessage("Updated: 0");
@@ -1162,7 +1167,13 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
            }
            List<ObjectId> objectIds = new ArrayList<>(ids.size());
            for (String s : ids) objectIds.add(new ObjectId(s));
-           String realmId = headers.getHeaderString("X-Realm");
+           String realmId = headers == null ? null : headers.getHeaderString("X-Realm");
+           if (DedicatedSecurityInputs.needsStoredPairs(repo.getPersistentClass(), pairs)) {
+               for (ObjectId targetId : objectIds) {
+                   Object stored = (realmId == null ? repo.findById(targetId) : repo.findById(targetId, realmId)).orElse(null);
+                   DedicatedSecurityInputs.pairs(repo.getPersistentClass(), stored, pairs);
+               }
+           } else DedicatedSecurityInputs.pairs(repo.getPersistentClass(), pairs);
            long modified = (realmId == null)
                    ? repo.updateManyByIds(objectIds, pairs)
                    : repo.updateManyByIds(realmId, objectIds, pairs);
@@ -1194,10 +1205,10 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
    public Response updateManyByRefAndDomain(@Context HttpHeaders headers,
                                             @RequestBody(description = "List of (refName, dataDomain) pairs") List<EntityRefDomainSelector> selectors,
                                             @QueryParam("pairs") Pair<String,Object>... pairs) {
-       DedicatedSecurityInputs.pairs(repo.getPersistentClass(), pairs);
        rejectDataDomainPairs(pairs);
        try {
            if (selectors == null || selectors.isEmpty()) {
+               DedicatedSecurityInputs.pairs(repo.getPersistentClass(), pairs);
                CounterResponse response = new CounterResponse(0);
                response.setStatusCode(Response.Status.OK.getStatusCode());
                response.setMessage("Updated: 0");
@@ -1207,7 +1218,16 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
            for (EntityRefDomainSelector s : selectors) {
                items.add(org.apache.commons.lang3.tuple.Pair.of(s.refName, s.dataDomain));
            }
-           String realmId = headers.getHeaderString("X-Realm");
+           String realmId = headers == null ? null : headers.getHeaderString("X-Realm");
+           if (DedicatedSecurityInputs.needsStoredPairs(repo.getPersistentClass(), pairs)) {
+               for (EntityRefDomainSelector selector : selectors) {
+                   var filters = List.of(dev.morphia.query.filters.Filters.eq("refName", selector.refName),
+                           dev.morphia.query.filters.Filters.eq("dataDomain", selector.dataDomain));
+                   List<T> targets = realmId == null ? repo.getList(0, 0, filters, null)
+                           : repo.getList(realmId, 0, 0, filters, null);
+                   validateStoredPairs(targets, pairs);
+               }
+           } else DedicatedSecurityInputs.pairs(repo.getPersistentClass(), pairs);
            long modified = (realmId == null)
                    ? repo.updateManyByRefAndDomain(items, pairs)
                    : repo.updateManyByRefAndDomain(realmId, items, pairs);
@@ -1224,6 +1244,12 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
                    .statusMessage(e.getMessage()).build();
            return Response.status(Response.Status.BAD_REQUEST).entity(error).build();
        }
+   }
+
+   @SafeVarargs
+   private final void validateStoredPairs(List<T> targets, Pair<String, Object>... pairs) {
+       if (targets.isEmpty()) DedicatedSecurityInputs.pairs(repo.getPersistentClass(), pairs);
+       else for (T target : targets) DedicatedSecurityInputs.pairs(repo.getPersistentClass(), target, pairs);
    }
 
    // helper request body type

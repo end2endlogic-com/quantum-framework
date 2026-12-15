@@ -53,6 +53,9 @@ public class UserAppRoleResource {
     @Inject
     ApplicationAccessService accessService;
 
+    @Inject
+    com.e2eq.framework.model.persistent.morphia.UserAppRoleRepo bindingRepo;
+
     @GET
     @Path("list")
     @FunctionalAction("LIST")
@@ -113,7 +116,9 @@ public class UserAppRoleResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = RestError.class)))
     })
     public Response put(UserAppRole binding) {
-        com.e2eq.framework.rest.core.DedicatedSecurityInputs.validate(binding);
+        if (binding != null && (binding.getId() != null || (binding.getRefName() != null && !binding.getRefName().isBlank())))
+            com.e2eq.framework.rest.core.DedicatedSecurityInputs.validate(bindingRepo, realm(), binding);
+        else com.e2eq.framework.rest.core.DedicatedSecurityInputs.validate(binding);
         return Response.ok(accessService.putBinding(realm(), binding)).build();
     }
 

@@ -60,5 +60,21 @@ class CSVImportDedicatedSecurityTest {
             assertEquals("READY", session.getStatus());
         } finally { sessions.remove(id); }
     }
+    @Test void csvFullRecordUpdateKeepsStoredAdminButRefusesRemoval() {
+        var repo = org.mockito.Mockito.mock(com.e2eq.framework.model.persistent.morphia.UserRealmRoleRepo.class);
+        var stored = new com.e2eq.framework.model.security.UserRealmRole(); stored.setRefName("member"); stored.setRoles(List.of("user", "admin"));
+        org.mockito.Mockito.when(repo.getPersistentClass()).thenReturn(com.e2eq.framework.model.security.UserRealmRole.class);
+        org.mockito.Mockito.when(repo.findByRefName("member")).thenReturn(java.util.Optional.of(stored));
+        org.mockito.Mockito.when(repo.getListFromRefNames(List.of("member"))).thenReturn(List.of(stored));
+        var helper = new CSVImportHelper(); helper.validator = org.mockito.Mockito.mock(jakarta.validation.Validator.class);
+        var result = helper.importCSV(repo, csv("refName,first,second,third\nmember,user,admin,viewer\n"), ',', '"', true,
+                List.of("refName", "roles[0]", "roles[1]", "roles[2]"), StandardCharsets.UTF_8, false,
+                "QUOTE_WHERE_ESSENTIAL", row -> fail("unexpected import failure"));
+        assertEquals(1, result.getImportedCount());
+        org.mockito.Mockito.verify(repo).save(org.mockito.ArgumentMatchers.<java.util.List<com.e2eq.framework.model.security.UserRealmRole>>any());
+        assertThrows(WebApplicationException.class, () -> helper.importCSV(repo, csv("refName,roles\nmember,user\n"), ',', '"', true,
+                List.of("refName", "roles[0]"), StandardCharsets.UTF_8, false,
+                "QUOTE_WHERE_ESSENTIAL", row -> fail("must reject removal")));
+    }
     static ByteArrayInputStream csv(String value) { return new ByteArrayInputStream(value.getBytes(StandardCharsets.UTF_8)); }
 }

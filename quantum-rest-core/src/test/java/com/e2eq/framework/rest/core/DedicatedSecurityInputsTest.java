@@ -81,6 +81,54 @@ class DedicatedSecurityInputsTest {
         credential.setRoles(new String[]{"system"});
         assertArrayEquals(new String[]{"system"}, credential.getRoles());
     }
+    @Test void fullRecordsKeepProtectedRolesButCannotAddOrRemoveThem() {
+        for (String role : List.of("admin", "system")) {
+            var stored = new UserRealmRole(); stored.setRoles(List.of("user", role));
+            var proposed = new UserRealmRole(); proposed.setRoles(List.of("user", role));
+            assertDoesNotThrow(() -> DedicatedSecurityInputs.validate(proposed, stored));
+            proposed.setRoles(List.of("user", role, "viewer"));
+            assertDoesNotThrow(() -> DedicatedSecurityInputs.validate(proposed, stored));
+            refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.validate(proposed));
+            proposed.setRoles(List.of("user"));
+            refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.validate(proposed, stored));
+            proposed.setRoles(null);
+            refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.validate(proposed, stored));
+        }
+    }
+    @Test void groupAdminChangesAreAllowedAndStoredSystemMustBePreserved() {
+        var stored = new UserGroup(); stored.setRoles(List.of("system"));
+        var proposed = new UserGroup(); proposed.setRoles(List.of("system", "admin"));
+        assertDoesNotThrow(() -> DedicatedSecurityInputs.validate(proposed, stored));
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.validate(proposed));
+        proposed.setRoles(List.of("admin"));
+        assertDoesNotThrow(() -> DedicatedSecurityInputs.validate(proposed));
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.validate(proposed, stored));
+    }
+    @Test void pairsCompareFullAndIndexedRolesWithoutMutatingStoredRow() {
+        var stored = new UserRealmRole(); stored.setRoles(List.of("user", "admin"));
+        assertDoesNotThrow(() -> DedicatedSecurityInputs.pairs(UserRealmRole.class, stored,
+                Pair.of("roles", "[\"user\",\"admin\",\"viewer\"]")));
+        assertDoesNotThrow(() -> DedicatedSecurityInputs.pairs(UserRealmRole.class, stored, Pair.of("roles.0", "viewer")));
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.pairs(UserRealmRole.class, stored,
+                Pair.of("roles[1]", "viewer")));
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.pairs(UserRealmRole.class, stored,
+                Pair.of("roles", List.of("user"))));
+        assertEquals(List.of("user", "admin"), stored.getRoles());
+    }
+    @Test void storedLookupUsesIdBeforeRefNameAndPreservesRealm() {
+        var stored = new UserRealmRole(); stored.setRoles(List.of("admin"));
+        var repo = org.mockito.Mockito.mock(com.e2eq.framework.model.persistent.morphia.UserRealmRoleRepo.class);
+        var proposed = new UserRealmRole(); proposed.setRefName("member"); proposed.setRoles(List.of("admin", "viewer"));
+        org.mockito.Mockito.when(repo.findByRefName("member", "realm")).thenReturn(java.util.Optional.of(stored));
+        assertDoesNotThrow(() -> DedicatedSecurityInputs.validate(repo, "realm", proposed));
+        org.mockito.Mockito.verify(repo).findByRefName("member", "realm");
+        org.mockito.Mockito.clearInvocations(repo);
+        proposed.setId(new org.bson.types.ObjectId());
+        org.mockito.Mockito.when(repo.findById(proposed.getId(), "realm")).thenReturn(java.util.Optional.of(stored));
+        assertDoesNotThrow(() -> DedicatedSecurityInputs.validate(repo, "realm", proposed));
+        org.mockito.Mockito.verify(repo).findById(proposed.getId(), "realm");
+        org.mockito.Mockito.verify(repo, org.mockito.Mockito.never()).findByRefName("member", "realm");
+    }
     static void refused(String code, org.junit.jupiter.api.function.Executable call) {
         var error = assertThrows(WebApplicationException.class, call);
         assertEquals(400, error.getResponse().getStatus());

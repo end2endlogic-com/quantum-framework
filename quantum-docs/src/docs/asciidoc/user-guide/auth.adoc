@@ -193,7 +193,8 @@ This section explains how user credentials are represented, how those records ti
 [[dedicated-security-inputs]]
 ==== Dedicated platform security inputs
 
-General REST grant inputs reject the roles `system` and `admin` (case-insensitive)
+General REST grant inputs reject additions or removals of `system` and `admin` (case-insensitive)
+relative to the stored row
 with HTTP 400, `PROTECTED_ROLE_DEDICATED_ENDPOINT`. This includes credential and
 user creation, realm memberships, application bindings and invites, including
 field-pair, bulk and CSV import paths. The response names `PUT /security/system-role`
@@ -201,15 +202,18 @@ or `PUT /security/admin-role`, respectively (dedicated membership role-managemen
 endpoints provided by the Auth service).
 
 User groups are the exception for `admin`: a group may carry `admin`, and policy
-controls its membership edits. General group inputs still reject `system`, including
+controls its membership edits. General group inputs still reject additions or removals of `system`, including
 field-pair and CSV/bulk edits. The built-in tenant-admin row filter prevents a tenant
 admin from reading or editing groups in the system tenant; seeds/bootstrap own those
 rows. Deployments must retain that separation in their group policies.
 
 These input restrictions apply to every caller, including system principals;
 policy still decides whether other roles may be written. Internal seeds, bootstrap
-and issuance do not pass through REST input validation. Clients must omit protected
-roles from general write payloads and use the dedicated endpoints for direct grants.
+and issuance do not pass through REST input validation. Clients must preserve stored protected roles in full-record updates and use the dedicated
+endpoints to add or remove them. A new row containing a protected role is an addition.
+Ordinary role changes on an existing admin or system holder are allowed by this input
+check; repository policies still apply. Stored rows are read by id, or refName when
+no id is supplied, through the same governed repository.
 
 `PUT /security/credential-access` requires `@RolesAllowed("system")`. It manages
 credential-wide cross-realm authority. Supply exactly one of `userId` or `refName`
@@ -1243,8 +1247,10 @@ catalog and active tenant memberships from the system directory for admission.
 In an identity-store deployment, a membership naming exactly one concrete
 `authorizedTenantIds` tenant and no tenant pattern is stamped from that tenant's
 active `RealmTenantMembership` directory entry: tenant, organization and account.
-The issuer's owner and data-segment coordinates are retained. A missing active
-entry fails with `MEMBERSHIP_TENANT_UNAVAILABLE`. REST bodies still cannot select
+The issuer's owner and data-segment coordinates are retained. When the active
+entry is missing or lacks organization/account information, the repository preserves
+the supplied tenant fields exactly and logs once at info per realm; no tenant is
+invented or broadened. REST bodies still cannot select
 `dataDomain` (`DATA_DOMAIN_NOT_PERMITTED`); repository write filters check the
 server-derived partition. Tenant-grant field patches must instead read and save
 the full membership (`MEMBERSHIP_TENANT_FULL_UPDATE_REQUIRED`). Multi-tenant,
