@@ -423,8 +423,16 @@ public class PolicyRepo extends IdentityMorphiaRepo<Policy> {
                && !wildcard(rule.getSecurityURI().getHeader().getArea())
                && wildcard(rule.getSecurityURI().getHeader().getFunctionalDomain()))) return policy.getRules();
       String applicationId = policy.getApplicationId();
-      Application application = applicationRepo.findByRefNameWithIgnoreRules(applicationId)
-         .orElseThrow(() -> new IllegalArgumentException("Policy references unknown application: " + applicationId));
+      Optional<Application> found = applicationRepo.findByRefNameWithIgnoreRules(applicationId);
+      if (found.isEmpty()) {
+         // Loading must not fail a whole realm's decisions over one row. Without its application the
+         // borrowed vocabulary is unknown, so keep the stored rules as written (pre-expansion behaviour;
+         // dropping them would also drop DENY rules). Admission still refuses new rows for unknown apps.
+         io.quarkus.logging.Log.warnf("Policy %s names unknown application %s; its wildcard rules are not expanded",
+            policy.getRefName(), applicationId);
+         return policy.getRules();
+      }
+      Application application = found.get();
       Map<String, Set<String>> owned = new HashMap<>();
       for (var domain : functionalDomainRepo.findForApplicationWithIgnoreRules(applicationId)) {
          if (applicationId.equalsIgnoreCase(domain.getApplicationId())) addDomain(owned, domain);
