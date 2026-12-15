@@ -1655,6 +1655,21 @@ Rule fields (key ones):
 - andFilterString / orFilterString: ANTLR filter DSL snippets injected into repository queries (see Query Language section)
 - joinOp: how to combine the andFilterString group with the orFilterString group when both are present; defaults to AND
 
+A stored policy may combine several role identities in its rules, with
+`principalId: "*"`. Identity-based loading selects policies by matching principalId,
+wildcard principalId, or a matching `rules.securityURI.header.identity`. Identity
+matches are case-insensitive literal matches, not regular-expression patterns.
+Only rules for the caller's requested identities enter the identity-based result;
+cached/full loading groups rules by their identities. Both paths retain the same
+application and operating-realm scope checks, priorities and final-rule behavior.
+
+With policy admission enabled, a direct `principalType: USER` policy names a userId
+and is not checked against the application's declared role names. Vocabulary and
+action checks still apply. ROLE policies (including legacy null principalType)
+retain the declared-role check and existing platform-role exceptions. Vocabulary
+admission refusals return HTTP 400 with the diagnostic code in
+`RestError.statusMessage` and the explanation in `reasonMessage`.
+
 === How rule-contributed filters work (andFilterString, orFilterString, joinOp)
 
 When an ALLOW rule matches, it can contribute repository-level filters that restrict which documents are visible or mutable. The fields are:

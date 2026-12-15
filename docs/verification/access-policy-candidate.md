@@ -775,3 +775,9 @@ ignored and untouched. The remaining gate is the external Mongo/HTTP rerun.
 See [Round 11-T verification](round-11-t.md) for the anonymous 401 fix, corrected
 system/permission test fixtures, test Mongo environment configuration, local
 verification and the exact HTTP/Mongo rerun command.
+
+## Round 11-U follow-up
+
+See [Round 11-U verification](round-11-u.md) for multi-role policy selection,
+direct-user policy admission, HTTP 400 admission mapping, the 30 passing focused
+tests, and the blocked Mongo check with its exact rerun command.

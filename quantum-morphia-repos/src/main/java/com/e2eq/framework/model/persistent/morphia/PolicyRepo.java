@@ -67,6 +67,7 @@ public class PolicyRepo extends IdentityMorphiaRepo<Policy> {
     * Anything else is refused with a {@link PolicyAdmissionRefusedException} naming the
     * {@link ApplicationDeclarationValidator.Code}. A borrowed rule must grant one of the
     * application's own declared roles when it declares any, or the platform admin/user ROLE principals.
+    * USER principals name user IDs and are not subject to the declared-role check.
     * A wildcard area or domain is admitted
     * only over vocabulary the application owns.
     */
@@ -142,13 +143,12 @@ public class PolicyRepo extends IdentityMorphiaRepo<Policy> {
                   + ", but " + use.owner() + " holds no such domain");
          }
          requireAction(use.actions(), header, where, key, use.owner());
-         // Rules are assembled by header identity whatever the principal type, so the check does not
-         // depend on principalType (as ApplicationDeclarationValidator's POLICY_BORROWED_FOREIGN_ROLE).
+         // USER principals name user IDs, not roles. Legacy null principalType means ROLE.
          String role = !wildcard(header.getIdentity()) ? axis(header.getIdentity())
             : policy.getPrincipalId() == null ? null : axis(policy.getPrincipalId());
-         if (!declaredRoles.isEmpty() && (role == null || !declaredRoles.contains(role))
-               && !((policy.getPrincipalType() == null || policy.getPrincipalType() == Policy.PrincipalType.ROLE)
-                  && role != null && com.e2eq.framework.model.security.ApplicationDeclarationValidator.BORROWED_REALM_ROLES.contains(role))) {
+         if ((policy.getPrincipalType() == null || policy.getPrincipalType() == Policy.PrincipalType.ROLE)
+               && !declaredRoles.isEmpty() && (role == null || !declaredRoles.contains(role))
+               && (role == null || !com.e2eq.framework.model.security.ApplicationDeclarationValidator.BORROWED_REALM_ROLES.contains(role))) {
             throw new PolicyAdmissionRefusedException(Code.POLICY_BORROWED_FOREIGN_ROLE,
                where + " grants borrowed " + key + " to '" + role + "', which is not a role of " + applicationId);
          }
@@ -262,7 +262,7 @@ public class PolicyRepo extends IdentityMorphiaRepo<Policy> {
     *
     * @param realmId the realm to query
     * @param identities the set of identities to match (userId + roles)
-    * @return policies where principalId matches one of the identities, or empty list if no identities
+    * @return policies with a matching principal or rule identity, or wildcard principal; empty if no identities
     */
    public List<Policy> getPoliciesForIdentities(String realmId, Collection<String> identities) {
       // Guard: empty identities means no matching policies - skip DB call
@@ -270,14 +270,19 @@ public class PolicyRepo extends IdentityMorphiaRepo<Policy> {
          return new ArrayList<>();
       }
 
+      List<dev.morphia.query.filters.Filter> matches = new ArrayList<>();
+      // Quote and anchor each value: case folding must not turn an identity into a pattern.
+      for (String identity : identities) {
+         if (identity == null || identity.isBlank()) continue;
+         String pattern = "^" + java.util.regex.Pattern.quote(identity) + "$";
+         matches.add(Filters.regex("principalId", pattern).caseInsensitive());
+         matches.add(Filters.regex("rules.securityURI.header.identity", pattern).caseInsensitive());
+      }
+      if (matches.isEmpty()) return new ArrayList<>();
+      matches.add(Filters.eq("principalId", "*"));
       dev.morphia.Datastore ds = repositoryDataStore(realmId);
-
-      // RuleContext normalizes identities, but existing policy principalId values retain case.
-      // Quote and anchor each value: case folding must not turn a principal into a pattern.
       dev.morphia.query.MorphiaCursor<Policy> cursor = ds.find(Policy.class)
-         .filter(Filters.or(identities.stream().filter(identity -> identity != null && !identity.isBlank())
-            .map(identity -> Filters.regex("principalId", "^" + java.util.regex.Pattern.quote(identity) + "$").caseInsensitive())
-            .toArray(dev.morphia.query.filters.Filter[]::new)))
+         .filter(Filters.or(matches.toArray(dev.morphia.query.filters.Filter[]::new)))
          .iterator();
       try (cursor) {
          return cursor.toList();
@@ -309,49 +314,9 @@ public class PolicyRepo extends IdentityMorphiaRepo<Policy> {
          List<Policy> defaultSystemPolicies,
          Collection<String> identities) {
 
-      Map<String, List<Rule>> rules = new HashMap<>();
-      Set<String> identitySet = identities.stream()
-         .filter(identity -> identity != null && !identity.isBlank())
-         .map(identity -> identity.toLowerCase(Locale.ROOT))
-         .collect(Collectors.toSet());
-
-      // First add default system policies (filter to matching identities)
-      if (defaultSystemPolicies != null) {
-         for (Policy p : defaultSystemPolicies) {
-            if (p.getKind() == com.e2eq.framework.model.security.PolicyKind.BASELINE || p.getRules() == null) continue;
-            for (Rule r : p.getRules()) {
-               String identity = extractIdentity(r, p);
-               if (identity == null || identity.isBlank()) continue;
-               // Only include if identity matches one of the requested identities
-               if (identitySet.contains(identity)) {
-                  rules.computeIfAbsent(identity, k -> new ArrayList<>()).add(r);
-               }
-            }
-         }
-      }
-
-      // Then add database policies (optimized query)
-      List<Policy> dbPolicies = getPoliciesForIdentities(realmId, identitySet);
-      if (dbPolicies != null) {
-         for (Policy p : dbPolicies) {
-            p.setPolicySource("POLICY_COLLECTION");
-            if (p.getKind() == com.e2eq.framework.model.security.PolicyKind.BASELINE || p.getRules() == null) continue;
-            for (Rule r : p.getRules()) {
-               String identity = extractIdentity(r, p);
-               if (identity == null || identity.isBlank()) continue;
-               rules.computeIfAbsent(identity, k -> new ArrayList<>()).add(r);
-            }
-         }
-      }
-
-      // Sort each identity's rules by priority
-      for (Map.Entry<String, List<Rule>> e : rules.entrySet()) {
-         List<Rule> list = e.getValue();
-         if (list != null && list.size() > 1) {
-            list.sort((r1, r2) -> Integer.compare(r1.getPriority(), r2.getPriority()));
-         }
-      }
-
+      Map<String, List<Rule>> rules = effectiveRulesFromPolicies(defaultSystemPolicies, identities, false);
+      mergePolicies(rules, getPoliciesForIdentities(realmId, identities), identities, true);
+      sortRules(rules);
       return rules;
    }
 

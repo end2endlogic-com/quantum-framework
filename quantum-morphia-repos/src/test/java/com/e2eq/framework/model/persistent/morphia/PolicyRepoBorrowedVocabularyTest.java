@@ -133,15 +133,24 @@ class PolicyRepoBorrowedVocabularyTest {
     }
 
     @Test
-    void borrowedRoleCheckDoesNotDependOnThePrincipalType() {
+    void directUserPolicyDoesNotRequireADeclaredRole() {
         PolicyRepo repo = repo(List.of(), ownerIntake("CREATE"));
         Application application = repo.applicationRepo.findByRefNameWithIgnoreRules(BORROWER).orElseThrow();
         application.setRoles(List.of(role("registration-intake")));
-        Policy asUser = policy("user", rule("user", "SECURITY", "REGISTRATION_INTAKE", "CREATE"));
+        Policy asUser = policy("userT1", rule("userT1", "SECURITY", "REGISTRATION_INTAKE", "CREATE"));
         asUser.setPrincipalType(Policy.PrincipalType.USER);
 
-        PolicyAdmissionRefusedException refused = assertThrows(PolicyAdmissionRefusedException.class, () -> repo.setDefaultValues(asUser));
-        assertEquals(Code.POLICY_BORROWED_FOREIGN_ROLE, refused.code());
+        repo.setDefaultValues(asUser);
+        asUser.setPrincipalType(Policy.PrincipalType.ROLE);
+        assertEquals(Code.POLICY_BORROWED_FOREIGN_ROLE, assertThrows(PolicyAdmissionRefusedException.class,
+            () -> repo.setDefaultValues(asUser)).code());
+        asUser.setPrincipalType(null);
+        assertEquals(Code.POLICY_BORROWED_FOREIGN_ROLE, assertThrows(PolicyAdmissionRefusedException.class,
+            () -> repo.setDefaultValues(asUser)).code());
+        asUser.setPrincipalType(Policy.PrincipalType.USER);
+        asUser.setRules(List.of(rule("userT1", "SECURITY", "REGISTRATION_INTAKE", "DELETE")));
+        assertEquals(Code.POLICY_TRIPLE_UNDECLARED, assertThrows(PolicyAdmissionRefusedException.class,
+            () -> repo.setDefaultValues(asUser)).code());
     }
 
     @Test
