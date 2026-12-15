@@ -68,8 +68,8 @@ public class PolicyRepo extends IdentityMorphiaRepo<Policy> {
     * {@link ApplicationDeclarationValidator.Code}. A borrowed rule must grant one of the
     * application's own declared roles when it declares any, or the platform admin/user ROLE principals.
     * USER principals name user IDs and are not subject to the declared-role check.
-    * A wildcard area or domain is admitted
-    * only over vocabulary the application owns.
+    * Area wildcards are refused. Domain wildcards over borrowed areas are bounded at load
+    * to the domains in uses and the actions their owner declares.
     */
    private void validatePolicyScopeAndVocabulary(Policy policy) {
       String applicationId = required(policy.getApplicationId(), "Policy.applicationId is required");
@@ -83,10 +83,14 @@ public class PolicyRepo extends IdentityMorphiaRepo<Policy> {
       if ("*".equals(applicationId)) return;
 
       Map<String, Set<String>> owned = new HashMap<>();
+      Map<String, Set<String>> applicationOwned = new HashMap<>();
       for (var domain : functionalDomainRepo.findForApplicationWithIgnoreRules(applicationId)) {
+         // Retain legacy concrete-domain admission for shared catalog rows, but they do not
+         // confer ownership of an area or widen a borrowed wildcard.
          addDomain(owned, domain);
+         if (applicationId.equalsIgnoreCase(domain.getApplicationId())) addDomain(applicationOwned, domain);
       }
-      Map<String, Borrowed> borrowed = borrowedVocabulary(application.get(), applicationId, owned.keySet());
+      Map<String, Borrowed> borrowed = borrowedVocabulary(application.get(), applicationId, applicationOwned.keySet());
       boolean holdsBorrowed = borrowed.values().stream().anyMatch(use -> use.actions() != null);
       if (owned.isEmpty() && !holdsBorrowed && !borrowed.isEmpty()) {
          throw new PolicyAdmissionRefusedException(Code.USES_UNKNOWN,
@@ -112,17 +116,16 @@ public class PolicyRepo extends IdentityMorphiaRepo<Policy> {
          SecurityURIHeader header = rule.getSecurityURI().getHeader();
          String where = "Policy rule '" + rule.getName() + "'";
          if (wildcard(header.getArea()) || wildcard(header.getFunctionalDomain())) {
-            // A wildcard reaches every domain of the area (or every area). An application may write
-            // one over vocabulary it owns (unchanged); never over an area it only borrows, and never
-            // when it owns no vocabulary at all.
-            boolean ownsArea = !wildcard(header.getArea()) && ownsArea(owned.keySet(), axis(header.getArea()));
-            boolean borrowedArea = !wildcard(header.getArea()) && !ownsArea
-               && borrowed.keySet().stream().anyMatch(k -> k.startsWith(axis(header.getArea()) + "/"));
-            if (owned.isEmpty() || borrowedArea) {
+            String area = wildcard(header.getArea()) ? null : axis(header.getArea());
+            boolean owns = area != null && ownsArea(applicationOwned.keySet(), area);
+            boolean borrows = area != null && borrowed.entrySet().stream()
+               .anyMatch(entry -> entry.getKey().startsWith(area + "/") && entry.getValue().actions() != null);
+            if (area == null || (!owns && !borrows)) {
                throw new PolicyAdmissionRefusedException(Code.POLICY_WILDCARD_OUTSIDE_APPLICATION,
-                  where + " names area '" + header.getArea() + "' domain '" + header.getFunctionalDomain() + "', which reaches"
-                     + " beyond what " + applicationId + " owns; name each borrowed domain");
+                  where + " must name a concrete area that " + applicationId + " owns or uses");
             }
+            if (owns) continue;
+            requireBorrowedRole(policy, header, declaredRoles, where, area + "/*", applicationId);
             continue;
          }
          String key = axis(header.getArea()) + "/" + axis(header.getFunctionalDomain());
@@ -143,15 +146,19 @@ public class PolicyRepo extends IdentityMorphiaRepo<Policy> {
                   + ", but " + use.owner() + " holds no such domain");
          }
          requireAction(use.actions(), header, where, key, use.owner());
-         // USER principals name user IDs, not roles. Legacy null principalType means ROLE.
-         String role = !wildcard(header.getIdentity()) ? axis(header.getIdentity())
-            : policy.getPrincipalId() == null ? null : axis(policy.getPrincipalId());
-         if ((policy.getPrincipalType() == null || policy.getPrincipalType() == Policy.PrincipalType.ROLE)
-               && !declaredRoles.isEmpty() && (role == null || !declaredRoles.contains(role))
-               && (role == null || !com.e2eq.framework.model.security.ApplicationDeclarationValidator.BORROWED_REALM_ROLES.contains(role))) {
-            throw new PolicyAdmissionRefusedException(Code.POLICY_BORROWED_FOREIGN_ROLE,
-               where + " grants borrowed " + key + " to '" + role + "', which is not a role of " + applicationId);
-         }
+         requireBorrowedRole(policy, header, declaredRoles, where, key, applicationId);
+      }
+   }
+
+   private static void requireBorrowedRole(Policy policy, SecurityURIHeader header, Set<String> declaredRoles,
+                                            String where, String key, String applicationId) {
+      String role = !wildcard(header.getIdentity()) ? axis(header.getIdentity())
+         : policy.getPrincipalId() == null ? null : axis(policy.getPrincipalId());
+      if ((policy.getPrincipalType() == null || policy.getPrincipalType() == Policy.PrincipalType.ROLE)
+            && !declaredRoles.isEmpty() && (role == null || !declaredRoles.contains(role))
+            && (role == null || !com.e2eq.framework.model.security.ApplicationDeclarationValidator.BORROWED_REALM_ROLES.contains(role))) {
+         throw new PolicyAdmissionRefusedException(Code.POLICY_BORROWED_FOREIGN_ROLE,
+            where + " grants borrowed " + key + " to '" + role + "', which is not a role of " + applicationId);
       }
    }
 
@@ -354,42 +361,9 @@ public class PolicyRepo extends IdentityMorphiaRepo<Policy> {
     * @deprecated Use {@link #getEffectiveRulesForIdentities} for better performance when identities are known
     */
    public Map<String, List<Rule>> getEffectiveRules(String realmId, List<Policy> defaultSystemPolicies) {
-      Map<String, List<Rule>> rules = new HashMap<>();
-      
-      // First add default system policies
-      if (defaultSystemPolicies != null) {
-         for (Policy p : defaultSystemPolicies) {
-            if (p.getKind() == com.e2eq.framework.model.security.PolicyKind.BASELINE || p.getRules() == null) continue;
-            for (Rule r : p.getRules()) {
-               String identity = extractIdentity(r, p);
-               if (identity == null || identity.isBlank()) continue;
-               rules.computeIfAbsent(identity, k -> new ArrayList<>()).add(r);
-            }
-         }
-      }
-      
-      // Then add database policies (always fresh from collection)
-      List<Policy> dbPolicies = getAllListIgnoreRules(realmId);
-      if (dbPolicies != null) {
-         for (Policy p : dbPolicies) {
-            p.setPolicySource("POLICY_COLLECTION");
-            if (p.getKind() == com.e2eq.framework.model.security.PolicyKind.BASELINE || p.getRules() == null) continue;
-            for (Rule r : p.getRules()) {
-               String identity = extractIdentity(r, p);
-               if (identity == null || identity.isBlank()) continue;
-               rules.computeIfAbsent(identity, k -> new ArrayList<>()).add(r);
-            }
-         }
-      }
-      
-      // Sort each identity's rules by priority
-      for (Map.Entry<String, List<Rule>> e : rules.entrySet()) {
-         List<Rule> list = e.getValue();
-         if (list != null && list.size() > 1) {
-            list.sort((r1, r2) -> Integer.compare(r1.getPriority(), r2.getPriority()));
-         }
-      }
-      
+      Map<String, List<Rule>> rules = effectiveRulesFromPolicies(defaultSystemPolicies, null, false);
+      mergePolicies(rules, getAllListIgnoreRules(realmId), null, true);
+      sortRules(rules);
       return rules;
    }
 
@@ -433,13 +407,57 @@ public class PolicyRepo extends IdentityMorphiaRepo<Policy> {
       for (Policy policy : policies) {
          if (policy == null || policy.getKind() == com.e2eq.framework.model.security.PolicyKind.BASELINE || policy.getRules() == null) continue;
          if (databasePolicy) policy.setPolicySource("POLICY_COLLECTION");
-         for (Rule rule : policy.getRules()) {
+         for (Rule rule : databasePolicy ? boundedRules(policy) : policy.getRules()) {
             String identity = extractIdentity(rule, policy);
             if (identity == null || identity.isBlank()) continue;
             if (identitySet != null && !identitySet.contains(identity)) continue;
             rules.computeIfAbsent(identity, ignored -> new ArrayList<>()).add(rule);
          }
       }
+   }
+
+   /** Expand only borrowed-area wildcards; never mutate the stored rule or its body/filters. */
+   private List<Rule> boundedRules(Policy policy) {
+      if (wildcard(policy.getApplicationId()) || policy.getRules().stream().noneMatch(rule ->
+            rule != null && rule.getSecurityURI() != null && rule.getSecurityURI().getHeader() != null
+               && !wildcard(rule.getSecurityURI().getHeader().getArea())
+               && wildcard(rule.getSecurityURI().getHeader().getFunctionalDomain()))) return policy.getRules();
+      String applicationId = policy.getApplicationId();
+      Application application = applicationRepo.findByRefNameWithIgnoreRules(applicationId)
+         .orElseThrow(() -> new IllegalArgumentException("Policy references unknown application: " + applicationId));
+      Map<String, Set<String>> owned = new HashMap<>();
+      for (var domain : functionalDomainRepo.findForApplicationWithIgnoreRules(applicationId)) {
+         if (applicationId.equalsIgnoreCase(domain.getApplicationId())) addDomain(owned, domain);
+      }
+      Map<String, Borrowed> borrowed = borrowedVocabulary(application, applicationId, owned.keySet());
+      List<Rule> bounded = new ArrayList<>();
+      for (Rule rule : policy.getRules()) {
+         SecurityURIHeader header = rule.getSecurityURI().getHeader();
+         if (wildcard(header.getArea()) || !wildcard(header.getFunctionalDomain())
+               || ownsArea(owned.keySet(), axis(header.getArea()))) {
+            bounded.add(rule);
+            continue;
+         }
+         String prefix = axis(header.getArea()) + "/";
+         for (String key : new java.util.TreeSet<>(borrowed.keySet())) {
+            Borrowed use = borrowed.get(key);
+            if (!key.startsWith(prefix) || use.actions() == null) continue;
+            for (String action : new java.util.TreeSet<>(use.actions())) {
+               if (!wildcard(header.getAction()) && !axis(header.getAction()).equals(action)) continue;
+               Rule expanded = new Rule.Builder().withName(rule.getName()).withDescription(rule.getDescription())
+                  .withSecurityURI(new com.e2eq.framework.model.securityrules.SecurityURI(
+                     new SecurityURIHeader(header.getIdentity(), header.getArea(), key.substring(prefix.length()), action),
+                     rule.getSecurityURI().getBody()))
+                  .withPreconditionScript(rule.getPreconditionScript()).withPostconditionScript(rule.getPostconditionScript())
+                  .withAndFilterString(rule.getAndFilterString()).withOrFilterString(rule.getOrFilterString())
+                  .withJoinOp(rule.getJoinOp()).withExcludedFields(rule.getExcludedFields())
+                  .withEffect(rule.getEffect()).withPriority(rule.getPriority()).withFinalRule(rule.isFinalRule()).build();
+               expanded.setId(rule.getId());
+               bounded.add(expanded);
+            }
+         }
+      }
+      return bounded;
    }
 
    private void sortRules(Map<String, List<Rule>> rules) {

@@ -173,6 +173,15 @@ class ApplicationDeclarationValidatorTest {
    }
 
    @Test
+   void borrowedAreaWildcardUsesDeclaredVocabulary() {
+      Declaration d = planner();
+      d.policies().get(0).getRules().add(rule("planner-user", "SYSTEM", "*", "*"));
+      assertTrue(ApplicationDeclarationValidator.validate(d, PLATFORM, VocabularyEnforcement.REFUSE).isEmpty());
+      d.application().setUses(List.of());
+      assertCodes(d, Code.POLICY_TRIPLE_UNDECLARED);
+   }
+
+   @Test
    void borrowedActionsCannotBeExtended() {
       Declaration d = planner();
       d.policies().get(0).getRules().add(rule("planner-user", "SYSTEM", "MENUITEM", "DELETE"));

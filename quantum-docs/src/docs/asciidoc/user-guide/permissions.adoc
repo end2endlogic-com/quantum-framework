@@ -173,6 +173,15 @@ The ORDERS application below keeps operations and viewer rules in one policy. Op
    "andFilterString":"dataDomain.tenantId:${pTenantId}","effect":"ALLOW","priority":50,"finalRule":false}]}
 ----
 
+For an area borrowed through `Application.uses`, a broad rule such as
+`SECURITY/*/*` covers only the listed domains and the actions registered by their
+owner. Both cached and uncached policy loading expand it to those concrete
+triples without changing the stored policy. A concrete action further restricts
+that expansion. Domains not listed in `uses` and actions absent from the owner's
+catalog never match this rule. Application-specific policies cannot wildcard the
+area itself or an area they neither own nor borrow. Existing policy-cache reload
+semantics apply when the vocabulary changes.
+
 Rules of thumb:
 
 * One role per kind of person; one policy per application holding one broad rule per role, with the role in each rule's security header identity. Do not split a role into one rule per action unless a product requirement says the role must not do something. When something is refused, add it to the existing role rather than adding a new role or rule.

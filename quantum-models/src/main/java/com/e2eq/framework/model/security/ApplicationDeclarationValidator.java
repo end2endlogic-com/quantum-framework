@@ -531,11 +531,6 @@ public final class ApplicationDeclarationValidator {
                + ", which " + applicationId + " neither owns nor uses."));
             continue;
          }
-         if (WILDCARD.equals(domain)) {
-            out.add(new Diagnostic(Code.POLICY_WILDCARD_OUTSIDE_APPLICATION, vocabulary, where
-               + " names every domain of borrowed area " + area + "; name the used domains."));
-            continue;
-         }
          checkTriple(borrowedArea, area, domain, action, where, vocabulary, out);
          if (!declaredRoles.isEmpty() && (role == null || !declaredRoles.contains(role))
                && !(rolePrincipal && role != null && BORROWED_REALM_ROLES.contains(role))) {
