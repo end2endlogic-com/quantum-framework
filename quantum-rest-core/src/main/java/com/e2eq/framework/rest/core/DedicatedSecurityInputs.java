@@ -78,10 +78,34 @@ public final class DedicatedSecurityInputs {
 
     public static void validate(Object model, Object stored) {
         roles(roleValues(model), roleValues(stored), model instanceof UserGroup);
+        if (model instanceof UserRealmRole value) {
+            tenantScope(stored instanceof UserRealmRole row ? row : null,
+                    value.getAuthorizedTenantIds(), value.getAuthorizedTenantRegEx());
+        }
         if (model instanceof CredentialUserIdPassword value) {
             access(value.getRealmRegEx()); access(value.getAuthorizedRealms()); access(value.getSuperUser());
             access(value.getImpersonateFilterScript()); access(value.getImpersonateFilterScriptParams());
             access(value.getAuthorizedImpersonateIds()); access(value.getArea2RealmOverrides());
+        }
+    }
+
+    /** Compare before mutation; unchanged legacy scope may round-trip through a general write. */
+    public static void tenantScope(UserRealmRole stored, Collection<String> tenants, String regex) {
+        var previous = stored == null ? null : stored.getAuthorizedTenantIds();
+        String previousRegex = stored == null ? null : stored.getAuthorizedTenantRegEx();
+        var requested = tenants == null ? java.util.Set.<String>of() : new java.util.HashSet<>(tenants);
+        var old = previous == null ? java.util.Set.<String>of() : new java.util.HashSet<>(previous);
+        if (old.equals(requested) && java.util.Objects.equals(previousRegex, regex)) return;
+        var caller = com.e2eq.framework.model.securityrules.SecurityContext.getPrincipalContext().orElse(null);
+        if (caller != null && caller.getRoles() != null
+                && java.util.Arrays.stream(caller.getRoles()).anyMatch("system"::equalsIgnoreCase)) return;
+        String tenant = caller == null || caller.getDataDomain() == null ? null : caller.getDataDomain().getTenantId();
+        if (tenant == null || tenant.isBlank() || "*".equals(tenant)
+                || (stored != null && (stored.getDataDomain() == null
+                    || !tenant.equals(stored.getDataDomain().getTenantId())))
+                || (!java.util.Objects.equals(previousRegex, regex) && regex != null && !regex.isBlank())
+                || (!old.equals(requested) && requested.stream().anyMatch(value -> !tenant.equals(value)))) {
+            fail("TENANT_SCOPE_DEDICATED_ENDPOINT", "Use the system /control path to assign cross-tenant membership scope.");
         }
     }
 
@@ -105,7 +129,7 @@ public final class DedicatedSecurityInputs {
     private static void roles(Object value, Object stored, boolean group) {
         var proposed = roleList(value);
         var previous = roleList(stored);
-        for (String role : group ? java.util.List.of("system") : java.util.List.of("system", "admin")) {
+        for (String role : group ? java.util.List.of("system", "superuser") : java.util.List.of("system", "admin", "superuser")) {
             if (proposed.contains(role) != previous.contains(role))
                 fail("PROTECTED_ROLE_DEDICATED_ENDPOINT", "Use PUT /security/" + role
                         + "-role to grant or revoke " + role + " on a membership.");
@@ -136,6 +160,7 @@ public final class DedicatedSecurityInputs {
         for (var pair : pairs) {
             if (pair != null && pair.getKey() != null) {
                 String root = pair.getKey().split("[.\\[]", 2)[0];
+                if (UserRealmRole.class.isAssignableFrom(type) && (root.equals("authorizedTenantIds") || root.equals("authorizedTenantRegEx"))) return true;
                 if (root.equals(AccessInvite.class.isAssignableFrom(type) ? "grantedRoles" : "roles")) return true;
             }
         }
@@ -152,6 +177,11 @@ public final class DedicatedSecurityInputs {
         if (pairs == null || type == null) return;
         var proposed = roleList(roleValues(stored));
         boolean rolesChanged = false;
+        UserRealmRole membership = stored instanceof UserRealmRole row ? row : null;
+        java.util.List<String> tenants = new java.util.ArrayList<>(membership == null || membership.getAuthorizedTenantIds() == null
+                ? java.util.List.of() : membership.getAuthorizedTenantIds());
+        String regex = membership == null ? null : membership.getAuthorizedTenantRegEx();
+        boolean scopeChanged = false;
         for (Pair<String, Object> pair : pairs) {
             if (pair == null || pair.getKey() == null) continue;
             String root = pair.getKey().split("[.\\[]", 2)[0];
@@ -170,6 +200,36 @@ public final class DedicatedSecurityInputs {
                     else proposed.set(position, replacement.get(0));
                 }
             }
+            if (UserRealmRole.class.isAssignableFrom(type) && root.equals("authorizedTenantRegEx")) {
+                if (!root.equals(pair.getKey())) throw new BadRequestException("Invalid tenant regex field");
+                regex = pair.getValue() == null ? null : pair.getValue().toString();
+                scopeChanged = true;
+            }
+            if (UserRealmRole.class.isAssignableFrom(type) && root.equals("authorizedTenantIds")) {
+                scopeChanged = true;
+                // Preserve tenant spelling: unlike roles, tenant ids are exact values.
+                if (root.equals(pair.getKey())) {
+                    try {
+                        JsonNode values = pair.getValue() instanceof String text ? JSON.readTree(text) : JSON.valueToTree(pair.getValue());
+                        tenants.clear();
+                        if (values != null && !values.isNull()) {
+                            if (!values.isArray()) throw new BadRequestException("Invalid tenant ids");
+                            for (JsonNode value : values) {
+                                if (!value.isTextual()) throw new BadRequestException("Invalid tenant id");
+                                tenants.add(value.asText());
+                            }
+                        }
+                    } catch (java.io.IOException invalid) { throw new BadRequestException("Invalid tenant ids", invalid); }
+                } else {
+                    String index = pair.getKey().substring(root.length()).replace("[", "").replace("]", "").replaceFirst("^\\.", "");
+                    try {
+                        int position = Integer.parseInt(index);
+                        if (!(pair.getValue() instanceof String value) || position < 0 || position > tenants.size())
+                            throw new BadRequestException("Invalid tenant index or value");
+                        if (position == tenants.size()) tenants.add(value); else tenants.set(position, value);
+                    } catch (NumberFormatException invalid) { throw new BadRequestException("Invalid tenant index", invalid); }
+                }
+            }
             if (CredentialUserIdPassword.class.isAssignableFrom(type) && ACCESS.contains(root)) {
                 Object value = pair.getValue();
                 if (("superUser".equals(root) || "superuser".equals(root)) && "false".equals(value)) value = false;
@@ -177,6 +237,7 @@ public final class DedicatedSecurityInputs {
             }
         }
         if (rolesChanged) roles(proposed, roleValues(stored), UserGroup.class.isAssignableFrom(type));
+        if (scopeChanged) tenantScope(membership, tenants, regex);
     }
 
     private static void access(Object value) {
