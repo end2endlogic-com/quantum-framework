@@ -82,7 +82,9 @@ class MultiRolePolicyLookupTest extends BaseRepoTest {
         policy.setRules(List.of(rule("user", RuleEffect.DENY), rule("admin", RuleEffect.ALLOW),
             rule("superuser", RuleEffect.ALLOW)));
         // Fixture persistence deliberately exercises the real Morphia codec and subsequent DB query.
-        stores.getDataStore(realm).save(policy);
+        try (SecurityCallScope.Scope ignored = SecurityCallScope.openIgnoringRules()) {
+            stores.getDataStore(realm).save(policy);
+        }
         ruleContext.reloadFromRepo(realm);
     }
 
@@ -128,13 +130,14 @@ class MultiRolePolicyLookupTest extends BaseRepoTest {
                 var selected = policies.getEffectiveRulesForIdentities(realm, List.of(), List.of(role), APP, realm, false);
                 var all = policies.getEffectiveRules(realm, List.of(), APP, realm, false);
                 assertEquals(Set.of(role), selected.keySet(), "only the caller's rule is selected");
-                assertEquals(Set.of("user", "admin", "superuser"), all.keySet());
+                // The full load also carries the realm's other in-scope rules (e.g. the anonymous seed rule).
+                assertTrue(all.keySet().containsAll(Set.of("user", "admin", "superuser")), all.keySet().toString());
                 assertEquals(all.get(role), selected.get(role));
                 assertEquals(List.of("multi-role-" + role), selected.get(role).stream().map(Rule::getName).toList());
                 assertEquals(effect, selected.get(role).get(0).getEffect());
             }
             var principal = new PrincipalContext.Builder().withUserId(user).withRoles(new String[]{role})
-                .withDefaultRealm(realm).withApplicationId(APP).withDataDomain(testUtils.getTestDataDomain()).build();
+                .withDefaultRealm(realm).withApplicationId(APP).withDataDomain(testUtils.getTestDataDomain()).withScope("AUTHENTICATED").build();
             var resource = new ResourceContext.Builder().withRealm(realm).withApplicationId(APP)
                 .withArea(AREA).withFunctionalDomain("DOCUMENT").withAction("VIEW").build();
             var decision = ruleContext.checkRules(principal, resource, RuleEffect.DENY);
@@ -154,7 +157,8 @@ class MultiRolePolicyLookupTest extends BaseRepoTest {
     }
 
     private Rule rule(String role, RuleEffect effect) {
-        return new Rule.Builder().withName("multi-role-" + role).withPriority(100).withFinalRule(true)
+        // Ahead of the built-ins (system-default-admin is priority 0 and final), as realm access is (-3..-1).
+        return new Rule.Builder().withName("multi-role-" + role).withPriority(-10).withFinalRule(true)
             .withSecurityURI(new SecurityURI(new SecurityURIHeader(role, AREA, "*", "*"), new SecurityURIBody()))
             .withEffect(effect).build();
     }
