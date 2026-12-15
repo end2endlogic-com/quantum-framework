@@ -45,6 +45,40 @@ public class SecureResourceTest {
     CredentialRepo credentialRepo;
 
     @Test
+    public void deletedCredentialRejectsTheSameUnexpiredToken() throws Exception {
+        String userId = "deleted-token-" + java.util.UUID.randomUUID() + "@example.test";
+        var principal = testUtils.getTestPrincipalContext(testUtils.getSystemUserId(), new String[]{"system"});
+        var resource = testUtils.getResourceContext(testUtils.getArea(), "userProfile", "update");
+        String token;
+        try {
+            try (var session = new SecuritySession(principal, resource)) {
+                authFactory.getUserManager().createUser(userId, "P@55w@rd", Set.of("user"),
+                        testUtils.getTestDomainContext());
+                TestDirectoryProfiles.ensure(userProfileRepo, credentialRepo, testUtils.getSystemRealm(),
+                        testUtils.getSystemDataDomain(), userId, userId);
+                var login = authFactory.getAuthProvider().login(userId, "P@55w@rd", TEST_APPLICATION_ID);
+                Assertions.assertTrue(login.authenticated());
+                token = login.positiveResponse().accessToken();
+            }
+            given().header("Authorization", "Bearer " + token)
+                    .get("/secure/authenticated").then().statusCode(200);
+            try (var session = new SecuritySession(principal, resource)) {
+                TestDirectoryProfiles.remove(userProfileRepo, testUtils.getSystemRealm(), userId);
+                authFactory.getUserManager().removeUserWithUserId(userId);
+                Assertions.assertTrue(credentialRepo.findByUserId(userId, testUtils.getSystemRealm(), true).isEmpty());
+            }
+            given().header("Authorization", "Bearer " + token)
+                    .get("/secure/authenticated").then().statusCode(401)
+                    .body("code", org.hamcrest.Matchers.is("PRINCIPAL_UNKNOWN"));
+        } finally {
+            try (var session = new SecuritySession(principal, resource)) {
+                TestDirectoryProfiles.remove(userProfileRepo, testUtils.getSystemRealm(), userId);
+                authFactory.getUserManager().removeUserWithUserId(userId);
+            }
+        }
+    }
+
+    @Test
     public void testSecuredEndpoints() throws ReferentialIntegrityViolationException {
         AuthProvider.LoginResponse loginResponse = null;
 

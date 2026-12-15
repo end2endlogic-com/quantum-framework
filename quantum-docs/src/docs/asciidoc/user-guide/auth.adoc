@@ -1067,10 +1067,16 @@ This includes inherited CRUD routes on `BaseResource`; it does not change their
 unmatched-policy DENY default for authenticated callers. `@PermitAll` login and
 registration routes remain public. Anonymous `@PermitAll` requests receive an
 anonymous context without authenticated realm, application or tenant admission;
-their handlers validate request selectors. For example, conflicting body and
+their handlers validate request selectors. Migration checks still validate configured
+stores, but anonymous headers never choose a migration datastore or the anonymous
+principal's realm. For example, conflicting body and
 `X-Realm` login selectors return 400 even without credentials. This applies to
 public endpoints by annotation, not by URL; endpoints requiring authentication
 (including authenticated refresh routes) still require a signed-in caller.
+A verified token whose local credential has been deleted returns 401
+`PRINCIPAL_UNKNOWN`, including legacy signed-claims tokens. The token's remaining
+lifetime does not preserve a deleted identity. Existing providers and token shapes
+are unchanged.
 An authenticated caller denied by policy still
 receives 403. Author one policy per application holding one broad rule per role,
 with each role named in its rule's security header identity. A concrete

@@ -17,7 +17,8 @@ import java.util.Objects;
  *
  * <p>{@link Mode#SIGNED_TOKEN_CLAIMS} is {@code SecurityFilter}'s local credential path as it
  * is today: it also honours the signed token's realm, tenant and role claims
- * ({@link SignedClaims}) and fails with the exceptions that path always threw. It exists so the
+ * ({@link SignedClaims}). Missing credentials produce typed {@code PRINCIPAL_UNKNOWN}
+ * refusals in both modes; other legacy failures retain their existing exceptions. It exists so the
  * filter and the resolution endpoint share one implementation until token claims are retired
  * (rollout step 4).
  */

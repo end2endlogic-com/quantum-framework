@@ -393,12 +393,8 @@ public class PrincipalContextResolver {
             }
         }
         if (found.isEmpty()) {
-            if (request.identityOnly()) {
-                throw refusal(PrincipalResolutionError.PRINCIPAL_UNKNOWN,
-                        "No credential for the verified identity");
-            }
-            throw new IllegalStateException(String.format(
-                    "Subject %s not found in credentialUserIdPassword collection in realm:%s", sub, systemRealm));
+            throw refusal(PrincipalResolutionError.PRINCIPAL_UNKNOWN,
+                    "No credential for the verified identity");
         }
         return found.get();
     }

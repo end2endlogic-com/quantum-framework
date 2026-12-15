@@ -554,7 +554,7 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
         // Keep their anonymous context, but never admit it as an authenticated identity
         // through realm, application, tenant or delegation resolution.
         if (isPermitAllEndpoint() && !authenticatedRequest()) {
-            return buildAnonymousContext(requestContext.getHeaderString("X-Realm"));
+            return buildAnonymousContext(null);
         }
         RequestAuthorizationState requestState = RequestAuthorizationState.from(routingContext);
         if (requestState != null) requestState.beginAdmission();
@@ -608,7 +608,12 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
                 // never from claims (IDENTITY_ONLY_TOKENS_DESIGN.md section 1, step 4).
                 resolution = resolveIdentityOnlyAccessToken(requestContext, realm, tenantId);
             } else {
-                resolution = resolver().resolve(localCredentialRequest(requestContext, realm, tenantId, identityOnlyService));
+                try {
+                    resolution = resolver().resolve(localCredentialRequest(requestContext, realm, tenantId, identityOnlyService));
+                } catch (com.e2eq.framework.security.principal.PrincipalResolutionException refused) {
+                    throw com.e2eq.framework.security.principal.RemotePrincipalResolutionException.of(
+                            refused.error(), refused.getMessage());
+                }
             }
             PrincipalContext resolvedContext = resolution.actingService() == null ? resolution.context()
                     : delegatedContext(resolution.context(), resolution.actingService());

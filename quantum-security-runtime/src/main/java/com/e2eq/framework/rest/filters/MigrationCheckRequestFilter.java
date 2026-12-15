@@ -191,6 +191,11 @@ public class MigrationCheckRequestFilter implements ContainerRequestFilter {
     }
 
     String resolveMigrationRealm(ContainerRequestContext requestContext) {
+        // Anonymous selectors belong to the public handler, not datastore selection.
+        // Keep configured schema checks without admitting or opening an input realm.
+        if (identity == null || identity.isAnonymous()) {
+            return envConfigUtils.getDefaultRealm();
+        }
         // Remote mode: the realm is the one Auth resolved for this request (X-Realm included),
         // never the token's realm claim. A refusal was already answered by RemotePrincipalRefusalFilter.
         if (remotePrincipalSettings != null && remotePrincipalSettings.remote()

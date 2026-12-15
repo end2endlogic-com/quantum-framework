@@ -40,6 +40,21 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class MigrationCheckRequestFilterTest {
 
     @Test
+    void anonymousSelectorsNeverChooseAMigrationDatastore() throws Exception {
+        var anonymous = org.mockito.Mockito.mock(SecurityIdentity.class);
+        org.mockito.Mockito.when(anonymous.isAnonymous()).thenReturn(true);
+        var service = new TestMigrationService();
+        var filter = buildFilter(anonymous, testEnvConfig(), null, service, null);
+        filter.realmAdmission = org.mockito.Mockito.mock(
+                com.e2eq.framework.security.principal.RequestRealmAdmission.class);
+        var request = new StubRequestContext("/public", "GET");
+        request.getHeaders().putSingle("X-Realm", "unregistered-realm");
+        filter.filter(request);
+        assertEquals(List.of("configured-default-realm", "system-com"), service.checkedRealms);
+        org.mockito.Mockito.verifyNoInteractions(filter.realmAdmission);
+    }
+
+    @Test
     void identityCrudChecksItsStoreInsteadOfTheUnmigratedHomeRealm() throws Exception {
         for (Class<?> resource : List.of(CredentialResource.class, MembershipResource.class, ProfileResource.class,
                 MembersResource.class, InvitesResource.class, PolicyResource.class, PermissionsResource.class, ApplicationResource.class, GroupResource.class)) {

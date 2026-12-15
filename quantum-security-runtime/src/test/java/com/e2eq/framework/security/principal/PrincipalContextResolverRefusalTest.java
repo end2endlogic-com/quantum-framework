@@ -26,6 +26,20 @@ class PrincipalContextResolverRefusalTest {
     private final PrincipalFixture world = new PrincipalFixture();
 
     @Test
+    void deletedCredentialIsUnknownForBothTokenModes() {
+        var credential = world.credential("alice@acme");
+        var identityRequest = world.identity("alice@acme").build();
+        var signedRequest = new PrincipalContextRequest(PrincipalContextRequest.Mode.SIGNED_TOKEN_CLAIMS,
+                credential.getSubject(), List.of(credential.getUserId()), PrincipalFixture.APP,
+                null, null, null, null, null, null,
+                new PrincipalContextRequest.SignedClaims(null, null, null, false, null, null, null, false));
+        world.credentials.remove(credential.getUserId());
+        for (var request : List.of(identityRequest, signedRequest)) {
+            refused(PrincipalResolutionError.PRINCIPAL_UNKNOWN, 401, () -> world.resolver().resolve(request));
+        }
+    }
+
+    @Test
     void systemAccountCanSelectAnActiveTenantWithoutAPersonalAssignment() {
         var credential = world.credential("alice@acme");
         credential.setAccountType(com.e2eq.framework.model.security.AccountType.SYSTEM);

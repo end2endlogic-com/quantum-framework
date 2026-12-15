@@ -91,7 +91,7 @@ class SecurityFilterAnonymousTest {
         filter.filter(request);
         verifyNoInteractions(filter.systemDirectory);
         assertEquals("anonymous", SecurityContext.getPrincipalContext().orElseThrow().getUserId());
-        assertEquals("realm-a", SecurityContext.getPrincipalContext().orElseThrow().getDefaultRealm());
+        assertEquals("system", SecurityContext.getPrincipalContext().orElseThrow().getDefaultRealm());
         verifyNoInteractions(filter.ruleContext);
         verify(request, never()).abortWith(any());
     }

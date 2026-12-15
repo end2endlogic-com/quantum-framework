@@ -171,7 +171,9 @@ class AuthenticatedPolicyHttpTest {
         var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
         assertEquals(200, response.statusCode(), response.body());
         verify(rules, never()).checkRules(any(), any(), any(RuleEffect.class));
-        verifyNoInteractions(credentials, memberships);
+        verifyNoInteractions(credentials, memberships, directory);
+        verify(migrations, never()).checkInitialized("unregistered-realm");
+        verify(migrations).checkInitialized("test-security-lifecycle");
     }
 
     @Test

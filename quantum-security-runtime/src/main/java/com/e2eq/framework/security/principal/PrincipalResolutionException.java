@@ -2,7 +2,7 @@ package com.e2eq.framework.security.principal;
 
 import java.util.Objects;
 
-/** A typed refusal from {@link PrincipalContextResolver} in {@link PrincipalContextRequest.Mode#IDENTITY} mode. */
+/** A typed refusal from {@link PrincipalContextResolver}; missing credentials are typed in both modes. */
 public class PrincipalResolutionException extends RuntimeException {
 
     private final PrincipalResolutionError error;
