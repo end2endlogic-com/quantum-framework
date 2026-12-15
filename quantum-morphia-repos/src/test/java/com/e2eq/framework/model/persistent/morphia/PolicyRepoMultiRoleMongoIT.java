@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Real stored-policy query, including the nested array path and literal identity matching. */
 class PolicyRepoMultiRoleMongoIT {
-    @Test void storedMultiRolePoliciesAreSelectedByPrincipalWildcardOrRuleIdentity() {
+    @Test void storedMultiRolePoliciesAreSelectedByPrincipalWildcardOrRuleIdentity() throws Exception {
         String database = "test-multi-role-" + UUID.randomUUID().toString().replace("-", "");
         var codecs = org.bson.codecs.configuration.CodecRegistries.fromRegistries(
             com.mongodb.MongoClientSettings.getDefaultCodecRegistry(),
@@ -36,6 +36,7 @@ class PolicyRepoMultiRoleMongoIT {
                 Policy nested = PolicyRepoMultiRoleTest.multiRole("unrelated", "app", "other");
                 Policy direct = PolicyRepoMultiRoleTest.multiRole("A.User+T1", "app", "direct");
                 store.save(wildcard); store.save(nested); store.save(direct);
+                PolicyRepoMultiRoleTest.assertCachedAndUncachedDecisions(repo);
                 assertEquals(3, repo.getPoliciesForIdentities("store", List.of("USER")).size());
                 assertEquals(2, repo.getPoliciesForIdentities("store", List.of("a.user+t1")).size());
                 assertEquals(List.of(wildcard.getRefName()), repo.getPoliciesForIdentities("store", List.of("aXuserrt1"))

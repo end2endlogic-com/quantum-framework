@@ -1065,8 +1065,16 @@ authentication and policy defaults] for the full rules, including
 Anonymous requests to policy-protected endpoints return 401 before policy evaluation.
 This includes inherited CRUD routes on `BaseResource`; it does not change their
 unmatched-policy DENY default for authenticated callers. `@PermitAll` login and
-registration routes remain public. An authenticated caller denied by policy still
-receives 403.
+registration routes remain public. Anonymous `@PermitAll` requests receive an
+anonymous context without authenticated realm, application or tenant admission;
+their handlers validate request selectors. For example, conflicting body and
+`X-Realm` login selectors return 400 even without credentials. This applies to
+public endpoints by annotation, not by URL; endpoints requiring authentication
+(including authenticated refresh routes) still require a signed-in caller.
+An authenticated caller denied by policy still
+receives 403. One policy can hold rules for several roles, with each rule naming
+its identity; write one broad rule per role as described in
+xref:permissions.adoc[Permissions].
 
 === Release note: 1.4.3-SNAPSHOT: @Authenticated enforces matching policies
 

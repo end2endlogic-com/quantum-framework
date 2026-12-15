@@ -129,7 +129,7 @@ A role is only a name. It grants nothing by itself: what a role may do comes fro
 | The role, plus a property of the person resolved per request (the booking, territory or account they are tied to)
 
 | What you author
-| A role string on the person's record, and one policy per role with one broad rule
+| A role string on the person's record, and one broad rule per role (several roles may share a policy)
 | The same, plus a `PrincipalContextPropertiesResolver` (or `AccessListResolver`) and a rule filter that references its value
 
 | Typical use
@@ -153,7 +153,7 @@ Two steps.
 * The user's `UserRealmRole` for a realm: the role holds in that realm only.
 * A `UserGroup` the user's profile belongs to: everyone in the group gets the role.
 
-. *Write one policy per role, with one broad rule.* The rule names the role as its identity, the application's area, every functional domain and every action, and keeps reads to the caller's tenant:
+. *Write one broad rule per role.* One policy can hold rules for several roles, each rule naming its own identity; use `principalId: "*"` for such a policy. Separate policies per role also remain supported. The rule names the role as its identity, the application's area, every functional domain and every action, and keeps reads to the caller's tenant:
 +
 [source,json]
 ----

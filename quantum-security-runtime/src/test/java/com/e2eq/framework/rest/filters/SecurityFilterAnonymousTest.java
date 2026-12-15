@@ -24,12 +24,14 @@ class SecurityFilterAnonymousTest {
 
     static class Filter extends SecurityFilter {
         boolean resolved;
+        boolean useRealPrincipalResolution;
         @Override public ResourceContext determineResourceContext(ContainerRequestContext request) {
             resolved = true;
             return new ResourceContext.Builder().withArea("test").withFunctionalDomain("record")
                     .withAction("view").build();
         }
         @Override protected PrincipalContext determinePrincipalContext(ContainerRequestContext request) {
+            if (useRealPrincipalResolution) return super.determinePrincipalContext(request);
             return new PrincipalContext.Builder().withUserId("caller").withDefaultRealm("test")
                     .withRoles(new String[]{"user"}).withScope("AUTHENTICATED")
                     .withDataDomain(new com.e2eq.framework.model.persistent.base.DataDomain(
@@ -71,6 +73,27 @@ class SecurityFilterAnonymousTest {
         filter.filter(request());
         assertTrue(filter.resolved);
         verifyNoInteractions(filter.ruleContext);
+    }
+
+    @Test void anonymousPermitAllWithRealmDoesNotRunAuthenticatedAdmission() throws Exception {
+        Filter filter = filter("publicRoute", true);
+        filter.useRealPrincipalResolution = true;
+        filter.systemDirectory = mock(com.e2eq.framework.api.system.SystemDirectory.class);
+        filter.envConfigUtils = mock(com.e2eq.framework.util.EnvConfigUtils.class);
+        filter.securityUtils = mock(com.e2eq.framework.util.SecurityUtils.class);
+        when(filter.envConfigUtils.getAnonymousUserId()).thenReturn("anonymous");
+        when(filter.envConfigUtils.getSystemRealm()).thenReturn("system");
+        when(filter.securityUtils.getSystemDataDomain()).thenReturn(
+                new com.e2eq.framework.model.persistent.base.DataDomain("org", "account", "system", 0, "system"));
+        var request = request();
+        when(request.getHeaderString("X-Realm")).thenReturn("realm-a");
+        when(request.getHeaderString("X-Tenant-Id")).thenReturn("unadmitted-tenant");
+        filter.filter(request);
+        verifyNoInteractions(filter.systemDirectory);
+        assertEquals("anonymous", SecurityContext.getPrincipalContext().orElseThrow().getUserId());
+        assertEquals("realm-a", SecurityContext.getPrincipalContext().orElseThrow().getDefaultRealm());
+        verifyNoInteractions(filter.ruleContext);
+        verify(request, never()).abortWith(any());
     }
 
     @Test void authenticatedDenialStillUsesDenyDefaultAndReturnsForbidden() throws Exception {

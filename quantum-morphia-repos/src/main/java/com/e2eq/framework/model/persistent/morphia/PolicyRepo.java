@@ -281,7 +281,12 @@ public class PolicyRepo extends IdentityMorphiaRepo<Policy> {
       if (matches.isEmpty()) return new ArrayList<>();
       matches.add(Filters.eq("principalId", "*"));
       dev.morphia.Datastore ds = repositoryDataStore(realmId);
+      // Rule is codec-backed, not Morphia-mapped. The persisted nested BSON path is
+      // valid, but Morphia cannot resolve it. Disable mapping validation only on this
+      // fixed-field lookup; identity values remain quoted/anchored and scope filtering
+      // and per-rule identity filtering remain unchanged.
       dev.morphia.query.MorphiaCursor<Policy> cursor = ds.find(Policy.class)
+         .disableValidation()
          .filter(Filters.or(matches.toArray(dev.morphia.query.filters.Filter[]::new)))
          .iterator();
       try (cursor) {

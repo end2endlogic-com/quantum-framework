@@ -550,6 +550,12 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
     }
 
     protected PrincipalContext determinePrincipalContext(ContainerRequestContext requestContext) {
+        // Public handlers own anonymous input validation (including login realm selectors).
+        // Keep their anonymous context, but never admit it as an authenticated identity
+        // through realm, application, tenant or delegation resolution.
+        if (isPermitAllEndpoint() && !authenticatedRequest()) {
+            return buildAnonymousContext(requestContext.getHeaderString("X-Realm"));
+        }
         RequestAuthorizationState requestState = RequestAuthorizationState.from(routingContext);
         if (requestState != null) requestState.beginAdmission();
         canonicalizeRealmHeader(requestContext);

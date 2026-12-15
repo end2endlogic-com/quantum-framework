@@ -781,3 +781,9 @@ verification and the exact HTTP/Mongo rerun command.
 See [Round 11-U verification](round-11-u.md) for multi-role policy selection,
 direct-user policy admission, HTTP 400 admission mapping, the 30 passing focused
 tests, and the blocked Mongo check with its exact rerun command.
+
+## Round 11-X follow-up
+
+See [Round 11-X verification](round-11-x.md) for query-local Morphia validation,
+multi-role cache parity, anonymous login admission, tests and the exact external
+Mongo/HTTP rerun. This supersedes Round 11-W.

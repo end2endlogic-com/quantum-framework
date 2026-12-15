@@ -56,6 +56,25 @@ class SystemApiBoundaryHttpTest extends BaseRepoTest {
     }
 
     @Test @TestSecurity(user = "system@system.com", roles = "system")
+    void systemCanCreateAndReadApplicationThroughPolicyLookup() {
+        String ref = "policy-query-" + java.util.UUID.randomUUID();
+        try {
+            systemRequest().contentType("application/json")
+                    .body(java.util.Map.of("refName", ref, "displayName", ref))
+                    .post("/api/security/application").then().statusCode(200)
+                    .body("refName", org.hamcrest.Matchers.equalTo(ref));
+            systemRequest().queryParam("refName", ref).get("/api/security/application/refName")
+                    .then().statusCode(200).body("refName", org.hamcrest.Matchers.equalTo(ref));
+        } finally {
+            try (var ignored = asSystem()) {
+                stores.getDataStore(testUtils.getSystemRealm())
+                        .find(com.e2eq.framework.model.security.Application.class)
+                        .filter(dev.morphia.query.filters.Filters.eq("refName", ref)).delete();
+            }
+        }
+    }
+
+    @Test @TestSecurity(user = "system@system.com", roles = "system")
     void systemReachesValidationBeforeAnyMutation() {
         systemRequest().get("/security/realm/accessible").then().statusCode(400);
         systemRequest().put("/user/credentials/accountType/not-an-id").then().statusCode(400);

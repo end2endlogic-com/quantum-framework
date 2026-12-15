@@ -30,6 +30,10 @@ class PolicyRepoMultiRoleTest {
             @Override public List<Policy> getAllListIgnoreRules(String realm) { return List.of(stored); }
             @Override public List<Policy> getPoliciesForIdentities(String realm, Collection<String> ids) { return List.of(stored); }
         };
+        assertCachedAndUncachedDecisions(repo);
+    }
+
+    static void assertCachedAndUncachedDecisions(PolicyRepo repo) throws Exception {
         for (boolean cached : List.of(false, true)) {
             var engine = new com.e2eq.framework.security.runtime.RuleContext();
             set(engine, "policyRepo", repo);

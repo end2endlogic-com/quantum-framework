@@ -163,6 +163,18 @@ class AuthenticatedPolicyHttpTest {
     }
 
     @Test
+    void anonymousPermitAllWithRealmAndTenantSkipsAdmissionAndPolicy() throws Exception {
+        seed("*", RuleEffect.DENY, null);
+        var request = HttpRequest.newBuilder(base.resolve("authenticated-policy/public"))
+                .header("X-Realm", "unregistered-realm")
+                .header("X-Tenant-Id", "unadmitted-tenant").GET().build();
+        var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode(), response.body());
+        verify(rules, never()).checkRules(any(), any(), any(RuleEffect.class));
+        verifyNoInteractions(credentials, memberships);
+    }
+
+    @Test
     void authenticatedWithoutIdentityIsUnauthorized() throws Exception {
         assertStatus("authenticated", false, 401);
     }
