@@ -365,13 +365,10 @@ public class RolesAugmentor implements SecurityIdentityAugmentor {
     }
 
     /**
-     * The session's roles when an application session ({@code quantum.security.session.*}) moves
-     * a user token to another application or realm than it was minted for; null when the token's
-     * roles apply as before (no application session, a service token, or the token's own
-     * application and realm). Mirrors SecurityFilter: realm = X-Realm, else the session realm,
-     * else the token's signed realm (embedded: else the credential's home realm); delegated
-     * principals ({@code quantum.auth.trust-token-claims}) use {@link DelegatedSessionRoles},
-     * embedded ones {@code IdentityRoleResolver} on the system-realm credential.
+     * Local user roles are resolved from stored authority on every request, including
+     * unchanged-origin tokens and receivers without an application session. Delegated
+     * trusted-claims sessions retain their realm/application-switch contract; service
+     * tokens keep their separate path. Realm selection mirrors SecurityFilter.
      */
     java.util.Set<String> applicationSessionRoles(SecurityIdentity identity, String requestedRealm) {
         SessionRoles session = sessionRoles(identity, requestedRealm, null);
@@ -385,7 +382,7 @@ public class RolesAugmentor implements SecurityIdentityAugmentor {
     private SessionRoles sessionRoles(SecurityIdentity identity, String requestedRealm,
                                       io.vertx.ext.web.RoutingContext routing) {
         String sessionApplication = configured(sessionApplicationId);
-        if (sessionApplication == null && configured(sessionRealm) == null
+        if (trustTokenClaims && sessionApplication == null && configured(sessionRealm) == null
                 && (sessionSelection == null || !sessionSelection.enabled())) {
             return null;
         }
@@ -414,7 +411,10 @@ public class RolesAugmentor implements SecurityIdentityAugmentor {
                 ? Optional.empty()
                 : credentialRepo.findBySubject(subject, envConfigUtils.getSystemRealm(), true);
         if (credential.isEmpty()) {
-            // SecurityFilter refuses this request; grant nothing beyond "user" meanwhile.
+            // No local credential: a foreign token is refused by SecurityFilter, so grant nothing beyond
+            // "user" meanwhile. A receiver that keeps no local credential for this subject keeps the
+            // token's roles until the v1 token contract is retired (Step 4); where the credential is
+            // local (Auth itself, embedded apps) the stored grants below decide on every request.
             return foreign ? new SessionRoles(java.util.Set.of(), null) : null;
         }
         CredentialUserIdPassword cred = credential.get();
@@ -424,13 +424,16 @@ public class RolesAugmentor implements SecurityIdentityAugmentor {
         if (realm == null) {
             return new SessionRoles(java.util.Set.of(), null);
         }
-        boolean realmChanged = !realm.equalsIgnoreCase(authorityRealm);
-        if (!foreign && !realmChanged) {
-            return null;
-        }
+        // Even an unchanged-origin token must observe current stored grants.
         String applicationId = sessionApplication != null ? sessionApplication : claim(token, "azp");
-        return new SessionRoles(roleSet(identityRoleResolver.resolveEffectiveRoles(
-                foreign ? null : identity, cred, authorityRealm, realm, applicationId)), realm);
+        // Tenant-owned groups count for the tenant the request selected (X-Tenant-Id), as the policy
+        // principal counts them (PrincipalContextResolver.withSessionTenantGroups); else the home tenant.
+        String selectedTenant = header(routing, "X-Tenant-Id");
+        String[] resolved = selectedTenant == null || selectedTenant.isBlank()
+                ? identityRoleResolver.resolveEffectiveRoles(foreign ? null : identity, cred, authorityRealm, realm, applicationId)
+                : identityRoleResolver.resolveEffectiveRoles(foreign ? null : identity, cred, authorityRealm, realm,
+                        applicationId, selectedTenant.trim());
+        return new SessionRoles(roleSet(resolved), realm);
     }
 
     /**

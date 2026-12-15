@@ -715,7 +715,7 @@ public class SecurityResource {
 
 
     @PUT
-    @RolesAllowed({"admin", "system"})
+    @RolesAllowed("system")
     @Path("/enableRealmOverride")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
@@ -725,7 +725,7 @@ public class SecurityResource {
     }
 
     @PUT
-    @RolesAllowed({"admin", "system"})
+    @RolesAllowed("system")
     @Path("/disableRealmOverride")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
@@ -735,7 +735,7 @@ public class SecurityResource {
     }
 
     @PUT
-    @RolesAllowed({"admin", "system"})
+    @RolesAllowed("system")
     @Path("/enableApplicationOverride")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
@@ -749,7 +749,7 @@ public class SecurityResource {
     }
 
     @PUT
-    @RolesAllowed({"admin", "system"})
+    @RolesAllowed("system")
     @Path("/disableApplicationOverride")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
@@ -759,7 +759,7 @@ public class SecurityResource {
 
     /** Lets the credential {@code request.subject} impersonate, as its impersonation script allows. */
     @PUT
-    @RolesAllowed({"admin", "system"})
+    @RolesAllowed("system")
     @Path("/enableImpersonation")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
@@ -769,7 +769,7 @@ public class SecurityResource {
     }
 
     @PUT
-    @RolesAllowed({"admin", "system"})
+    @RolesAllowed("system")
     @Path("/disableImpersonation/withSubject/{subject}")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)

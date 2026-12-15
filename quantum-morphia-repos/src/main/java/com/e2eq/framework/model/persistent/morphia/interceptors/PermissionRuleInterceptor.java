@@ -77,6 +77,9 @@ public class PermissionRuleInterceptor implements EntityListener {
               // Imperative execution verb: migrations and runs mutate state
               // by definition (DatabaseVersion, ChangeSetRecord).
               || action.equalsIgnoreCase("run")
+              // Self-service password change writes the caller's credential; the matched rule's
+              // filter (userId:${principalId}) is then enforced on the stored record.
+              || action.equalsIgnoreCase(com.e2eq.framework.security.runtime.RuleContext.USER_CHANGE_PASSWORD_ACTION)
               || action.equals("*"));
    }
 

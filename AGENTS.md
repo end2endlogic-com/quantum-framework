@@ -180,3 +180,20 @@ Groups may carry `admin`; general group inputs refuse changes to `system`.
 Unchanged protected roles must survive full-record, CSV and field-pair updates. Preserve
 policy row filters on existing system-tenant groups; internal bootstrap writes
 remain outside REST validation. Keep CSV and field-pair/bulk paths on the same helper.
+
+## Canonical group and binding scope
+
+Group authority derives from `UserGroup.dataDomain`: platform groups require the
+configured system org and tenant; other groups grant only in their canonical
+tenant. Missing/invalid scope grants nothing, regardless of legacy `ownerTenantId`.
+Application bindings use the same classification. New bindings keep the resolved
+caller's DataDomain; replacements keep the stored DataDomain and both rows pass
+caller policy checks. Arbitrary-subject realm/application override and
+impersonation enable/disable REST operations require `system`.
+
+## Local role revocation
+
+Local credential resolution and coarse role augmentation read current stored roles
+on every request, including unchanged-origin legacy user tokens. Signed roles may
+not restore revoked local grants. Keep delegated trusted-claims and service-token
+contracts separate; test revocation with the identical user token.

@@ -1064,10 +1064,17 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
       DedicatedSecurityInputs.pairs(repo.getPersistentClass(), stored, pairs);
       rejectDataDomainPairs(pairs);
       long updated = 0;
-      if (realmId == null) {
-        updated =  repo.update(id, pairs);
-      } else {
-        updated = repo.update(realmId, id, pairs);
+      try {
+         if (realmId == null) {
+            updated = repo.update(id, pairs);
+         } else {
+            updated = repo.update(realmId, id, pairs);
+         }
+      } catch (com.e2eq.framework.model.security.ApplicationAccessException refusal) {
+         throw refusal;
+      } catch (IllegalArgumentException invalid) {
+         return Response.status(Response.Status.BAD_REQUEST)
+                 .entity(RestError.builder().status(400).statusMessage(invalid.getMessage()).build()).build();
       }
 
       if (updated > 0) {

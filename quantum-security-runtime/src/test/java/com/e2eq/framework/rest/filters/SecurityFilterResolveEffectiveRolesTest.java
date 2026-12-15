@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * Unit tests for SecurityFilter.resolveEffectiveRoles.
  * These tests validate that roles are the union of:
- * - SecurityIdentity roles
+ * Signed SecurityIdentity roles must not restore revoked grants.
  * - CredentialUserIdPassword roles
  * - Roles from all UserGroups associated to the UserProfile referenced by the credential's subject
  */
@@ -130,7 +130,7 @@ public class SecurityFilterResolveEffectiveRolesTest {
     }
 
     @Test
-    public void testUnionOfIdentityCredentialAndUserGroupRoles() throws Exception {
+    public void testUnionOfStoredCredentialAndUserGroupRoles() throws Exception {
         // Identity roles
         Set<String> identityRoles = new HashSet<>(Arrays.asList("user", "viewer"));
         SecurityIdentity identity = identityWithRoles(identityRoles);
@@ -159,8 +159,10 @@ public class SecurityFilterResolveEffectiveRolesTest {
         // UserGroups that include this profile with their roles
         UserGroup group1 = new UserGroup();
         group1.setRoles(Arrays.asList("user", "admin"));
+        group1.setDataDomain(new com.e2eq.framework.model.persistent.base.DataDomain("org1", "acct1", "t1", 0, "u1"));
         UserGroup group2 = new UserGroup();
         group2.setRoles(Arrays.asList("developer"));
+        group2.setDataDomain(group1.getDataDomain());
 
         // Stub repos wired with data
         StubUserProfileRepo upr = new StubUserProfileRepo();
@@ -174,8 +176,8 @@ public class SecurityFilterResolveEffectiveRolesTest {
         String[] effective = invokeResolveEffectiveRoles(filter, identity, cred, "realmA");
         Set<String> result = new HashSet<>(Arrays.asList(effective));
 
-        // Expected union: identity(user, viewer) U cred(editor, user) U groups(user, admin, developer)
-        Set<String> expected = new HashSet<>(Arrays.asList("user", "viewer", "editor", "admin", "developer"));
+        // Stored grants alone decide; the signed viewer grant must not survive revocation.
+        Set<String> expected = new HashSet<>(Arrays.asList("user", "editor", "admin", "developer"));
         assertEquals(expected, result, "Effective roles should be the union without duplicates");
     }
 
@@ -201,6 +203,8 @@ public class SecurityFilterResolveEffectiveRolesTest {
 
         UserGroup adminGroup = new UserGroup();
         adminGroup.setRoles(Arrays.asList("admin", "user"));
+        // Identity-store placement is separate from the canonical tenant that owns this grant.
+        adminGroup.setDataDomain(new com.e2eq.framework.model.persistent.base.DataDomain("org1", "acct1", "tenant-a", 0, "u-central"));
 
         StubUserProfileRepo upr = new StubUserProfileRepo();
         upr.put("system-com", centralProfile, subject);
