@@ -25,7 +25,6 @@ import java.util.List;
 import java.util.Optional;
 
 @Path("/user/credentials")
-@RolesAllowed({ "user", "admin", "system" })
 @Tag(name = "credentials", description = "Operations related to managing user credentials")
 public class CredentialsResource extends BaseResource<CredentialUserIdPassword, CredentialRepo> {
 
@@ -39,7 +38,6 @@ public class CredentialsResource extends BaseResource<CredentialUserIdPassword, 
 
 
     @Override
-    @RolesAllowed({ "admin", "system" })
     public Response importCSVList(
             @Context UriInfo info,
             @BeanParam FileUpload fileUpload,
@@ -61,7 +59,6 @@ public class CredentialsResource extends BaseResource<CredentialUserIdPassword, 
 
     @Path("changePassword")
     @POST
-    @RolesAllowed({ "user", "admin", "system" })
     @Produces(MediaType.APPLICATION_JSON)
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Change a user's password")
@@ -110,7 +107,6 @@ public class CredentialsResource extends BaseResource<CredentialUserIdPassword, 
 
     @Path("changeEmail")
     @POST
-    @RolesAllowed({ "admin", "system" })
     @Produces(MediaType.APPLICATION_JSON)
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Change a user's email")
@@ -173,7 +169,6 @@ public class CredentialsResource extends BaseResource<CredentialUserIdPassword, 
 
     @Path("resendTemporaryPassword")
     @POST
-    @RolesAllowed({ "admin", "system" })
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(summary = "Resend temporary password to a user")
     public Response resendTemporaryPassword(
@@ -222,9 +217,9 @@ public class CredentialsResource extends BaseResource<CredentialUserIdPassword, 
 
     @GET
     @Path("matching-realms")
-    @RolesAllowed({ "user", "admin", "system" })
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(summary = "Get matching realms for current user")
+    @io.quarkus.security.Authenticated
     @com.e2eq.framework.annotations.FunctionalAction(value = "VIEW", bypassDataScoping = true)
     public Response getMatchingRealms() {
         List<RealmInfo> realms = repo.getMatchingRealmsForCurrentUser();
@@ -239,8 +234,8 @@ public class CredentialsResource extends BaseResource<CredentialUserIdPassword, 
      */
     @PUT
     @Path("accountType/{id}")
-    @RolesAllowed({ "admin", "system" })
     @Produces(MediaType.APPLICATION_JSON)
+    @RolesAllowed("system")
     public Response setAccountType(@PathParam("id") String id,
                                    @QueryParam("accountType") com.e2eq.framework.model.security.AccountType accountType) {
         if (id == null || id.isBlank() || accountType == null) {
@@ -264,7 +259,6 @@ public class CredentialsResource extends BaseResource<CredentialUserIdPassword, 
 
     @GET
     @Path("byUserId")
-    @RolesAllowed({ "user", "admin", "system" })
     @Produces(MediaType.APPLICATION_JSON)
     public Response byUserId(@QueryParam("userId") String userId) {
         if (userId == null || userId.isBlank()) {
@@ -288,7 +282,6 @@ public class CredentialsResource extends BaseResource<CredentialUserIdPassword, 
 
     @POST
     @Path("resetPassword")
-    @RolesAllowed({ "admin", "system" })
     @Produces(MediaType.APPLICATION_JSON)
     @Consumes(MediaType.APPLICATION_JSON)
     public Response resetPassword(ResetPasswordRequest resetPasswordRequest,

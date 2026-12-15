@@ -63,7 +63,6 @@ import static java.lang.String.format;
         scheme = "bearer",
         bearerFormat = "JWT"
 )
-@RolesAllowed({ "user", "admin", "system" })
 public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaRepo<T>> {
    protected R repo;
    protected Class<T> modelClass;
@@ -143,7 +142,7 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
    @Path("indexes/ensureIndexes/{realm}")
    @POST
    @SecurityRequirement(name = "bearerAuth")
-   @RolesAllowed({"admin", "system"})
+   @RolesAllowed("system")
    @Produces(MediaType.APPLICATION_JSON)
    public Response ensureIndexes(@PathParam( "realm") String realm, @QueryParam("collectionName") String collectionName) {
        repo.ensureIndexes(realm, collectionName);
@@ -654,11 +653,9 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
    @Produces({"text/csv", MediaType.TEXT_PLAIN, MediaType.WILDCARD})
    public Response getListAsCSV(
            @Context UriInfo info,
-
            @Parameter(description="the character that must be used to separate fields of the same record")
            @QueryParam("fieldSeparator")
            @DefaultValue(",") final String fieldSeparator,
-
            @Parameter(description="a non-empty list of the names of the columns expected in the delimited text;"
                    + " if unspecified, refName is returned."
                    + " It would be very unusual for this list to contain duplicates but that is not expressly"
@@ -678,12 +675,10 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
                    + "fields to protect them from being fragmented up when loaded back later")
            @QueryParam("quoteChar")
            @DefaultValue("\"") final String quoteChar,
-
            @Parameter(description="the character that must be used when formatting a decimal value to separate the integer"
                    + " part from the fractional part")
            @QueryParam("decimalSeparator")
            @DefaultValue(".") String decimalSeparator,
-
            @Parameter(description="the charset to which the CSV file must be encoded, including in some cases the choice"
                    + " of whether or not a \"byte order mark\" (BOM) must precede the CSV data. These are supported:"
                    + "US-ASCII, UTF-8-without-BOM, UTF-8-with-BOM, UTF-16-with-BOM, UTF-16BE and UTF-16LE")

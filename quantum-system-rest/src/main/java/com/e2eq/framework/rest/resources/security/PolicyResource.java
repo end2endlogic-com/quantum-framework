@@ -12,7 +12,6 @@ import com.e2eq.framework.securityrules.io.YamlPolicyLoader;
 import com.e2eq.framework.securityrules.io.YamlRuleMapper;
 import com.e2eq.framework.util.SecurityUtils;
 import jakarta.inject.Inject;
-import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Consumes;
@@ -398,7 +397,6 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
    @Path("/import")
    @Consumes({MediaType.TEXT_PLAIN, "application/yaml", "text/yaml"})
    @Produces(MediaType.APPLICATION_JSON)
-   @RolesAllowed({"admin", "system"})
    public Response importPolicies(@HeaderParam("X-Realm") String realm, String yamlPayload) {
       // Use X-Realm if provided, otherwise use the realm from SecurityContext (user's default realm)
       String effectiveRealm = (realm == null || realm.isBlank()) ? targetPolicyRealm() : realm;

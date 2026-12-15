@@ -37,9 +37,7 @@ import io.quarkus.arc.properties.IfBuildProperty;
 public class TenantProvisioningResource {
 
     @Inject TenantProvisioningService provisioningService;
-
     @Inject TenantProvisioningRunService provisioningRunService;
-
     public static class ProvisionTenantRequest {
         public String tenantDisplayName;          // human-readable tenant label shown in catalogs
         @NotBlank public String tenantEmailDomain; // e.g., acme.com
@@ -75,7 +73,7 @@ public class TenantProvisioningResource {
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    @RolesAllowed({"admin", "system"})
+    @RolesAllowed("system")
     public Response provision(ProvisionTenantRequest req) {
         try {
             List<String> archetypes = firstNonEmpty(req.seedArchetypes, req.archetypes);
@@ -117,7 +115,7 @@ public class TenantProvisioningResource {
     @GET
     @Path("runs/{executionRef}")
     @Produces(MediaType.APPLICATION_JSON)
-    @RolesAllowed({"admin", "system"})
+    @RolesAllowed("system")
     public Response getRun(@PathParam("executionRef") String executionRef) {
         return Response.ok(provisioningRunService.getRun(executionRef)).build();
     }
@@ -126,7 +124,7 @@ public class TenantProvisioningResource {
     @Path("runs/{executionRef}/retry")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    @RolesAllowed({"admin", "system"})
+    @RolesAllowed("system")
     public Response retry(@PathParam("executionRef") String executionRef, TenantProvisioningRetryRequest request) {
         try {
             TenantProvisioningRunResponse run = provisioningRunService.retry(
@@ -149,7 +147,7 @@ public class TenantProvisioningResource {
     @DELETE
     @Path("/{realmId}")
     @Produces(MediaType.APPLICATION_JSON)
-    @RolesAllowed({"admin", "system"})
+    @RolesAllowed("system")
     public Response deleteTenant(@PathParam("realmId") String realmId) {
         try {
             TenantProvisioningService.DeleteResult r = provisioningService.deleteTenant(realmId);

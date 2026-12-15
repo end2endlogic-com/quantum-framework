@@ -196,7 +196,7 @@ Use `bypassDataScoping = true` to mark such endpoints:
 ----
 @POST
 @Path("/indexes/applyAllIndexes/{realm}")
-@RolesAllowed("admin")
+@RolesAllowed("system")
 @FunctionalMapping(area = "migration", domain = "indexes")
 @FunctionalAction(value = "APPLY_ALL_INDEXES", bypassDataScoping = true)
 public void applyAllIndexes(@PathParam("realm") String realm) {
@@ -244,7 +244,7 @@ The `MigrationResource` class uses `bypassDataScoping` for all index management 
 [source,java]
 ----
 @Path("/system/migration")
-@RolesAllowed({"admin"})
+@RolesAllowed("system")
 public class MigrationResource {
 
    @POST
@@ -298,6 +298,33 @@ Annotations feed into permission rule matching. A rule's `securityURI.header` na
 ----
 
 `@RolesAllowed` on a resource is a separate, coarse gate, evaluated on the roles `RolesAugmentor` gives the security identity. On the default path those are the verified token's roles plus the credential's flat roles. In an application session that runs as another application or realm than the token's, the session's re-derived roles replace the token's. With the remote principal source they are exactly the roles the Auth service resolved for this application, never the token's `groups`. See xref:{doc-root}/user-guide/auth.adoc#authn-authz-separation[Authentication and Authorization Are Separate].
+
+==== Platform system APIs and realm administration
+
+Reserve `@RolesAllowed("system")` for platform operations: tenant provisioning,
+realm/application catalog deletion, arbitrary-user realm discovery, credential
+account-type changes (including SYSTEM), and database, seed, bootstrap and
+secret-encryption maintenance. The role is required even when a realm policy
+would otherwise allow the operation; a realm `superuser` is not a platform
+`system` principal. Existing policy and admission checks still apply.
+
+Member, invite, group, binding and policy administration within the selected
+realm uses the existing policies and row filters. A membership URL containing a
+realm is not inherently a platform API: the selected-realm check still applies.
+`assigned-users` without a realm selects the caller's realm, not every realm.
+Combined create/update catalog endpoints remain policy-controlled to preserve
+application-scoped updates. Policy CRUD also retains its application/realm
+scope, including when a system caller uses it for cross-application cleanup.
+
+The generic REST base no longer requires a fixed list of role names. Resource
+policies remain authoritative, including for custom roles. Self-service realm
+discovery still requires authentication. This is an intentional denial change
+for clients using tenant-admin credentials for provisioning, catalog deletion or
+maintenance: those clients must use the platform operator plane with `system`.
+Ordinary realm administration does not require that role. See the source
+repository's `docs/verification/system-api-inventory.md` for every endpoint and
+verification limits. These changes do not alter tokens, provider contracts or
+wire payloads.
 
 ==== Vocabulary from code
 

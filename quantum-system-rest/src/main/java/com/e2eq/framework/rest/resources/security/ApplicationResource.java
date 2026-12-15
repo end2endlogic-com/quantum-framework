@@ -6,6 +6,7 @@ import com.e2eq.framework.model.persistent.morphia.ApplicationRepo;
 import com.e2eq.framework.model.security.Application;
 import com.e2eq.framework.rest.core.BaseResource;
 import com.e2eq.framework.util.SecurityUtils;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -116,6 +117,7 @@ public class ApplicationResource extends BaseResource<Application, ApplicationRe
    }
 
    @Override
+   @RolesAllowed("system")
    public Response deleteByRefName(HttpHeaders headers, String refName) throws ReferentialIntegrityViolationException {
       if (explicitRealm(headers)) {
          return super.deleteByRefName(headers, refName);
@@ -125,5 +127,29 @@ public class ApplicationResource extends BaseResource<Application, ApplicationRe
 
    private static boolean explicitRealm(HttpHeaders headers) {
       return headers != null && headers.getHeaderString("X-Realm") != null;
+   }
+
+   /** Platform catalog deletion; scoped reads and updates remain policy-controlled. */
+   @Override
+   @RolesAllowed("system")
+   public Response delete(jakarta.ws.rs.core.HttpHeaders headers, String value)
+           throws com.e2eq.framework.exceptions.ReferentialIntegrityViolationException {
+      return super.delete(headers, value);
+   }
+
+   /** Platform catalog deletion; scoped reads and updates remain policy-controlled. */
+   @Override
+   @RolesAllowed("system")
+   public Response deleteByPathId(jakarta.ws.rs.core.HttpHeaders headers, String value)
+           throws com.e2eq.framework.exceptions.ReferentialIntegrityViolationException {
+      return super.deleteByPathId(headers, value);
+   }
+
+   /** Platform catalog deletion; scoped reads and updates remain policy-controlled. */
+   @Override
+   @RolesAllowed("system")
+   public Response deleteByPathRefName(jakarta.ws.rs.core.HttpHeaders headers, String value)
+           throws com.e2eq.framework.exceptions.ReferentialIntegrityViolationException {
+      return super.deleteByPathRefName(headers, value);
    }
 }
