@@ -23,7 +23,7 @@ How `SecurityFilter` builds the principal (`PrincipalContext`) for a verified to
 | Local credential (default)
 | Nothing set
 | Identity, plus the signed `realm`, `tenantId` and role (`groups`) claims
-| `PrincipalContextResolver` looks up the credential in the system realm and resolves roles through `IdentityRoleResolver`. Token roles count only in the realm the token was issued for; the signed tenant applies only while the request stays in that realm.
+| `PrincipalContextResolver` looks up the credential in the system realm and resolves roles through `IdentityRoleResolver`. Roles come from current credential, realm assignment and group records on every request, including unchanged-origin legacy tokens; the signed tenant applies only while the request stays in that realm.
 
 | Delegated claims
 | `quantum.auth.trust-token-claims=true` (default `false`)
@@ -38,7 +38,7 @@ How `SecurityFilter` builds the principal (`PrincipalContext`) for a verified to
 
 Identity-only tokens are being introduced in steps. In `1.4.3-SNAPSHOT`:
 
-* Step 1 is implemented. `PrincipalContextResolver` (`quantum-security-runtime`) is the single implementation of principal resolution. Its `IDENTITY` mode reads nothing from the token beyond the identity, resolves identity plus application to realm, tenant and roles, and refuses with typed codes (`PrincipalResolutionError`). Its `SIGNED_TOKEN_CLAIMS` mode is the local credential path above and behaves as before.
+* Step 1 is implemented. `PrincipalContextResolver` (`quantum-security-runtime`) is the single implementation of principal resolution. Its `IDENTITY` mode reads nothing from the token beyond the identity, resolves identity plus application to realm, tenant and roles, and refuses with typed codes (`PrincipalResolutionError`). Its `SIGNED_TOKEN_CLAIMS` mode retains legacy scope selection, but local roles are re-resolved from current records.
 * Step 2 is implemented and opt-in. With the remote principal source a receiving application asks Auth instead of reading claims.
 * Tokens issued by `quantum-jwt-provider` still carry `realm`, `tenantId`, `orgRefName`, `accountNum` and `groups` claims, and the default path still reads them. Retiring those claims is a later step that is not in this code. New code must not depend on them.
 
@@ -237,6 +237,13 @@ ordinary write payloads and use the dedicated endpoint for access configuration.
 The existing `superUser` response field is unchanged. This is an intentional input
 contract change; no role data or stored access fields are migrated automatically.
 Internal system/service credential bootstrap and issuance continue to use repositories.
+
+The REST realm override, application override and impersonation enable/disable
+operations require `system`. They modify arbitrary subjects' cross-realm or
+cross-application authority; a tenant `admin` must use a system operator for those
+changes. Paths and payloads are unchanged; tenant-admin calls now receive 403.
+Group authority uses canonical `dataDomain` org/tenant placement, never the legacy
+`ownerTenantId`. See xref:{doc-root}/user-guide/tenant-models.adoc#application-bindings[Application bindings].
 
 What the credential model represents
 
@@ -1274,3 +1281,13 @@ realm. The global application repository routes explicit-realm and default-realm
 reads and updates to its registry store. An unmigrated application data realm is
 therefore not consulted for these catalog operations; authorization still runs in
 the caller's policy context and an outdated identity store still fails closed.
+
+=== Local role revocation compatibility
+
+Locally resolved user tokens no longer retain roles that have been removed from
+credential, membership or group records. This applies to coarse role annotations
+and policy evaluation, including tokens used in their original application and realm.
+Clients that relied on signed-only grants must provision the stored grant through
+the supported membership or group APIs. No token wire shape or provider interface
+changes. Delegated trusted-claims and service-token paths retain their separate
+contracts; this correction does not establish their revocation behavior.

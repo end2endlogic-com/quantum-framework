@@ -29,11 +29,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class RolesAugmentorAppSessionTest {
 
     @Test
-    void unsetSessionApplicationKeepsTokenGroups() {
+    void unsetSessionApplicationResolvesStoredRoles() {
         RolesAugmentor augmentor = augmentor(null);
         SecurityIdentity augmented = augment(augmentor, Map.of("sub", "s1", "azp", "helixor-launchpad"));
-        assertEquals(Set.of("system", "editor", "user"), augmented.getRoles());
-        assertNull(PrincipalIdentityAttributes.rolesRealm(augmented), "no signed realm, no roles realm");
+        assertEquals(Set.of("di-editor", "user"), augmented.getRoles());
+        assertEquals("di-realm", PrincipalIdentityAttributes.rolesRealm(augmented));
     }
 
     @Test
@@ -152,13 +152,32 @@ class RolesAugmentorAppSessionTest {
     }
 
     @Test
-    void ownApplicationTokenInItsOwnRealmKeepsItsGroups() {
+    void ownApplicationTokenInItsOwnRealmResolvesStoredRoles() {
         RolesAugmentor augmentor = augmentor("decision-intelligence");
         augmentor.sessionRealm = Optional.of("helixor-code-D1");
         SecurityIdentity augmented = augment(augmentor,
                 Map.of("sub", "s1", "azp", "decision-intelligence", "realm", "helixor-code-D1"));
-        assertEquals(0, resolverCalls[0]);
-        assertEquals(Set.of("system", "editor", "user"), augmented.getRoles());
+        assertEquals(1, resolverCalls[0]);
+        assertEquals(Set.of("di-editor", "user"), augmented.getRoles());
+    }
+
+    @Test
+    void sameIdentityIsResolvedAgainAfterAuthorityChanges() {
+        RolesAugmentor augmentor = augmentor("decision-intelligence");
+        augmentor.sessionRealm = Optional.of("di-session-realm");
+        String[][] current = {new String[]{"admin"}};
+        augmentor.identityRoleResolver = new com.e2eq.framework.model.persistent.morphia.IdentityRoleResolver() {
+            @Override
+            public String[] resolveEffectiveRoles(SecurityIdentity identity, CredentialUserIdPassword credential,
+                                                  String authorityRealm, String effectiveRealm, String applicationId) {
+                return current[0];
+            }
+        };
+        var token = jwt(Map.of("sub", "s1", "azp", "decision-intelligence", "realm", "di-session-realm"), Set.of("admin"));
+        var identity = QuarkusSecurityIdentity.builder().setPrincipal(token).addRole("admin").build();
+        assertEquals(Set.of("admin", "user"), augmentor.augment(identity, null).await().indefinitely().getRoles());
+        current[0] = new String[]{"reader"};
+        assertEquals(Set.of("reader", "user"), augmentor.augment(identity, null).await().indefinitely().getRoles());
     }
 
     private static void headers(RolesAugmentor augmentor, String realm) {
@@ -169,11 +188,11 @@ class RolesAugmentorAppSessionTest {
     }
 
     @Test
-    void sessionApplicationsOwnTokenKeepsItsGroups() {
+    void sessionApplicationsOwnTokenResolvesStoredRoles() {
         RolesAugmentor augmentor = augmentor("decision-intelligence");
         augmentor.sessionRealm = Optional.empty();
         SecurityIdentity augmented = augment(augmentor, Map.of("sub", "s1", "azp", "decision-intelligence"));
-        assertEquals(Set.of("system", "editor", "user"), augmented.getRoles());
+        assertEquals(Set.of("di-editor", "user"), augmented.getRoles());
     }
 
     @Test

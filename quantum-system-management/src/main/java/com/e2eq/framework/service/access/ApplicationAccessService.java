@@ -1,6 +1,7 @@
 package com.e2eq.framework.service.access;
 
 import com.e2eq.framework.model.persistent.morphia.ApplicationAccessDirectory;
+import com.e2eq.framework.model.persistent.morphia.IdentityRoleResolver;
 import com.e2eq.framework.model.persistent.morphia.ApplicationInstallRepo;
 import com.e2eq.framework.model.persistent.morphia.ApplicationRepo;
 import com.e2eq.framework.model.persistent.morphia.UserAppRoleRepo;
@@ -132,6 +133,12 @@ public class ApplicationAccessService {
       }
 
       request.setId(existing.map(UserAppRole::getId).orElse(request.getId()));
+      // Never let the raised persistence scope or an untrusted payload choose row ownership.
+      var domain = existing.isPresent() ? existing.get().getDataDomain() : caller.getDataDomain();
+      if (domain == null) {
+         throw new ApplicationAccessException(Code.BINDING_INVALID, "binding requires a resolved DataDomain");
+      }
+      request.setDataDomain(domain);
       request.setGrantedBy(caller.getUserId());
       request.setGrantedAt(new Date());
       // Provenance is the server's: whatever the request says, the writer's authority decides.
@@ -140,6 +147,10 @@ public class ApplicationAccessService {
          request.setStatus(existing.map(UserAppRole::getStatus).orElse(UserAppRole.STATUS_ACTIVE));
       }
       request.setSuspendedBy(suspendedBy(request, existing.orElse(null), caller));
+      ResourceContext write = accessInviteService.requirePolicy(realm, "SECURITY", "USER_APP_ROLE",
+         existing.isPresent() ? "UPDATE" : "CREATE");
+      existing.ifPresent(current -> accessInviteService.enforcePolicyRow(write, current));
+      accessInviteService.enforcePolicyRow(write, request);
       UserAppRole saved = system(() -> request.getId() == null
          ? userAppRoleRepo.save(request)
          : userAppRoleRepo.upsertById(request));
@@ -455,19 +466,22 @@ public class ApplicationAccessService {
 
    /**
     * A group binding grants exactly the group's owner tenant (the caller's authority over it is
-    * then checked like any binding's). A group with no owner tenant may be bound by the platform only.
+    * then checked like any binding's). Only a group in the canonical system partition may be bound by the platform across tenants.
     */
    private void requireGroupBindable(UserAppRole request, Authority probe) {
       UserGroup group = system(() -> userGroupRepo.findByRefNameWithIgnoreRules(
             envConfigUtils.getSystemRealm(), request.groupRefName()))
          .orElseThrow(() -> new ApplicationAccessException(Code.BINDING_SUBJECT_INVALID,
             "group '" + request.getGroupRefName() + "' does not exist"));
-      String owner = group.getOwnerTenantId() == null || group.getOwnerTenantId().isBlank()
-         ? null : group.getOwnerTenantId().trim();
+      String owner = IdentityRoleResolver.canonicalGroupTenant(group);
       if (owner == null) {
+         throw new ApplicationAccessException(Code.BINDING_SUBJECT_INVALID,
+            "group '" + group.getRefName() + "' has no valid canonical tenant scope");
+      }
+      if (IdentityRoleResolver.platformOwned(group, envConfigUtils)) {
          if (probe != Authority.PLATFORM) {
             throw new ApplicationAccessException(Code.ROLE_NOT_GRANTABLE,
-               "group '" + group.getRefName() + "' has no owner tenant; only the platform may bind it");
+               "only the platform may bind a system-partition group");
          }
          return;
       }

@@ -19,10 +19,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * Token roles count only in the realm the principal source resolved them for
- * ({@link PrincipalIdentityAttributes#ROLES_REALM}), never a realm claim copied onto the identity.
- */
+/** Locally resolved identities use stored grants, never signed role provenance. */
 class IdentityRoleResolverRolesRealmTest {
 
     private static IdentityRoleResolver resolver() {
@@ -63,12 +60,28 @@ class IdentityRoleResolverRolesRealmTest {
     }
 
     @Test
-    void tokenRolesCountInTheResolvedRolesRealm() {
+    void storedIdentityNeverInheritsSignedRoles() {
         SecurityIdentity identity = identity(PrincipalIdentityAttributes.ROLES_REALM, "tenant-a");
         Set<String> inTenant = resolver().resolveRolesForIdentity("alice", "tenant-a", identity);
         Set<String> atHome = resolver().resolveRolesForIdentity("alice", "home-realm", identity);
-        assertTrue(inTenant.contains("token-role"), inTenant.toString());
+        assertFalse(inTenant.contains("token-role"), inTenant.toString());
         assertFalse(atHome.contains("token-role"), atHome.toString());
+    }
+
+    @Test
+    void unchangedSignInIdentityObservesMembershipRevocationAndRestoration() {
+        var resolver = resolver();
+        var credential = resolver.credentialRepo.findByUserId("alice", "system-com", true).orElseThrow();
+        var identity = QuarkusSecurityIdentity.builder().setPrincipal(() -> "alice").addRole("admin").build();
+        var membership = new com.e2eq.framework.model.security.UserRealmRole();
+        membership.setRoles(java.util.List.of("admin", "user"));
+        when(resolver.userRealmRoleRepo.findActiveAssignmentForRealmWithIgnoreRules("alice", "home-realm", "system-com"))
+                .thenReturn(Optional.of(membership));
+        assertTrue(java.util.List.of(resolver.resolveEffectiveRoles(identity, credential, "home-realm")).contains("admin"));
+        membership.setRoles(java.util.List.of("user"));
+        assertFalse(java.util.List.of(resolver.resolveEffectiveRoles(identity, credential, "home-realm")).contains("admin"));
+        membership.setRoles(java.util.List.of("admin", "user"));
+        assertTrue(java.util.List.of(resolver.resolveEffectiveRoles(identity, credential, "home-realm")).contains("admin"));
     }
 
     @Test

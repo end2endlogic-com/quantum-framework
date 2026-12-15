@@ -24,8 +24,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Realm-wide authority from groups comes only from groups stored in the system realm with no
- * {@code ownerTenantId}. A tenant-owned group, or a group in a tenant realm, is never realm wide.
+ * Platform authority requires canonical system org/tenant placement, not legacy ownership.
  */
 class IdentityRoleResolverPlatformGroupTest {
 
@@ -36,6 +35,8 @@ class IdentityRoleResolverPlatformGroupTest {
         UserGroup group = new UserGroup();
         group.setApplicationId(applicationId);
         group.setOwnerTenantId(ownerTenantId);
+        group.setDataDomain(new DataDomain(ownerTenantId == null || ownerTenantId.isBlank() ? "system-org" : "org",
+                "0", ownerTenantId == null || ownerTenantId.isBlank() ? "system-tenant" : ownerTenantId, 0, "writer"));
         group.setRoles(List.of(roles));
         return group;
     }
@@ -44,6 +45,8 @@ class IdentityRoleResolverPlatformGroupTest {
         IdentityRoleResolver resolver = new IdentityRoleResolver();
         resolver.envConfigUtils = mock(EnvConfigUtils.class);
         when(resolver.envConfigUtils.getSystemRealm()).thenReturn(SYSTEM);
+        when(resolver.envConfigUtils.getSystemOrgRefName()).thenReturn("system-org");
+        when(resolver.envConfigUtils.getSystemTenantId()).thenReturn("system-tenant");
         CredentialUserIdPassword credential = new CredentialUserIdPassword();
         credential.setUserId("issuer");
         credential.setSubject("issuer-subject");
@@ -88,7 +91,7 @@ class IdentityRoleResolverPlatformGroupTest {
     @Test
     void aTenantOwnedGroupInTheSystemRealmIsNotRealmWide() {
         // Round-5 review: a tenant admin's group saved without X-Realm is stored in the system realm,
-        // owned by its tenant (Auth sets ownerTenantId). It grants within that tenant only.
+        // owned by its tenant (DataDomain is canonical). It grants within that tenant only.
         IdentityRoleResolver resolver = resolver(
                 List.of(group("*", "tenant-a", "admin"), group("*", "null", "admin")), List.of());
         assertTrue(resolver.platformGroupRoles("issuer", POOLED, "helixor-code").isEmpty());
@@ -141,5 +144,43 @@ class IdentityRoleResolverPlatformGroupTest {
         assertEquals(Set.of(home), Set.of(resolver.withSessionTenantGroups(home, issuer, POOLED, null, "t")));
         assertEquals(Set.of(home), Set.of(resolver.withSessionTenantGroups(home, null, POOLED, null, "tenant-a")),
                 "without a local credential the provider's roles stand");
+    }
+
+    @Test
+    void legacyOwnerEditsNeverWidenCanonicalTenantAuthority() {
+        UserGroup tenant = group("*", "t", "admin");
+        IdentityRoleResolver resolver = resolver(List.of(tenant), List.of());
+        for (String legacy : new String[]{null, "", " ", "system-tenant", "tenant-b"}) {
+            tenant.setOwnerTenantId(legacy);
+            assertTrue(resolver.platformGroupRoles("issuer", POOLED, null).isEmpty());
+            assertTrue(resolver.resolveRoleSources("issuer", POOLED, null, null).containsKey("admin"));
+            org.junit.jupiter.api.Assertions.assertFalse(resolver.grantsInSessionTenant(tenant, "tenant-b"));
+        }
+    }
+
+    @Test
+    void invalidCanonicalScopeNeverGrantsEvenWithBlankLegacyOwner() {
+        UserGroup group = group("*", null, "admin");
+        IdentityRoleResolver resolver = resolver(List.of(group), List.of());
+        for (DataDomain domain : new DataDomain[]{null, new DataDomain(),
+                new DataDomain("", "0", "t", 0, "writer"),
+                new DataDomain("org", "0", "*", 0, "writer"),
+                new DataDomain("org", "0", " ", 0, "writer")}) {
+            group.setDataDomain(domain);
+            assertTrue(resolver.platformGroupRoles("issuer", POOLED, null).isEmpty());
+            org.junit.jupiter.api.Assertions.assertFalse(resolver.grantsInSessionTenant(group, "t"));
+            org.junit.jupiter.api.Assertions.assertFalse(resolver.resolveRoleSources("issuer", POOLED, null, null).containsKey("admin"));
+        }
+    }
+
+    @Test
+    void platformRequiresBothSystemOrgAndTenantAndIgnoresLegacyOwner() {
+        UserGroup group = group("*", null, "admin");
+        group.setOwnerTenantId("misleading-tenant");
+        IdentityRoleResolver resolver = resolver(List.of(group), List.of());
+        assertEquals(Set.of("admin"), resolver.platformGroupRoles("issuer", POOLED, null));
+        group.getDataDomain().setOrgRefName("tenant-org");
+        assertTrue(resolver.platformGroupRoles("issuer", POOLED, null).isEmpty());
+        org.junit.jupiter.api.Assertions.assertFalse(resolver.grantsInSessionTenant(group, "t"));
     }
 }

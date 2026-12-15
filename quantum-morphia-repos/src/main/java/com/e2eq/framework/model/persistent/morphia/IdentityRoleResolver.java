@@ -17,7 +17,7 @@ import java.util.*;
 /**
  * Centralized logic to resolve effective roles for a given identity (userId or role).
  * - If a userId is provided and a credential exists, the result includes:
- *   - roles from the access token (SecurityIdentity)
+ *   - current realm assignment roles (signed token roles are not authority)
  *   - roles stored on the credential document
  *   - roles from any UserGroup memberships of the associated UserProfile
  * - If a role is provided (no credential), no expansion is performed.
@@ -96,8 +96,8 @@ public class IdentityRoleResolver {
     }
 
     /**
-     * Resolve roles for an effective realm while keeping token and flat credential
-     * authorities bound to the realm in which they were issued.
+     * Resolve current stored roles for an effective realm. The authorityRealm argument
+     * remains for source and binary compatibility; signed roles cannot restore local grants.
      */
     public String[] resolveEffectiveRoles(SecurityIdentity identity,
                                           CredentialUserIdPassword credential,
@@ -118,7 +118,7 @@ public class IdentityRoleResolver {
     /**
      * As {@link #resolveEffectiveRoles(SecurityIdentity, CredentialUserIdPassword, String, String, String)},
      * counting a tenant-owned group only when {@code sessionTenantId} owns it (the other overloads use the
-     * identity's home tenant). A group no tenant owns counts as before.
+     * identity's home tenant). Canonical system-partition groups count across tenants.
      */
     public String[] resolveEffectiveRoles(SecurityIdentity identity,
                                           CredentialUserIdPassword credential,
@@ -128,14 +128,9 @@ public class IdentityRoleResolver {
                                           String sessionTenantId) {
         String targetRealm = requireRealm(effectiveRealm);
         LinkedHashMap<String, EnumSet<RoleSource>> provenance = new LinkedHashMap<>();
-        // A token's role claims include the UserRealmRole roles of the realm it was issued for.
-        // They are honored only in that realm: after a realm switch (X-Realm) the target realm's
-        // own assignment supplies realm roles (REALM below) and the credential supplies the flat
-        // roles, which apply in every realm by design (CREDENTIAL below). Without a credential
-        // there is nothing to re-derive from, so the token's roles stand; with a credential but no
-        // known authority realm they are not honored (fail closed).
-        boolean tokenRolesApply = credential == null || sameRealm(authorityRealm, targetRealm);
-        if (identity != null && tokenRolesApply) {
+        // A locally resolved identity takes authority from current records on every request.
+        // Signed roles must not resurrect a revoked realm or group grant.
+        if (identity != null && credential == null) {
             addRoles(provenance, identity.getRoles(), RoleSource.TOKEN);
         }
         if (credential != null) {
@@ -211,15 +206,9 @@ public class IdentityRoleResolver {
         String targetRealm = requireRealm(realm);
         String systemRealm = envConfigUtils.getSystemRealm();
         Optional<CredentialUserIdPassword> credential = credentialRepo.findByUserId(identity, systemRealm, true);
-        // The realm the identity's roles were resolved for, as its principal source recorded it.
-        // Unknown provenance is never guessed (e.g. from the credential's home realm): the
-        // identity's roles then do not count where a credential exists, which still contributes
-        // its own, realm-assignment and group roles below.
-        String authorityRealm = identityRealm(securityIdentity);
-
-        // Token roles are honored only in the realm the token was issued for (see resolveEffectiveRoles).
+        // Only identities without a local credential retain the legacy delegated-role path.
         if (currentIdentityMatches(identity, securityIdentity)
-            && (credential.isEmpty() || sameRealm(authorityRealm, targetRealm))) {
+            && credential.isEmpty()) {
             addRoles(out, securityIdentity.getRoles(), RoleSource.TOKEN);
         }
 
@@ -241,14 +230,9 @@ public class IdentityRoleResolver {
     }
 
     /**
-     * The roles {@code identity} holds through platform user groups: groups stored in the system
-     * realm, with no {@code ownerTenantId}, that apply to {@code applicationId}. Both conditions are
-     * needed. The system realm also holds tenant-owned groups (a tenant administrator's group saved
-     * without {@code X-Realm} lands there, and Launchpad organization administrators are homed
-     * there); Auth sets such a group's {@code ownerTenantId} to its writer's tenant, so a blank owner
-     * there means a platform principal wrote it. A group in any other realm is left out whatever
-     * its owner field says. {@code realm} is the realm the authority is asked for; it is validated
-     * but does not widen the lookup. The same group lookup as {@link #resolveRoleSources}.
+     * Roles from groups in the system identity store whose canonical DataDomain belongs to the
+     * configured system org and tenant. Storage in that realm alone is not platform authority:
+     * tenant groups live there too. Legacy ownerTenantId never determines authority.
      */
     public java.util.Set<String> platformGroupRoles(String identity, String realm, String applicationId) {
         requireRealm(realm);
@@ -272,12 +256,27 @@ public class IdentityRoleResolver {
         }
     }
 
-    /**
-     * A group no tenant owns: its {@code ownerTenantId} is unset or empty after {@link String#trim()}
-     * (the blank Auth's writers use). Any other value, a Unicode space included, is an owner.
-     */
-    static boolean platformOwned(UserGroup group) {
-        return group.getOwnerTenantId() == null || group.getOwnerTenantId().trim().isEmpty();
+    private boolean platformOwned(UserGroup group) {
+        return platformOwned(group, envConfigUtils);
+    }
+
+    /** Shared by direct role resolution and application binding admission. */
+    public static boolean platformOwned(UserGroup group, EnvConfigUtils env) {
+        String tenant = canonicalGroupTenant(group);
+        return tenant != null && tenant.equals(env.getSystemTenantId())
+                && group.getDataDomain().getOrgRefName().equals(env.getSystemOrgRefName());
+    }
+
+    /** Canonical tenant, or null for a missing/invalid org or tenant; never use legacy ownership. */
+    public static String canonicalGroupTenant(UserGroup group) {
+        if (group == null || group.getDataDomain() == null) return null;
+        String org = group.getDataDomain().getOrgRefName();
+        String tenant = group.getDataDomain().getTenantId();
+        return concreteScope(org) && concreteScope(tenant) ? tenant : null;
+    }
+
+    private static boolean concreteScope(String value) {
+        return value != null && !value.isBlank() && value.equals(value.trim()) && !value.contains("*");
     }
 
     private List<UserGroup> groupsOf(CredentialUserIdPassword credential, String groupRealm) {
@@ -311,10 +310,7 @@ public class IdentityRoleResolver {
             return;
         }
         for (UserGroup group : groups) {
-            // A group no tenant owns grants its members as before. A tenant-owned group grants only in a
-            // session of its owner tenant: another tenant's administrator naming this identity in a group
-            // must not raise its roles where it acts. Platform (realm-wide) authority is decided
-            // separately, by platformGroupRoles, which counts only ownerless system-realm groups.
+            // Identity-store placement does not widen a tenant group's canonical authority.
             if (group != null && groupAppliesToApplication(group, applicationId)
                     && grantsInSessionTenant(group, sessionTenantId)) {
                 addRoles(target, group.getRoles(), RoleSource.USERGROUP);
@@ -322,12 +318,13 @@ public class IdentityRoleResolver {
         }
     }
 
-    /** A group no tenant owns, or one {@code sessionTenantId} owns. */
-    static boolean grantsInSessionTenant(UserGroup group, String sessionTenantId) {
+    /** A system-partition group, or a valid group in the selected canonical tenant. */
+    boolean grantsInSessionTenant(UserGroup group, String sessionTenantId) {
         if (platformOwned(group)) {
             return true;
         }
-        return sessionTenantId != null && group.getOwnerTenantId().trim().equals(sessionTenantId.trim());
+        String tenant = canonicalGroupTenant(group);
+        return tenant != null && sessionTenantId != null && tenant.equals(sessionTenantId.trim());
     }
 
     /** The tenant the identity is homed in: its credential's {@code domainContext.tenantId}. */
@@ -343,8 +340,7 @@ public class IdentityRoleResolver {
      * {@code roles}, resolved for the identity's home tenant, adjusted to the tenant the session
      * selected: the roles only groups its home tenant owns gave are dropped, and the roles of groups
      * {@code sessionTenantId} owns are added. Unchanged when no tenant was selected or the home tenant
-     * was. A role another source also gives (the credential, the realm assignment, a group no tenant
-     * owns, a group the selected tenant owns) is kept. Under a remote directory the roles came from Auth,
+     * was. A role another source also gives (the credential, the realm assignment, a system-partition group, a group the selected tenant owns) is kept. Under a remote directory the roles came from Auth,
      * which applied this rule for the selected tenant, so they are returned unchanged and no local store is read;
      * likewise without a local credential (roles supplied by a claims provider).
      */
@@ -377,9 +373,9 @@ public class IdentityRoleResolver {
             }
             if (platformOwned(group)) {
                 addAll(kept, group.getRoles());
-            } else if (group.getOwnerTenantId().trim().equals(session)) {
+            } else if (session.equals(canonicalGroupTenant(group))) {
                 addAll(added, group.getRoles());
-            } else if (home != null && group.getOwnerTenantId().trim().equals(home)) {
+            } else if (home != null && home.equals(canonicalGroupTenant(group))) {
                 addAll(homeOnly, group.getRoles());
             }
         }

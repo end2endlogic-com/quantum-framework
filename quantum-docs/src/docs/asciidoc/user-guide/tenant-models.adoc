@@ -769,7 +769,12 @@ every save, and `upsertById` writes under a caller-supplied id.
 |Unchanged: realm membership (tenants, status, sponsor) and realm-wide roles.
 |===
 
-`UserGroup` gains an optional `ownerTenantId`: the tenant that owns the group.
+`UserGroup.dataDomain` is the canonical group scope. `ownerTenantId` remains a
+legacy metadata field and does not grant authority. Groups grant only in their
+canonical tenant, except groups in the configured system org and system tenant,
+which may grant across tenants. Missing or invalid canonical scope grants nothing;
+a blank legacy owner never promotes a group to platform authority. Historical
+records must have valid canonical placement; there is no legacy-owner fallback.
 
 Both repositories write only through `save` and their `upsertById`: every
 persisted field is server-owned, so field-pair and bulk updates refuse, and
@@ -842,9 +847,16 @@ The server, not the request, decides:
 * A user binding needs the subject to hold an active `UserRealmRole` in the
   realm at write time, in every realm type; strangers, invited and suspended
   members are refused with `BINDING_SUBJECT_INVALID`.
-* A group binding grants exactly the group's `ownerTenantId`, and the caller
-  needs authority over that tenant. A group with no owner tenant is bound by
-  the platform only.
+* A group binding grants exactly the group's canonical `dataDomain.tenantId`,
+  and the caller needs authority over that tenant. Only the platform may bind
+  a group in the configured system org and system tenant across tenants.
+  Missing or invalid canonical scope is refused with `BINDING_SUBJECT_INVALID`.
+* A new binding keeps the resolved caller's full `dataDomain`, including for a
+  platform-created or multi-tenant binding. Replacement preserves the stored
+  `dataDomain`. Request payloads cannot move a binding between partitions.
+  Caller policy checks both the stored row and replacement before persistence;
+  listing remains governed by row filters. Existing incorrectly partitioned rows
+  require an explicitly authorized repair; replacing them does not migrate them.
 
 `GET list` shows a non-platform administrator only the tenants it administers on
 each row; a default tenant outside them is cleared.

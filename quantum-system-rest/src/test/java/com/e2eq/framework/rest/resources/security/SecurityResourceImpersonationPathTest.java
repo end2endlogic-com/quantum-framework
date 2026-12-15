@@ -42,4 +42,15 @@ class SecurityResourceImpersonationPathTest {
             }
         }
     }
+
+    @Test
+    void arbitrarySubjectAuthoritySettersRequireSystem() {
+        for (String name : java.util.List.of("enableRealmOverride", "disableRealmOverride",
+                "enableApplicationOverride", "disableApplicationOverride", "enableImpersonation", "disableImpersonation")) {
+            Method method = Arrays.stream(SecurityResource.class.getDeclaredMethods())
+                    .filter(m -> m.getName().equals(name)).findFirst().orElseThrow();
+            org.junit.jupiter.api.Assertions.assertArrayEquals(new String[]{"system"},
+                    method.getAnnotation(jakarta.annotation.security.RolesAllowed.class).value(), name);
+        }
+    }
 }

@@ -218,3 +218,8 @@ selects storage ownership from the resource's model/mapping; it never rewrites
 the admitted principal. `RealmSetupRequestFilter` does not initialize an app
 realm for these identity-only requests. Other resources keep their app schema
 checks, and an outdated identity store still fails closed.
+
+Local user role augmentation re-resolves stored authority on every request even
+without a configured application session and for unchanged-origin legacy tokens.
+It replaces signed roles so a revoked local membership cannot retain a coarse
+role gate. Delegated trusted-claims and service-token paths are unchanged.
