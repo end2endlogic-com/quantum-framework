@@ -59,6 +59,8 @@ public class CredentialsResource extends BaseResource<CredentialUserIdPassword, 
 
     @Path("changePassword")
     @POST
+    // Decided as its own action so the built-in "user can change their own password" rule applies.
+    @com.e2eq.framework.annotations.FunctionalAction("changePassword") // = security.runtime.RuleContext.USER_CHANGE_PASSWORD_ACTION
     @Produces(MediaType.APPLICATION_JSON)
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Change a user's password")

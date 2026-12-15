@@ -726,6 +726,8 @@ public class RuleContext {
        Rule r = tenantAdminbuilder.build();
        this.addRule(header, r);
 
+       addUserChangesOwnPasswordRule(body);
+
        addAnonymousApplicationRegistrationRule("view");
        addAnonymousApplicationRegistrationRule("create");
        addAnonymousAuthenticationRule();
@@ -734,6 +736,34 @@ public class RuleContext {
        addTenantInviteIdentityRule();
 
     }
+
+    /**
+     * A person with the {@code user} role may change their own password and nobody else's. This is the
+     * self-service part of the built-in user defaults removed in 00af31e7, scoped to the one action:
+     * the credential must be the caller's own ({@code userId:${principalId}}). The endpoint also refuses
+     * a non-admin naming another userId.
+     */
+    private void addUserChangesOwnPasswordRule(SecurityURIBody body) {
+        SecurityURIHeader header = new SecurityURIHeader.Builder()
+                .withIdentity("user")
+                .withArea("security")
+                .withFunctionalDomain("credential_userid_password")
+                .withAction(USER_CHANGE_PASSWORD_ACTION)
+                .build();
+        Rule rule = new Rule.Builder()
+                .withName("user can change their own password")
+                .withDescription("A user may change the password of their own credential only.")
+                .withSecurityURI(new SecurityURI(header, body))
+                .withAndFilterString("userId:${principalId}")
+                .withEffect(RuleEffect.ALLOW)
+                .withPriority(0)
+                .withFinalRule(true)
+                .build();
+        this.addRule(header, rule);
+    }
+
+    /** The action {@code POST /user/credentials/changePassword} is decided as. */
+    public static final String USER_CHANGE_PASSWORD_ACTION = "changePassword";
 
     /** The role a tenant's invite identity holds (see TenantInviteIdentities in quantum-system-management). */
     public static final String TENANT_INVITE_ROLE = "tenant-invite";
