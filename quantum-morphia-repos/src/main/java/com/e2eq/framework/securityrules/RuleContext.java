@@ -689,6 +689,26 @@ public class RuleContext {
                 .build();
         this.addRule(migrationHeader, systemMigrationRule);
 
+        // /admin/seeds admits only the system role (#250); without this rule its policy
+        // check had no grant for any caller once admin's wildcard no longer reached it.
+        SecurityURIHeader seedHeader = new SecurityURIHeader.Builder()
+                .withIdentity("system")
+                .withArea("seed")
+                .withFunctionalDomain("*")
+                .withAction("*")
+                .build();
+        SecurityURI seedUri = new SecurityURI(seedHeader, migrationBody);
+
+        Rule systemSeedRule = new Rule.Builder()
+                .withName("SysRoleAnyActionSeed")
+                .withDescription("system role can administer seed packs during realm provisioning")
+                .withSecurityURI(seedUri)
+                .withEffect(RuleEffect.ALLOW)
+                .withPriority(-100)
+                .withFinalRule(true)
+                .build();
+        this.addRule(seedHeader, systemSeedRule);
+
         //-----------------------
        // Now lets add a tenant admin id
 
