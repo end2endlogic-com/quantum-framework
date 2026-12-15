@@ -47,8 +47,10 @@ public class SecureResourceTest {
     @Test
     public void deletedCredentialRejectsTheSameUnexpiredToken() throws Exception {
         String userId = "deleted-token-" + java.util.UUID.randomUUID() + "@example.test";
-        var principal = testUtils.getTestPrincipalContext(testUtils.getSystemUserId(), new String[]{"system"});
+        // Same fixture as testSecuredEndpoints: the built-in admin rule over the test tenant.
+        var principal = testUtils.getTestPrincipalContext(testUtils.getSystemUserId(), new String[]{"admin", "user"});
         var resource = testUtils.getResourceContext(testUtils.getArea(), "userProfile", "update");
+        ruleContext.initDefaultRules("security", "userProfile", testUtils.getTestUserId());
         String token;
         try {
             try (var session = new SecuritySession(principal, resource)) {
