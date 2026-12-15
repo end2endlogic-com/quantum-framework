@@ -889,7 +889,19 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
             group.setRefName(refName);
             group.setDisplayName(refName);
             group.setOwnerTenantId(ownerTenant);
-            group.setDataDomain(securityUtils.getSystemDataDomain());
+            // Ownership is the group's dataDomain (the legacy ownerTenantId is not read): a
+            // tenant group carries that tenant; an ownerless group stays in the system partition.
+            if (ownerTenant == null) {
+                group.setDataDomain(securityUtils.getSystemDataDomain());
+                return userGroupRepo.save(envConfigUtils.getSystemRealm(), group);
+            }
+            try {
+                var domain = securityUtils.getSystemDataDomain().clone();
+                domain.setTenantId(ownerTenant);
+                group.setDataDomain(domain);
+            } catch (CloneNotSupportedException e) {
+                throw new IllegalStateException(e);
+            }
             return userGroupRepo.save(envConfigUtils.getSystemRealm(), group);
         });
         return refName;
