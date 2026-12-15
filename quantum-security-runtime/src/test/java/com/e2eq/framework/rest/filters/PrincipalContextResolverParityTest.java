@@ -169,7 +169,9 @@ class PrincipalContextResolverParityTest {
     void rolesAreResolvedForTheReceivingApplication() {
         world.resolver().resolve(world.identity("alice@acme").realm("acme-D2").build());
         viaFilter("alice@acme", Map.of("X-Realm", "acme-D2"));
-        assertEquals(List.of(PrincipalFixture.APP, PrincipalFixture.APP), world.roleApplications);
+        assertFalse(world.roleApplications.isEmpty());
+        assertTrue(world.roleApplications.stream().allMatch(PrincipalFixture.APP::equals),
+                "Base construction and target-membership refresh must retain the receiving application");
     }
 
     @Test

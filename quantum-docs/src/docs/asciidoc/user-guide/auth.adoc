@@ -848,6 +848,8 @@ The override needs authority, and the header alone grants nothing:
 
 A refused override answers 403. On success the `PrincipalContext` is rebuilt with the target realm's `DomainContext` (the caller's userId stays the `ownerId`). During impersonation the realm switch is not applied.
 
+At the shared realm-switch boundary, an active target `UserRealmRole` (including a legacy null status) replaces incoming roles with roles resolved for that realm. Embedded callers use `IdentityRoleResolver`; trusted-claims callers use the authoritative membership directory. Missing or inactive target memberships retain the incoming roles at this boundary. Same-realm, impersonation and service-scope contexts retain their existing behavior; membership does not bypass realm or application admission. The original data domain is retained for audit.
+
 Legitimate uses are operator tooling and service tokens: an identity-agnostic service token has no realm of its own, so it names the realm (and tenant) it works in.
 
 [source,bash]
