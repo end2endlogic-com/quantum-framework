@@ -129,7 +129,7 @@ A role is only a name. It grants nothing by itself: what a role may do comes fro
 | The role, plus a property of the person resolved per request (the booking, territory or account they are tied to)
 
 | What you author
-| A role string on the person's record, and one broad rule per role (several roles may share a policy)
+| A role string on the person's record, and one policy per application holding one broad rule per role; each rule names its role in its security header identity
 | The same, plus a `PrincipalContextPropertiesResolver` (or `AccessListResolver`) and a rule filter that references its value
 
 | Typical use
@@ -153,24 +153,18 @@ Two steps.
 * The user's `UserRealmRole` for a realm: the role holds in that realm only.
 * A `UserGroup` the user's profile belongs to: everyone in the group gets the role.
 
-. *Write one broad rule per role.* One policy can hold rules for several roles, each rule naming its own identity; use `principalId: "*"` for such a policy. Separate policies per role also remain supported. The rule names the role as its identity, the application's area, every functional domain and every action, and keeps reads to the caller's tenant:
+. *Write one policy per application, holding one broad rule per role.* Each rule names its role in its security header `identity`. A concrete `principalId` is an optional shortcut for a single-identity policy: rules without a header identity inherit it. For a multi-role policy, store `principalId: "*"` (the persisted field is required) and name the role explicitly in every rule header. Separate single-identity policies remain supported, but are not required for different roles.
++
+The ORDERS application below keeps operations and viewer rules in one policy. Operations covers every action; the read-only viewer needs separate VIEW and LIST rules because it must not write. Both roles keep reads to the caller's tenant:
 +
 [source,json]
 ----
-{"refName":"ORDERS_OPERATIONS_POLICY","principalId":"orders-operations","principalType":"ROLE","applicationId":"orders","realmRefName":"*",
- "rules":[{"name":"orders-operations-all",
+{"refName":"ORDERS_POLICY","principalId":"*","principalType":"ROLE","applicationId":"orders","realmRefName":"*",
+ "rules":[
+  {"name":"orders-operations-all",
    "securityURI":{"header":{"identity":"orders-operations","area":"ORDERS","functionalDomain":"*","action":"*"},
      "body":{"realm":"*","orgRefName":"*","accountNumber":"*","tenantId":"*","ownerId":"*","dataSegment":"*","resourceId":"*"}},
-   "andFilterString":"dataDomain.tenantId:${pTenantId}",
-   "effect":"ALLOW","priority":50,"finalRule":false}]}
-----
-
-That is the whole setup. A read-only role is the same rule with a narrower action, one rule per action it needs:
-
-[source,json]
-----
-{"refName":"ORDERS_VIEWER_POLICY","principalId":"orders-viewer","principalType":"ROLE","applicationId":"orders","realmRefName":"*",
- "rules":[
+   "andFilterString":"dataDomain.tenantId:${pTenantId}","effect":"ALLOW","priority":50,"finalRule":false},
   {"name":"orders-viewer-view","securityURI":{"header":{"identity":"orders-viewer","area":"ORDERS","functionalDomain":"*","action":"VIEW"},
      "body":{"realm":"*","orgRefName":"*","accountNumber":"*","tenantId":"*","ownerId":"*","dataSegment":"*","resourceId":"*"}},
    "andFilterString":"dataDomain.tenantId:${pTenantId}","effect":"ALLOW","priority":50,"finalRule":false},
@@ -181,7 +175,7 @@ That is the whole setup. A read-only role is the same rule with a narrower actio
 
 Rules of thumb:
 
-* One role per kind of person, and one broad rule per role. Do not split a role into one rule per action unless a product requirement says the role must not do something. When something is refused, add it to the existing role rather than adding a new role or rule.
+* One role per kind of person; one policy per application holding one broad rule per role, with the role in each rule's security header identity. Do not split a role into one rule per action unless a product requirement says the role must not do something. When something is refused, add it to the existing role rather than adding a new role or rule.
 * Do not end a role with a catch-all `DENY`. A final DENY in one role can cancel another role's ALLOW (see <<permission-priorities>>).
 * Give a person the one role that describes them. Filters of overlapping roles are combined with AND (see <<multiple-matching-rulebases>>), so a second, narrower role takes access away rather than adding it. Do not work around that with negative priorities: move the person to the right role.
 * A copy of a role under a new name is a second role to keep in step. Assign the existing role instead, or rename it.
@@ -2326,7 +2320,7 @@ curl -X DELETE \
 === How changes affect rule bases and enforcement
 
 - Persistence vs. in-memory rules:
-  - PolicyResource updates the persistent store of policies (one policy per principalId or role with a list of rules).
+  - PolicyResource updates the persistent store of policies. Author one policy per application holding one broad rule per role, with each role named in its rule's security header identity. A concrete `principalId` is an optional single-identity shortcut; multi-role policies use `principalId: "*"`.
   - RuleContext is the in-memory evaluator used by repositories and resources to enforce permissions. It matches SecurityURIHeader/Body, orders rules by priority, and applies effects and filters.
 
 - Making persisted policy changes effective:
@@ -2339,7 +2333,7 @@ curl -X DELETE \
 - Evaluation semantics (recap):
   - Rules are sorted by ascending priority; the first decisive rule sets the outcome. finalRule=true stops further processing.
   - andFilterString/orFilterString contribute repository filters through RuleContext.getFilters(), constraining result sets and write scopes.
-  - principalId can be a concrete userId or a role; RuleContext considers both the principal and all associated roles.
+  - Each rule's security header identity selects its user or role; RuleContext considers the principal and all associated roles. A concrete `principalId` supplies the identity only when a rule omits it. Sharing a policy does not grant a caller the other roles' rules.
 
 - Safe rollout:
   - Create new policies with a higher numeric priority (lower precedence) first, test with GET /schema and dry-run queries.

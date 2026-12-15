@@ -787,3 +787,9 @@ tests, and the blocked Mongo check with its exact rerun command.
 See [Round 11-X verification](round-11-x.md) for query-local Morphia validation,
 multi-role cache parity, anonymous login admission, tests and the exact external
 Mongo/HTTP rerun. This supersedes Round 11-W.
+
+## Round 11-Y follow-up
+
+See [Round 11-Y verification](round-11-y.md) for the one-policy-per-application
+ORDERS example, `MultiRolePolicyLookupTest`, local verification limitations and
+exact Mongo/HTTP rerun commands.
