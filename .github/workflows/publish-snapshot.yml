@@ -10,16 +10,16 @@ permissions:
 
 # Keep queued pushes instead of replacing the previous pending publication.
 concurrency:
-  group: framework-snapshot-1.4.3
+  group: framework-snapshot-1.4.3-hosted
   cancel-in-progress: false
   queue: max
 
 jobs:
   snapshot:
     if: github.ref == 'refs/heads/1.4.3-SNAPSHOT'
-    # Public repositories use the hosted default unless their configured
-    # runner group explicitly permits public-repository jobs.
-    runs-on: ${{ fromJSON(vars.QUANTUM_LINUX_RUNNER || '"ubuntu-24.04"') }}
+    # This repository is public, so it runs on a GitHub-hosted runner only:
+    # self-hosted runners must not take public-repository jobs.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       MONGO_CONTAINER: quantum-ci-${{ github.repository_id }}-${{ github.run_id }}-${{ github.run_attempt }}
