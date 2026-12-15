@@ -428,6 +428,7 @@ public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealm
           request == null ? null : request.getAuthorizedTenantIds());
       String tenantPattern = trimToNull(
           request == null ? null : request.getAuthorizedTenantRegEx());
+      com.e2eq.framework.rest.core.DedicatedSecurityInputs.tenantScope(membershipOp.get(), tenants, tenantPattern);
       if (tenantPattern != null && !"*".equals(tenantPattern)) {
          try {
             java.util.regex.Pattern.compile(tenantPattern, java.util.regex.Pattern.CASE_INSENSITIVE);

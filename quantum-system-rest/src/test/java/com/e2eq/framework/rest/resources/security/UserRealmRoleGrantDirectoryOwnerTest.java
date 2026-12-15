@@ -83,6 +83,32 @@ class UserRealmRoleGrantDirectoryOwnerTest {
         assertEquals("REJECTED", ((RestError) gateway.getEntity()).getReasonMessage());
     }
 
+    @Test
+    void tenantGrantRefusesWideningBeforeMutatingOrWritingTheStoredAssignment() {
+        var stored = assignment();
+        stored.setDataDomain(new com.e2eq.framework.model.persistent.base.DataDomain("org", "account", "A", 0, "pat"));
+        stored.setAuthorizedTenantIds(List.of("A"));
+        var owner = new RecordingMembershipService(stored, null, null);
+        var caller = new com.e2eq.framework.model.securityrules.PrincipalContext.Builder().withUserId("pat")
+                .withDefaultRealm("acme-com").withScope("AUTHENTICATED").withDataDomain(stored.getDataDomain())
+                .withRoles(new String[]{"admin"}).build();
+        var context = new com.e2eq.framework.model.securityrules.ResourceContext.Builder().withArea("SECURITY")
+                .withFunctionalDomain("USER_REALM_ROLE").withAction("UPDATE").build();
+        try (var scope = com.e2eq.framework.model.securityrules.SecurityCallScope.open(caller, context)) {
+            var request = new com.e2eq.framework.rest.models.TenantGrantRequest();
+            request.setAuthorizedTenantIds(List.of("A", "B"));
+            var error = org.junit.jupiter.api.Assertions.assertThrows(com.e2eq.framework.rest.core.DedicatedSecurityInputs.Rejected.class,
+                    () -> resource(owner).setTenantGrant("pat", "acme-com", request));
+            assertTrue(error.getResponse().getEntity().toString().contains("TENANT_SCOPE_DEDICATED_ENDPOINT"));
+            request.setAuthorizedTenantIds(List.of("A")); request.setAuthorizedTenantRegEx("*");
+            org.junit.jupiter.api.Assertions.assertThrows(com.e2eq.framework.rest.core.DedicatedSecurityInputs.Rejected.class,
+                    () -> resource(owner).setTenantGrant("pat", "acme-com", request));
+            assertEquals(List.of("A"), stored.getAuthorizedTenantIds());
+            assertNull(stored.getAuthorizedTenantRegEx());
+            assertTrue(owner.written.isEmpty());
+        }
+    }
+
     /**
      * What the client receives: the endpoint's response, or the response the application's
      * ControlPlaneException mapper gives for the failure it threw.

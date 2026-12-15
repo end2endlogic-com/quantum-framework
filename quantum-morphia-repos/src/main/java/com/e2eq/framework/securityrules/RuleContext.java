@@ -701,6 +701,13 @@ public class RuleContext {
                                  .withDataSegment("*")      // any datasegement
                                  .build();
 
+       // The seed-independent issuance floor precedes the tenant wildcard (0).
+       // Superuser realm policy (-3) and system (-100) retain their authority.
+       addIssuanceDeny(body, "admin", "ISSUE_DELEGATING", -2);
+       // External membership must not inherit issuance through any other role.
+       addIssuanceDeny(body, "external", "ISSUE_APPLICATION", -101);
+       addIssuanceDeny(body, "external", "ISSUE_DELEGATING", -101);
+
        // **** Tenant Admin ***
         header = new SecurityURIHeader.Builder()
                 .withIdentity("admin")         // with the role "admin"
@@ -735,6 +742,14 @@ public class RuleContext {
        addApplicationServiceInstallRule("uninstall");
        addTenantInviteIdentityRule();
 
+    }
+
+    private void addIssuanceDeny(SecurityURIBody body, String role, String action, int priority) {
+        SecurityURIHeader header = new SecurityURIHeader.Builder().withIdentity(role)
+                .withArea("SECURITY").withFunctionalDomain("CREDENTIAL_USERID_PASSWORD").withAction(action).build();
+        addRule(header, new Rule.Builder().withName("Built-in " + role + " denies " + action)
+                .withSecurityURI(new SecurityURI(header, body)).withEffect(RuleEffect.DENY)
+                .withPriority(priority).withFinalRule(true).build());
     }
 
     /**

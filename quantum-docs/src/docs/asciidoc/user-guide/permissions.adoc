@@ -3193,3 +3193,22 @@ create an invite, reserve a duplicate key, or guarantee delivery.
 Direct policies match principal IDs case-insensitively, consistent with SecurityURI
 identity matching, including when the per-realm policy cache is disabled. Saving or
 deleting policies retains the existing target-realm cache invalidation.
+
+=== Seed-independent issuance and protected membership inputs
+
+The built-in tenant-admin wildcard never grants `SECURITY/CREDENTIAL_USERID_PASSWORD/ISSUE_DELEGATING`:
+a final admin DENY at priority -2 precedes the wildcard at 0. A realm's superuser
+policy at -3 and the system rule at -100 can grant issuance. External principals
+have final DENY rules for both `ISSUE_APPLICATION` and `ISSUE_DELEGATING` at -101,
+preceding these grants. These rules apply before policy seeds load and in shared
+or ownerless realms. They do not depend on seed-on-startup being enabled.
+
+General REST writes compare protected `system`, `admin` and `superuser` roles to
+the stored row. Unchanged roles pass; additions and removals return 400
+`PROTECTED_ROLE_DEDICATED_ENDPOINT`, directing callers to the dedicated role
+endpoint. Groups may still carry admin through ordinary writes.
+Membership tenant scope also compares the stored row: unchanged values pass;
+non-system changes outside the caller's canonical `dataDomain.tenantId`, added
+foreign tenant ids (including `*`), or added regex grants return 400
+`TENANT_SCOPE_DEDICATED_ENDPOINT`. Cross-tenant assignments use the system control
+path. Policy still governs every read and write.

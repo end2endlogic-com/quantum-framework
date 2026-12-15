@@ -51,7 +51,7 @@ class DedicatedSecurityInputsTest {
         }
     }
     @Test void ordinaryRolesAndEmptyAccessValuesRemainPolicyInputs() {
-        DedicatedSecurityInputs.roles(List.of("superuser", "user", "system-reader", "admin-reader"));
+        DedicatedSecurityInputs.roles(List.of("user", "system-reader", "admin-reader"));
         var credential = new CredentialUserIdPassword();
         credential.setSuperUser(false); credential.setRealmRegEx("");
         credential.setAuthorizedRealms(List.of());
@@ -82,7 +82,7 @@ class DedicatedSecurityInputsTest {
         assertArrayEquals(new String[]{"system"}, credential.getRoles());
     }
     @Test void fullRecordsKeepProtectedRolesButCannotAddOrRemoveThem() {
-        for (String role : List.of("admin", "system")) {
+        for (String role : List.of("admin", "system", "superuser")) {
             var stored = new UserRealmRole(); stored.setRoles(List.of("user", role));
             var proposed = new UserRealmRole(); proposed.setRoles(List.of("user", role));
             assertDoesNotThrow(() -> DedicatedSecurityInputs.validate(proposed, stored));
@@ -148,6 +148,27 @@ class DedicatedSecurityInputsTest {
         refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.validate(repo, "realm", invite));
         org.mockito.Mockito.verifyNoInteractions(repo);
     }
+    @Test void tenantScopeChangesAreComparedToStoredCanonicalTenant() {
+        var stored = new UserRealmRole();
+        stored.setDataDomain(new com.e2eq.framework.model.persistent.base.DataDomain("org", "account", "A", 0, "u"));
+        stored.setAuthorizedTenantIds(List.of("A"));
+        var caller = new com.e2eq.framework.model.securityrules.PrincipalContext.Builder().withUserId("u").withDefaultRealm("realm").withScope("AUTHENTICATED")
+                .withRoles(new String[]{"admin"}).withDataDomain(stored.getDataDomain()).build();
+        try (var scope = com.e2eq.framework.model.securityrules.SecurityCallScope.open(caller, new com.e2eq.framework.model.securityrules.ResourceContext.Builder().withArea("SECURITY").withFunctionalDomain("USER_REALM_ROLE").withAction("UPDATE").build())) {
+            DedicatedSecurityInputs.tenantScope(stored, List.of("A"), null);
+            refused("TENANT_SCOPE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.tenantScope(stored, List.of("A", "B"), null));
+            refused("TENANT_SCOPE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.tenantScope(stored, List.of("*"), null));
+            refused("TENANT_SCOPE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.tenantScope(stored, List.of("A"), ".*"));
+            refused("TENANT_SCOPE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.pairs(UserRealmRole.class, stored,
+                    Pair.of("authorizedTenantIds[1]", "B")));
+            stored.setAuthorizedTenantIds(List.of("A", "B")); stored.setAuthorizedTenantRegEx("*");
+            DedicatedSecurityInputs.tenantScope(stored, List.of("B", "A"), "*");
+            stored.setDataDomain(new com.e2eq.framework.model.persistent.base.DataDomain("org", "account", "B", 0, "u"));
+            DedicatedSecurityInputs.tenantScope(stored, List.of("A", "B"), "*");
+            refused("TENANT_SCOPE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.tenantScope(stored, List.of("A"), null));
+        }
+    }
+
     static void refused(String code, org.junit.jupiter.api.function.Executable call) {
         var error = assertThrows(WebApplicationException.class, call);
         assertEquals(400, error.getResponse().getStatus());
