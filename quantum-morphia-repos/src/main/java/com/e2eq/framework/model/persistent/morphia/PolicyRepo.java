@@ -272,8 +272,12 @@ public class PolicyRepo extends IdentityMorphiaRepo<Policy> {
 
       dev.morphia.Datastore ds = repositoryDataStore(realmId);
 
+      // RuleContext normalizes identities, but existing policy principalId values retain case.
+      // Quote and anchor each value: case folding must not turn a principal into a pattern.
       dev.morphia.query.MorphiaCursor<Policy> cursor = ds.find(Policy.class)
-         .filter(Filters.in("principalId", identities))
+         .filter(Filters.or(identities.stream().filter(identity -> identity != null && !identity.isBlank())
+            .map(identity -> Filters.regex("principalId", "^" + java.util.regex.Pattern.quote(identity) + "$").caseInsensitive())
+            .toArray(dev.morphia.query.filters.Filter[]::new)))
          .iterator();
       try (cursor) {
          return cursor.toList();

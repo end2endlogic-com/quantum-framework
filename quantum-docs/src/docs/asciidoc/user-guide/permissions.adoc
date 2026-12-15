@@ -3147,3 +3147,24 @@ they must not duplicate its functional-domain records. Vocabulary ownership does
 not grant access: the application's policies and row filters decide. No role or
 membership migration is implied. Deployments need catalog ownership, vocabulary
 and application declarations reconciled before activation.
+
+=== Access-management permission checks
+
+`POST /system/permissions/check` evaluates `SECURITY/USER_REALM_ROLE` VIEW/LIST
+against the governed membership query. `resource.authorizedTenantIds` selects one
+target tenant; `resourceId` can narrow to a stored membership. The supplied resource
+is a selector, not proof that a visible row exists. No matching visible row returns
+DENY (the corresponding list returns empty). Self checks retain the admitted
+principal's tenant, roles and delegation constraints. `/access/members` uses VIEW,
+matching its HTTP policy action; `/security/user-realm-roles/list` uses LIST.
+
+For `SECURITY/ACCESS_INVITE/CREATE`, `resource` can contain the invite request body.
+The check uses the create operation's scope-claim validation, acceptance policy
+partition preparation, and write-filter guard. Legacy `resource.dataDomain` is
+interpreted as a scope claim when `resource.scope` is absent. It never changes the
+principal's partition. This is an authorization preview; it does not send mail,
+create an invite, reserve a duplicate key, or guarantee delivery.
+
+Direct policies match principal IDs case-insensitively, consistent with SecurityURI
+identity matching, including when the per-realm policy cache is disabled. Saving or
+deleting policies retains the existing target-realm cache invalidation.

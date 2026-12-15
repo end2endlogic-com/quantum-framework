@@ -65,6 +65,16 @@ class PermissionResourceAuthorizationTest {
         resource.identityStoreRealm = java.util.Optional.of("auth");
         resource.accessInviteService = new NoAdministrativeAuthority() {
             @Override public String policyApplicationId(String realm) { assertEquals("own", realm); return "own-app"; }
+            @Override public com.e2eq.framework.model.securityrules.SecurityCheckResponse checkManagementPermission(
+                    PrincipalContext principal, ResourceContext target, java.util.Map<String, Object> request) {
+                assertEquals("own-app", principal.getApplicationId());
+                assertEquals("T1", principal.getDataDomain().getTenantId());
+                assertArrayEquals(new String[]{"user"}, principal.getRoles());
+                assertEquals(java.util.List.of("T2"), request.get("authorizedTenantIds"));
+                var result = new com.e2eq.framework.model.securityrules.SecurityCheckResponse(principal, target);
+                result.setFinalEffect(com.e2eq.framework.model.securityrules.RuleEffect.DENY);
+                return result;
+            }
         };
         var domain = new DataDomain("org", "acct", "T1", 0, "alice");
         resource.securityUtils = new com.e2eq.framework.util.SecurityUtils() {
@@ -97,6 +107,11 @@ class PermissionResourceAuthorizationTest {
         SecurityCallScope.runWithContexts(caller, new ResourceContext.Builder().withRealm("own").withApplicationId("caller-app")
                 .withArea("system").withFunctionalDomain("permission").withAction("check").build(), () -> {
             assertEquals(200, resource.check(check).getStatus());
+            check.area = "SECURITY"; check.functionalDomain = "USER_REALM_ROLE"; check.action = "VIEW";
+            check.resource = java.util.Map.of("authorizedTenantIds", java.util.List.of("T2"));
+            var decision = (com.e2eq.framework.model.securityrules.SecurityCheckResponse) resource.check(check).getEntity();
+            assertEquals(com.e2eq.framework.model.securityrules.RuleEffect.DENY, decision.getFinalEffect());
+            assertSame(caller, com.e2eq.framework.model.securityrules.SecurityContext.getPrincipalContext().orElseThrow());
             check.tenantId = "T2";
             refused(() -> resource.check(check));
             return null;

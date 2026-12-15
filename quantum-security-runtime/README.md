@@ -210,7 +210,7 @@ Application schema checks still fail closed in either mode. This is independent 
 authentication and admission and does not grant access to a remote system database.
 
 Identity-store deployments (`quantum.security.identity-store-realm`) check the
-identity database schema for credential, membership and user-profile resources,
+identity database schema for application catalog, credential, membership and user-profile resources,
 including the membership-list and invite functional domains and the permission
 check action. Policy resources check their configured policy store, falling back
 to the identity store. `IdentityStoreRequestRealm`

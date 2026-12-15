@@ -222,27 +222,10 @@ public class AccessInviteService {
         // The acceptance policy runs before the application provisioners. The scope is the
         // inviter's partition resolved from its verified principal; the body can only echo it.
         final String inviteRealm = realm;
-        InviteAcceptancePolicy policy = inSystemScope(() -> acceptancePolicies.forCreate(realmRecord, request.getAcceptancePolicy()));
-        InviteScope scope = snapshotScope(caller, realm);
-        requireScopeClaimMatches(realm, callerUserId, request.getScope(), scope);
-        if ("external".equals(kind) && (scope.getDataDomain() == null
-                || !java.util.Objects.equals(caller.getDataDomain().getTenantId(), scope.getDataDomain().getTenantId()))) {
-            throw failure(Code.INVITE_SCOPE_NOT_AUTHORIZED, "External invites must name the inviter's tenant.");
-        }
-        InviteCreation creation = new InviteCreation(
-            realmRecord,
-            caller,
-            callerUserId,
-            isSystemPrincipal(caller),
-            policyAllowsInviteCreation(caller, realm),
-            activeAssignment(callerUserId, realm).orElse(null),
-            scope,
-            request
-        );
-        DataDomain recordDataDomain = inSystemScope(() -> {
-            policy.validateCreate(creation);
-            return policy.inviteRecordDataDomain(creation);
-        });
+        InvitePreparation prepared = prepareInviteScope(realmRecord, caller, callerUserId, request);
+        InviteAcceptancePolicy policy = prepared.policy();
+        InviteScope scope = prepared.scope();
+        DataDomain recordDataDomain = prepared.dataDomain();
 
         for (AccessInviteProvisioner provisioner : provisioners) {
             provisioner.validateInviteCreation(realm, inviterUserId, request);
@@ -395,6 +378,111 @@ public class AccessInviteService {
         return resource;
     }
 
+    private record InvitePreparation(InviteAcceptancePolicy policy, InviteScope scope, DataDomain dataDomain) { }
+
+    private InvitePreparation prepareInviteScope(Realm realmRecord, PrincipalContext caller, String callerUserId,
+                                                  AccessInviteRequest request) {
+        String realm = realmRecord.getRefName();
+        String kind = request.getKind();
+        InviteAcceptancePolicy policy = inSystemScope(() -> acceptancePolicies.forCreate(realmRecord, request.getAcceptancePolicy()));
+        InviteScope scope = snapshotScope(caller, realm);
+        requireScopeClaimMatches(realm, callerUserId, request.getScope(), scope);
+        if ("external".equals(kind) && (scope.getDataDomain() == null
+                || !java.util.Objects.equals(caller.getDataDomain().getTenantId(), scope.getDataDomain().getTenantId()))) {
+            throw failure(Code.INVITE_SCOPE_NOT_AUTHORIZED, "External invites must name the inviter's tenant.");
+        }
+        InviteCreation creation = new InviteCreation(
+            realmRecord,
+            caller,
+            callerUserId,
+            isSystemPrincipal(caller),
+            policyAllowsInviteCreation(caller, realm),
+            activeAssignment(callerUserId, realm).orElse(null),
+            scope,
+            request
+        );
+        DataDomain recordDataDomain = inSystemScope(() -> {
+            policy.validateCreate(creation);
+            return policy.inviteRecordDataDomain(creation);
+        });
+        return new InvitePreparation(policy, scope, recordDataDomain);
+    }
+
+    /** Read-only permission preview using the management operation's policy and row path.
+     * The supplied membership resource selects a realm/tenant; it is never treated as a stored row.
+     * Invite scope is checked by the same claim validator used by createInvite.
+     */
+    public com.e2eq.framework.model.securityrules.SecurityCheckResponse checkManagementPermission(
+            PrincipalContext principal, ResourceContext resource, java.util.Map<String, Object> request) {
+        var decision = ruleContext.checkRules(principal, resource);
+        if (decision.getFinalEffect() != com.e2eq.framework.model.securityrules.RuleEffect.ALLOW) return decision;
+        try (var context = SecurityCallScope.open(principal, resource)) {
+            if ("USER_REALM_ROLE".equalsIgnoreCase(resource.getFunctionalDomain())) {
+                String tenant = request != null && request.get("tenantId") instanceof String targetTenant
+                    ? trimToNull(targetTenant) : null;
+                if (request != null && request.get("authorizedTenantIds") instanceof java.util.List<?> tenants) {
+                    if (tenants.size() != 1 || !(tenants.get(0) instanceof String)) {
+                        throw new jakarta.ws.rs.BadRequestException("A membership permission check needs one target tenant.");
+                    }
+                    tenant = (String) tenants.get(0);
+                }
+                if (request != null && request.get("realmRefName") instanceof String target
+                        && !resource.getRealm().equalsIgnoreCase(target)) {
+                    throw new jakarta.ws.rs.ForbiddenException("Select the target realm before accessing it.");
+                }
+                if (policyVisibleMemberships(resource, principal.getDefaultRealm(), tenant, resource.getResourceId(), 1).isEmpty()) {
+                    throw new jakarta.ws.rs.ForbiddenException("No policy-visible membership matches the selection.");
+                }
+            } else {
+                var mapper = new com.fasterxml.jackson.databind.ObjectMapper()
+                    .configure(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+                var inviteRequest = request == null ? new AccessInviteRequest() : mapper.convertValue(request, AccessInviteRequest.class);
+                // Legacy CheckRequest.resource snapshots carry the target partition as dataDomain.
+                // Treat it as a scope claim, never as authority or an already validated invite row.
+                if (inviteRequest.getScope() == null && request != null && request.get("dataDomain") != null) {
+                    inviteRequest.setScope(mapper.convertValue(request.get("dataDomain"), AccessInviteScopeClaim.class));
+                }
+                var realm = registeredRealm(principal.getDefaultRealm()).orElseThrow(() ->
+                    new jakarta.ws.rs.ForbiddenException("The target realm is not registered."));
+                var prepared = prepareInviteScope(realm, principal, principal.getUserId(), inviteRequest);
+                AccessInvite row = mapper.convertValue(inviteRequest, AccessInvite.class);
+                row.setEmail(normalize(inviteRequest.getEmail()));
+                row.setTargetUserId(normalize(inviteRequest.getTargetUserId()));
+                row.setInvitedByUserId(normalize(principal.getUserId()));
+                row.setStatus(AccessInvite.Status.PENDING);
+                row.setScope(prepared.scope());
+                row.setDataDomain(prepared.dataDomain() != null ? prepared.dataDomain() : buildDataDomain(principal.getUserId()));
+                enforcePolicyRow(resource, row);
+            }
+            return decision;
+        } catch (com.e2eq.framework.model.securityrules.SecurityCheckException denied) {
+            return denied.getResponse();
+        } catch (jakarta.ws.rs.ForbiddenException | AccessInviteException denied) {
+            if (denied instanceof AccessInviteException invite && invite.getCode() != Code.INVITE_SCOPE_NOT_AUTHORIZED
+                    && invite.getCode() != Code.INVITE_SCOPE_UNRESOLVABLE && invite.getCode() != Code.INVITE_NOT_AUTHORIZED
+                    && invite.getCode() != Code.INVITE_REALM_NOT_ACCESSIBLE) throw invite;
+            var response = new com.e2eq.framework.model.securityrules.SecurityCheckResponse(decision);
+            response.setFinalEffect(com.e2eq.framework.model.securityrules.RuleEffect.DENY);
+            response.setDecision("DENY");
+            response.setReason(denied.getMessage());
+            return response;
+        }
+    }
+
+    private List<UserRealmRole> policyVisibleMemberships(ResourceContext resource, String realm, String tenant, String id, int limit) {
+        enforceMembershipTenant(resource, realm, requireCaller().getUserId(), tenant);
+        try (var policy = openPolicyScope(resource)) {
+            var filters = new ArrayList<dev.morphia.query.filters.Filter>();
+            filters.add(Filters.eq("realmRefName", realm));
+            if (tenant != null) filters.add(Filters.eq("authorizedTenantIds", tenant));
+            if (id != null && !id.isBlank() && !"*".equals(id)) {
+                if (!org.bson.types.ObjectId.isValid(id)) throw new jakarta.ws.rs.BadRequestException("Invalid membership resourceId.");
+                filters.add(Filters.eq("id", new org.bson.types.ObjectId(id)));
+            }
+            return userRealmRoleRepo.getList(systemRealm(), 0, limit, filters, null);
+        }
+    }
+
     public SecurityCallScope.Scope openPolicyScope(ResourceContext resource) {
         if (!isSystemPrincipal(requireCaller())) return SecurityCallScope.open(RealmPolicyApplicationResolver.forPolicy(requireCaller(), resource.getApplicationId()), resource);
         ResourceContext system = securityUtils.getSystemSecurityResourceContext();
@@ -459,28 +547,21 @@ public class AccessInviteService {
     public List<AccessMemberResponse> listTenantMembers(String realm, String tenantId) {
         PrincipalContext caller = requireCaller();
         String tenant = trimToNull(tenantId);
-        ResourceContext resource = requirePolicy(realm, "SECURITY", "USER_REALM_ROLE", "LIST");
+        ResourceContext resource = requirePolicy(realm, "SECURITY", "USER_REALM_ROLE", "VIEW");
+        List<UserRealmRole> assignments;
         try {
-            enforceMembershipTenant(resource, realm, caller.getUserId(), tenant);
+            assignments = policyVisibleMemberships(resource, realm, tenant, null, 0);
         } catch (jakarta.ws.rs.ForbiddenException | com.e2eq.framework.model.securityrules.SecurityCheckException denied) {
             return List.of();
-        }
-        String listed = tenant;
-        List<UserRealmRole> assignments;
-        try (var scope = openPolicyScope(resource)) {
-            var filters = new ArrayList<dev.morphia.query.filters.Filter>();
-            filters.add(Filters.eq("realmRefName", realm));
-            if (listed != null) filters.add(Filters.eq("authorizedTenantIds", listed));
-            assignments = userRealmRoleRepo.getList(systemRealm(), 0, 0, filters, null);
         }
         Map<String, String> accountTypes = memberAccountTypes(assignments);
         return assignments.stream()
             .map(assignment -> AccessMemberResponse.builder()
                 .userId(assignment.getUserId())
                 .realmRefName(assignment.getRealmRefName())
-                .tenantId(listed)
+                .tenantId(tenant)
                 .status(assignment.getStatus())
-                .kind(assignment.externalInTenant(listed) ? "external" : "member")
+                .kind(assignment.externalInTenant(tenant) ? "external" : "member")
                 .sponsoringOrgRefName(assignment.getSponsoringOrgRefName())
                 .roles(assignment.getRoles() == null ? List.of() : List.copyOf(assignment.getRoles()))
                 .authorizedApplications(assignment.getAuthorizedApplications() == null ? List.of() : List.copyOf(assignment.getAuthorizedApplications()))

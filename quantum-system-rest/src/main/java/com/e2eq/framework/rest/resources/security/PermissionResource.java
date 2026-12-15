@@ -1063,7 +1063,23 @@ public class PermissionResource {
       @SuppressWarnings("unchecked")
       Class<? extends com.e2eq.framework.model.persistent.base.UnversionedBaseModel> typed = (Class<? extends com.e2eq.framework.model.persistent.base.UnversionedBaseModel>) mc;
       java.util.Map<String, Object> resourceMap = (req.resource != null ? req.resource : null);
-      SecurityCheckResponse resp = ruleContext.checkRules(pc, rc, typed, resourceMap, com.e2eq.framework.model.securityrules.RuleEffect.DENY, mode);
+      boolean managementRead = "SECURITY".equalsIgnoreCase(rc.getArea())
+          && "USER_REALM_ROLE".equalsIgnoreCase(rc.getFunctionalDomain())
+          && ("VIEW".equalsIgnoreCase(rc.getAction()) || "LIST".equalsIgnoreCase(rc.getAction()));
+      boolean inviteCreate = "SECURITY".equalsIgnoreCase(rc.getArea())
+          && "ACCESS_INVITE".equalsIgnoreCase(rc.getFunctionalDomain()) && "CREATE".equalsIgnoreCase(rc.getAction());
+      // For self checks, use the admitted principal exactly as the real resource does.
+      // Resource fields select the target; they cannot replace tenant, delegation or claim inputs.
+      if (managementRead || inviteCreate) {
+          var caller = SecurityContext.getPrincipalContext().orElse(null);
+          if (caller != null && req.identity.equals(caller.getUserId()) && realm.equals(caller.getDefaultRealm())
+                  && (req.roles == null || req.roles.length == 0)) {
+              pc = com.e2eq.framework.service.access.RealmPolicyApplicationResolver.forPolicy(caller, applicationId);
+          }
+      }
+      SecurityCheckResponse resp = managementRead || inviteCreate
+          ? accessInviteService.checkManagementPermission(pc, rc, resourceMap)
+          : ruleContext.checkRules(pc, rc, typed, resourceMap, com.e2eq.framework.model.securityrules.RuleEffect.DENY, mode);
 
       // Enrich roleAssignments with provenance (IDP, CREDENTIAL, USERGROUP)
       try {

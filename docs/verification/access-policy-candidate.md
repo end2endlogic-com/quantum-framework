@@ -305,3 +305,115 @@ Round 9 commit attempt: staging the explicit 18-file set (excluding BRIEF.md)
 was refused by the filesystem sandbox: `framework/.git/worktrees/access-policy-gates/index.lock:
 Operation not permitted`. No commit was created; all changes remain unstaged for
 Claude to commit. Nothing was pushed.
+
+## Round 10 — permission parity, direct principal matching, application registry
+
+Framework only. No Enterprise files, BRIEF.md, Auth data, seed policy priorities,
+or startup migration settings changed. No install, push, merge, or deployment.
+
+Causes and fixes:
+
+- The generic single-row permission evaluator wraps resource fields under
+  `resource` and places the principal's `dataDomain` at the root. Repository row
+  filters address the row itself. For the requested member VIEW/LIST and invite
+  CREATE operations, `PermissionResource` now delegates to `AccessInviteService`:
+  membership checks share the real member query and tenant selector guard;
+  invite checks share creation's scope validation/acceptance-policy partition
+  preparation and `RuleContext.enforceWriteFilters`. Membership snapshots are
+  selectors over persisted rows, not invented rows. Empty visible results mean
+  DENY in the preview and an empty list in the real read. Self inspection keeps
+  the admitted principal's roles, tenant, custom claims and delegation context.
+  Legacy invite `resource.dataDomain` is treated as a scope claim; `resource.scope`
+  accepts the actual request-body shape. Delivery and provisioner side effects
+  are not performed or promised by an authorization preview.
+- `/access/members`' HTTP action was VIEW while the service additionally demanded
+  LIST. The service now uses VIEW too, so a direct VIEW grant reaches the same
+  governed read. The separate membership CRUD list continues to require LIST.
+  Existing wildcard admin/superuser policies retain their behavior. A custom
+  LIST-only policy never passed the member endpoint's existing HTTP VIEW gate.
+- Direct policy lookup was case-sensitive at Mongo's `principalId` query while
+  `RuleContext.buildEffectiveIdentities` lowercases identities. The local round-9
+  lifecycle report shows `...-userT1` in the saved direct policy. With realm
+  caching off (the default), that row was never fetched. `PolicyRepo` now uses
+  anchored, regex-quoted, case-insensitive identity matches, consistent with
+  SecurityURI matching. No cache workaround or data rewrite was added; existing
+  save/delete invalidation remains. The regression warms a denial, writes a
+  mixed-case USER grant through the resource, checks both decision and real member
+  access, deletes it, then checks denial again.
+- Application models were absent from `IdentityStoreRequestRealm`; additionally,
+  `ApplicationRepo` pinned only the default-realm path, leaving explicit-realm CRUD
+  able to open an application database. It now uses `IdentityMorphiaRepo` and routes
+  explicit realm calls to its global registry store. Migration checks for the
+  application resource use Auth's configured identity store. Registry authorization
+  and full-record role updates keep the existing ApplicationRegistryScope behavior.
+
+Changed production files: `AccessInviteService`, `PermissionResource`,
+`PolicyRepo`, `ApplicationRepo`, `IdentityStoreRequestRealm`. Documentation of
+record: permissions.adoc, auth.adoc and the security-runtime README.
+
+Tests added/extended:
+
+- `IdentityStoreLifecycleTest`: Mongo-backed real resource/service parity,
+  mixed-case grant then deletion, member visibility in both lists, same/foreign
+  tenant invite requests, and application read/full-record role update in Auth's
+  store. Existing expectations were retained.
+- `AccessRequestedTenantTest`: preview and real path both reject a foreign tenant,
+  allow the selected tenant and restore caller context; its mocked system principal
+  now has the catalog realm required for the newly exercised successful query.
+- `AccessInvitePermissionPreviewTest`: real RuleContext and write-filter guard,
+  with mocked directory/acceptance-policy seams; both actual-body and legacy snapshot
+  shapes, T1/T2 scope claims, and refusal when an acceptance policy places a row
+  outside the allowed partition.
+- `PermissionResourceAuthorizationTest`: management dispatch retains the admitted
+  principal while passing the target tenant separately.
+- `IdentityRepositoryRoutingTest` and `MigrationCheckRequestFilterTest`: application
+  CRUD uses Auth's store, an unmigrated home realm is not consulted, and an outdated
+  Auth store still fails closed.
+
+Mongo tests are compiled, not executed in this sandbox. The resource lifecycle
+fixture does not itself exercise HTTP migration filters; the migration fixture
+checks routing separately. Claude should rerun the following exact list, including
+existing compatibility fixtures and the application registry HTTP test:
+
+```sh
+mvn -q -o -Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r10 -Dmaven.repo.local.tail=$HOME/.m2/repository -pl quantum-framework,quantum-system-rest -am test '-Dtest=IdentityStoreLifecycleTest,SystemCredentialStartupLifecycleTest,AccessInvite*Test,ApplicationAccessAuthorityTest,AccessMemberPolicyTest,ApplicationRegistrySystemDomainTest,AuthorizationLifecycleHttpTest,CrossApplicationAHttpTest,CrossApplicationBHttpTest' -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+```
+
+Lint: the existing quantum-cli runnable against the unchanged Enterprise
+realm-access-policies pack exits 0: **0 errors, 21 existing priority-band warnings**
+(`/tmp/r10-policy-lint.log`). No changed CLI or policy code requires rebuilding it.
+
+The attached code index reported no indexed source modules. A subsequent
+workspace-status request was refused with `MCP tool call requires approval, but
+approval policy is never`; index-based review could not be completed. Local source
+review and `git diff --check` were used; no index-review approval is claimed.
+
+Non-Mongo verification: **90 distinct tests in 18 classes passed** across the
+routing/policy runs and final focused run. `/tmp/r10-focused3-tests.log` exits 0
+and includes successful reactor test compilation of `IdentityStoreLifecycleTest`.
+The new selector and invite preview tests exercise the real RuleContext and query
+predicate/write guard; only their directory/storage boundaries are mocked.
+The consolidated equivalent command is:
+
+```sh
+mvn -q -o -Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r10 -Dmaven.repo.local.tail=$HOME/.m2/repository -pl quantum-framework,quantum-system-rest -am test -Dtest=IdentityRepositoryRoutingTest,PolicyStoreRoutingTest,MigrationCheckRequestFilterTest,RealmSetupRequestFilterTest,PermissionResourceAuthorizationTest,PermissionInspectionPolicyTest,PolicyRepoApplicationScopeTest,PolicyRepoBorrowedVocabularyTest,AccessRequestedTenantTest,AccessInvitePermissionPreviewTest,AccessMemberPolicyTest,RealmAccessPolicyPrecedenceTest,RealmPolicyApplicationResolverTest,RuleFilterFailClosedTest,SystemPrincipalAuthorityTest,PolicyResourceBaselineTest,PolicyResourceListMergeTest,TokenClaimReaderGuardTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+```
+
+HTTP compatibility attempt: `AuthorizationLifecycleHttpTest`,
+`CrossApplicationAHttpTest`, and `CrossApplicationBHttpTest` could not start their
+HTTP server: `java.net.SocketException: Operation not permitted`. The runner
+reported 16 tests, 3 startup errors, 13 skipped; none passed in this attempt.
+They remain in the external rerun command above. Log: `/tmp/r10-http3-tests.log`.
+Before that attempt, stale generated `target/quarkus/bootstrap/test-app-model.dat`
+referenced deleted m2-r8 artifacts; it was removed. The custom morphia-core 3.0.2
+JAR/POM were copied from the read-only Maven tail into m2-r10 so Quarkus could write
+its generated index there. No install or successful write into ~/.m2 occurred.
+
+Final local review: `git diff --check` passes. Mongo execution, HTTP compatibility,
+and the external lifecycle battery remain acceptance gates; no deployed result is
+claimed. Enterprise is clean and unchanged.
+
+Commit blocked: `git add` of the explicit 15-file set (excluding BRIEF.md) was
+refused at `framework/.git/worktrees/access-policy-gates/index.lock` with
+`Operation not permitted`. No commit was created; changes remain unstaged for
+Claude to commit. Nothing was pushed.

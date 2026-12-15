@@ -6,17 +6,24 @@ import jakarta.enterprise.context.ApplicationScoped;
 /**
  * Global application registry. Like credential, policy, and realm records,
  * applications are a system-plane resource: the {@code application} collection
- * exists ONLY in the configured system realm (quantum-auth) database. Pinning
- * the security-context realm here makes every inherited repo path — including
+ * exists ONLY in the configured identity store (the system realm by default). Pinning
+ * both default and explicit storage realms here makes every inherited repo path — including
  * the generic {@code ApplicationResource} CRUD — read and write that single
  * registry regardless of the caller's request realm or X-Realm override.
  */
 @ApplicationScoped
-public class ApplicationRepo extends MorphiaRepo<Application> {
+public class ApplicationRepo extends IdentityMorphiaRepo<Application> {
 
     @Override
     public String getSecurityContextRealmId() {
-        return envConfigUtils.getSystemRealm();
+        return identityStoreRealm.filter(value -> !value.isBlank()).map(String::trim)
+            .orElseGet(() -> envConfigUtils.getSystemRealm());
+    }
+
+    @Override
+    protected String resolveStorageRealm(String requestedRealm) {
+        // The application catalog is system-owned even for explicit-realm CRUD overloads.
+        return getSecurityContextRealmId();
     }
 
     /**

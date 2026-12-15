@@ -32,7 +32,7 @@ class AccessRequestedTenantTest {
             addRule(service.ruleContext, "*", "*", "*", "dataDomain.tenantId:${pTenantId}", 0);
             if (stored) {
                 addRule(service.ruleContext, "SECURITY", "USER_APP_ROLE", "LIST", "realmRefName:${defaultRealm} && tenantIds:${pTenantId}", -2);
-                addRule(service.ruleContext, "SECURITY", "USER_REALM_ROLE", "LIST", "realmRefName:${defaultRealm} && authorizedTenantIds:${pTenantId}", -2);
+                addRule(service.ruleContext, "SECURITY", "USER_REALM_ROLE", "*", "realmRefName:${defaultRealm} && authorizedTenantIds:${pTenantId}", -2);
                 addRule(service.ruleContext, "system", "permission", "inspect", "realmRefName:${defaultRealm} && authorizedTenantIds:${pTenantId}", -2);
             }
             service.userRealmRoleRepo = mock(UserRealmRoleRepo.class);
@@ -49,7 +49,7 @@ class AccessRequestedTenantTest {
             bindings.securityUtils = service.securityUtils;
             var application = new Application(); application.setRefName("app");
             when(bindings.applicationRepo.findByRefNameWithIgnoreRules(anyString())).thenReturn(Optional.of(application));
-            when(service.securityUtils.getSystemPrincipalContext()).thenReturn(new PrincipalContext.Builder().withUserId("system").build());
+            when(service.securityUtils.getSystemPrincipalContext()).thenReturn(new PrincipalContext.Builder().withUserId("system").withDefaultRealm("catalog").build());
             when(service.securityUtils.getSystemSecurityResourceContext()).thenReturn(new ResourceContext.Builder().withRealm("catalog").build());
             var row = new UserAppRole(); row.setRealmRefName("realm-a"); row.setTenantIds(List.of("tenant-a", "tenant-b"));
             when(bindings.userAppRoleRepo.getList(anyString(), anyInt(), anyInt(), anyList(), isNull())).thenReturn(List.of(row));
@@ -63,6 +63,14 @@ class AccessRequestedTenantTest {
                 verifyNoInteractions(bindings.userAppRoleRepo, service.userRealmRoleRepo);
                 assertSame(caller, SecurityContext.getPrincipalContext().orElseThrow());
                 assertEquals("tenant-a", caller.getDataDomain().getTenantId());
+                var resource = new ResourceContext.Builder().withRealm("realm-a").withApplicationId("*")
+                    .withArea("SECURITY").withFunctionalDomain("USER_REALM_ROLE").withAction("VIEW").build();
+                assertEquals(RuleEffect.DENY, service.checkManagementPermission(RealmPolicyApplicationResolver.forPolicy(caller, "*"), resource,
+                    java.util.Map.of("authorizedTenantIds", List.of("tenant-b"))).getFinalEffect());
+                var allowed = service.checkManagementPermission(RealmPolicyApplicationResolver.forPolicy(caller, "*"), resource,
+                    java.util.Map.of("authorizedTenantIds", List.of("tenant-a")));
+                assertEquals(RuleEffect.ALLOW, allowed.getFinalEffect(), () -> "stored=" + stored + " " + allowed.getReason());
+                assertSame(caller, SecurityContext.getPrincipalContext().orElseThrow());
                 assertEquals(1, bindings.listBindings("realm-a", "app", "tenant-a").size());
                 assertEquals(List.of("tenant-a"), row.getTenantIds());
             }

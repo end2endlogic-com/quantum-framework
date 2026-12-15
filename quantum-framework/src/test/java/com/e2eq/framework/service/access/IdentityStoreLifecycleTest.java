@@ -47,6 +47,8 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
     @Inject AccessInviteRepo inviteRepo;
     @Inject PolicyResource policyResource;
     @Inject PermissionResource permissions;
+    @Inject ApplicationResource applications;
+    @Inject ApplicationRepo applicationRepo;
 
     @Test
     // Resource role annotations need a Quarkus identity as well as the framework contexts.
@@ -55,7 +57,7 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
     void adminCrudAndLoginShareOneStoreAndOtherTenantCannotReadOrDelete() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String realm = "test-quantum-identity-" + suffix;
-        String user = "new-" + suffix + "@identity.test";
+        String user = "New-" + suffix + "@identity.test";
         String tenant = "t1-" + suffix;
         String other = "t2-" + suffix;
         String password = "Fixture-Identity-123!";
@@ -79,6 +81,16 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
         PrincipalContext admin = principal(realm, tenant, "admin-" + suffix);
         PrincipalContext admin2 = principal(realm, other, "other-" + suffix);
         try (var policies = new RealmAccessPolicyFixture(ruleContext)) {
+            String appRef = "registry-" + suffix;
+            Application application = new Application(); application.setRefName(appRef); application.setDisplayName(appRef);
+            try (var system = asSystem()) { applications.save(headers, application); }
+            Application loaded = (Application) call(admin, "APPLICATION", "VIEW",
+                () -> applications.byRefName(headers, appRef)).getEntity();
+            loaded.setRoles(List.of(ApplicationRole.builder().name("extra").displayName("Extra").build()));
+            call(admin, "APPLICATION", "UPDATE", () -> applications.save(headers, loaded));
+            assertEquals("extra", applicationRepo.findByRefNameWithIgnoreRules(appRef).orElseThrow().getRoles().get(0).getName());
+            assertNull(stores.getDataStore(realm).find(Application.class).filter(Filters.eq("refName", appRef)).first());
+            try (var system = asSystem()) { applications.deleteByRefName(headers, appRef); }
             CredentialUserIdPassword credential = new CredentialUserIdPassword();
             credential.setRefName(user); credential.setUserId(user); credential.setSubject(UUID.randomUUID().toString());
             credential.setDomainContext(domain(realm, tenant)); credential.setAccountType(AccountType.USER);
@@ -154,6 +166,10 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
             // Invites and their conditional transitions share Auth's store, retaining realm + tenant filters.
             var request = new com.e2eq.framework.rest.requests.AccessInviteRequest();
             request.setEmail("invited-" + suffix + "@identity.test");
+            request.setScope(com.e2eq.framework.rest.requests.AccessInviteScopeClaim.builder().tenantId(other).build());
+            assertThrows(AccessInviteException.class, () -> call(admin, "ACCESS_INVITE", "CREATE",
+                () -> access.createInvite(realm, admin.getUserId(), request)));
+            request.setScope(com.e2eq.framework.rest.requests.AccessInviteScopeClaim.builder().tenantId(tenant).build());
             var invite = call(admin, "ACCESS_INVITE", "CREATE", () -> access.createInvite(realm, admin.getUserId(), request));
             assertNotNull(stores.getDataStore(env.getSystemRealm()).find(AccessInvite.class)
                 .filter(Filters.eq("refName", invite.getRefName())).first());
@@ -179,11 +195,49 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
             assertThrows(ApplicationAccessException.class,
                 () -> call(admin2, "permission", "check", () -> permissions.check(check)));
 
+            // Check the same persisted rows/request scope as the management call, not a sample row.
+            for (PrincipalContext actor : List.of(admin, admin2)) {
+                var self = new PermissionResource.CheckRequest();
+                self.identity = actor.getUserId(); self.realm = realm;
+                self.area = "SECURITY"; self.functionalDomain = "USER_REALM_ROLE"; self.action = "VIEW";
+                self.resource = Map.of("realmRefName", realm, "authorizedTenantIds", List.of(tenant),
+                    "dataDomain", Map.of("tenantId", tenant));
+                var decision = (SecurityCheckResponse) call(actor, "permission", "check", () -> permissions.check(self)).getEntity();
+                assertEquals(actor == admin ? RuleEffect.ALLOW : RuleEffect.DENY, decision.getFinalEffect());
+                assertEquals(actor == admin, !call(actor, "USER_REALM_ROLE", "VIEW",
+                    () -> access.listTenantMembers(realm, tenant)).isEmpty());
+                self.identity = admin.getUserId(); self.functionalDomain = "ACCESS_INVITE"; self.action = "CREATE";
+                self.resource = Map.of("scope", Map.of("tenantId", actor == admin ? tenant : other));
+                decision = (SecurityCheckResponse) call(admin, "permission", "check", () -> permissions.check(self)).getEntity();
+                assertEquals(actor == admin ? RuleEffect.ALLOW : RuleEffect.DENY, decision.getFinalEffect());
+            }
+            var foreign = new PermissionResource.CheckRequest();
+            foreign.identity = admin.getUserId(); foreign.realm = realm; foreign.area = "SECURITY";
+            foreign.functionalDomain = "USER_REALM_ROLE"; foreign.action = "LIST";
+            foreign.resource = Map.of("authorizedTenantIds", List.of(other));
+            assertEquals(RuleEffect.DENY, ((SecurityCheckResponse) call(admin, "permission", "check",
+                () -> permissions.check(foreign)).getEntity()).getFinalEffect());
+            assertTrue(call(admin, "USER_REALM_ROLE", "VIEW", () -> access.listTenantMembers(realm, other)).isEmpty());
+            PrincipalContext plain = new PrincipalContext.Builder().withUserId(user).withDefaultRealm(realm)
+                .withApplicationId("access-test-app").withDataDomain(domain(realm, tenant).toDataDomain(user))
+                .withRoles(new String[]{"user"}).withScope("AUTHENTICATED").build();
+            check.identity = user; check.action = "VIEW";
+            check.resource = Map.of("realmRefName", realm, "authorizedTenantIds", List.of(tenant));
+            assertEquals(RuleEffect.DENY, ((SecurityCheckResponse) call(plain, "permission", "check",
+                () -> permissions.check(check)).getEntity()).getFinalEffect());
             Policy direct = ApplicationAccessAuthorityTest.installListPolicy(user, null);
             direct.setRefName("DIRECT_" + suffix.toUpperCase(java.util.Locale.ROOT));
             direct.setApplicationId("access-test-app"); direct.setRealmRefName(realm);
-            direct.getRules().get(0).setPriority(500);
+            direct.setPrincipalId(user); direct.setPrincipalType(Policy.PrincipalType.USER);
+            Rule grant = new Rule.Builder().withName("direct-member-view").withPriority(-4).withFinalRule(true)
+                .withEffect(RuleEffect.ALLOW).withAndFilterString("authorizedTenantIds:${pTenantId}")
+                .withSecurityURI(new SecurityURI(new SecurityURIHeader(user, "SECURITY", "USER_REALM_ROLE", "VIEW"),
+                    new SecurityURIBody())).build();
+            direct.setRules(List.of(grant));
             call(admin, "POLICY", "CREATE", () -> policyResource.save(headers, direct));
+            assertEquals(RuleEffect.ALLOW, ((SecurityCheckResponse) call(plain, "permission", "check",
+                () -> permissions.check(check)).getEntity()).getFinalEffect());
+            assertFalse(call(plain, "USER_REALM_ROLE", "VIEW", () -> access.listTenantMembers(realm, tenant)).isEmpty());
             assertNotNull(stores.getDataStore(env.getSystemRealm()).find(Policy.class)
                 .filter(Filters.eq("refName", direct.getRefName())).first());
             assertNull(stores.getDataStore(realm).find(Policy.class).filter(Filters.eq("refName", direct.getRefName())).first());
@@ -192,6 +246,8 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
                 membershipResource.deleteByRefName(headers, systemMember.getRefName());
                 policyResource.deleteByRefName(headers, direct.getRefName());
             }
+            assertEquals(RuleEffect.DENY, ((SecurityCheckResponse) call(plain, "permission", "check",
+                () -> permissions.check(check)).getEntity()).getFinalEffect());
             try (var system = asSystem()) {
                 membershipResource.deleteByRefName(headers, membership.getRefName());
                 profileResource.deleteByRefName(headers, user + "-profile");

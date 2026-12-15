@@ -1195,3 +1195,10 @@ creation migration also classifies a fresh system credential as `SYSTEM`.
 A SYSTEM credential may select an existing active tenant without a personal
 membership; USER accounts still require their authorized membership. Realm and
 application admission and resource policy checks continue to apply.
+
+
+Application catalog resources also use the configured identity-store migration
+realm. The global application repository routes explicit-realm and default-realm
+reads and updates to its registry store. An unmigrated application data realm is
+therefore not consulted for these catalog operations; authorization still runs in
+the caller's policy context and an outdated identity store still fails closed.
