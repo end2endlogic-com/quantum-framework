@@ -48,7 +48,9 @@ class MigrationApplicabilityTest {
 
     private static void withService(java.util.function.Consumer<TestService> test) {
         String database = "test-migration-" + UUID.randomUUID().toString().replace("-", "");
-        try (var client = MongoClients.create(System.getProperty("quantum.test.mongo-uri", "mongodb://127.0.0.1:27017/?replicaSet=rs0"))) {
+        try (var client = MongoClients.create(System.getProperty("quantum.test.mongo-uri",
+                Optional.ofNullable(System.getenv("MONGODB_CONNECTION_STRING"))
+                        .filter(uri -> !uri.isBlank()).orElse("mongodb://127.0.0.1:27017/?replicaSet=rs0")))) {
             assertNotNull(client.getDatabase("admin").runCommand(new org.bson.Document("hello",1)).get("setName"));
             var store = (dev.morphia.MorphiaDatastore) Morphia.createDatastore(client, ManualMorphiaConfig.configure().database(database));
             store.getMapper().map(Probe.class);

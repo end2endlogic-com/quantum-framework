@@ -1,0 +1,27 @@
+quantum-system-rest/src/main/java/com/e2eq/framework/rest/resources/security/UserRealmRoleResource.java:291:         boolean wildcard = apps.contains(UserRealmRole.APPLICATION_WILDCARD);
+quantum-system-rest/src/main/java/com/e2eq/framework/rest/resources/security/UserRealmRoleResource.java:297:                 && !concrete.contains(defaultApp)) {
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/PooledRealmTenantInvitePolicy.java:200:            .anyMatch(r -> !r.isEmpty() && !held.contains(r));
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/PooledRealmTenantInvitePolicy.java:209:        if (held.contains(UserRealmRole.APPLICATION_WILDCARD)) {
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/PooledRealmTenantInvitePolicy.java:215:            .anyMatch(a -> !a.isEmpty() && !held.contains(a));
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/AccessInviteService.java:74:    private static final String ADMIN_ROLE = "admin";
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/AccessInviteService.java:75:    private static final String SYSTEM_ROLE = "system";
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/AccessInviteService.java:474:            AccountType type = interactiveTypes.contains(AccountType.SYSTEM) ? AccountType.SYSTEM
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/AccessInviteService.java:475:                : interactiveTypes.contains(AccountType.SERVICE) ? AccountType.SERVICE
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/AccessInviteService.java:476:                : interactiveTypes.contains(AccountType.USER) ? AccountType.USER
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/AccessInviteService.java:707:            boolean inviterAdmin = inviter != null && credentialCanAccessRealm(inviter, realm) && rolesInRealm(inviter, realm).contains(ADMIN_ROLE);
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/AccessInviteService.java:1045:            if (SYSTEM_ROLE.equalsIgnoreCase(role)) {
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/AccessInviteService.java:1315:            if (SYSTEM_ROLE.equals(normalized) || UserRealmRole.ROLE_EXTERNAL.equals(normalized) || !held.contains(normalized)) {
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/AccessInviteService.java:1335:        boolean wildcard = applications.contains(UserRealmRole.APPLICATION_WILDCARD);
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/AccessInviteService.java:1369:        boolean admin = credential != null && rolesInRealm(credential, realm).contains(ADMIN_ROLE);
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/AccessInviteService.java:1376:        boolean ownWildcard = own != null && own.contains(UserRealmRole.APPLICATION_WILDCARD);
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/AccessInviteService.java:1380:                && (ownWildcard || own.contains(application));
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/AccessInviteService.java:1484:            boolean wildcard = invitedApplications.contains(UserRealmRole.APPLICATION_WILDCARD)
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/AccessInviteService.java:1485:                || (current != null && current.contains(UserRealmRole.APPLICATION_WILDCARD));
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/AccessInviteService.java:1843:        out.removeIf(value -> value != null && removed.contains(value));
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/ApplicationAccessService.java:200:         if (row.getDefaultTenantId() != null && !tenants.contains(row.getDefaultTenantId().trim())) {
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/ApplicationAccessService.java:504:      if (own == null || own.contains("*") || !own.equals(requested) || delegated(caller)) {
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/ApplicationAccessService.java:526:      if (own == null || own.contains("*") || delegated(caller) || !own.equals(install.getApplicationId())) {
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/ApplicationAccessService.java:530:      return application.isPresent() && declaredRealms(application.get()).contains(install.getRealmRefName())
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/ApplicationAccessService.java:541:      if (named == null || !declared.contains(named) || named.equals(envConfigUtils.getSystemRealm())) {
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/ApplicationAccessService.java:564:         .filter(realm -> !realm.contains("*"))
+quantum-system-management/src/main/java/com/e2eq/framework/service/access/ApplicationAccessService.java:671:         .filter(role -> role != null && global.contains(role.trim().toLowerCase(java.util.Locale.ROOT)))

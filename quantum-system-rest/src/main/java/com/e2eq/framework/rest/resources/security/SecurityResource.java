@@ -408,6 +408,7 @@ public class SecurityResource {
     @RolesAllowed({ "admin", "system"})
     public Response createUser(CreateUserRequest request,
                                @QueryParam("provider") @DefaultValue("") String provider) {
+        com.e2eq.framework.rest.core.DedicatedSecurityInputs.roles(request == null ? null : request.getRoles());
         if (request == null || request.getUserId() == null || request.getUserId().isBlank()) {
             return Response.status(Response.Status.BAD_REQUEST)
                     .entity(RestError.builder()

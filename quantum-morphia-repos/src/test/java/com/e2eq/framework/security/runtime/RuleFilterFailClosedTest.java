@@ -219,7 +219,13 @@ class RuleFilterFailClosedTest {
         assertTrue(ex.getMessage().contains("does not satisfy the rule filter"), ex.getMessage());
         assertTrue(ex.getMessage().contains("write-tenant"), "message names the rule: " + ex.getMessage());
         assertTrue(ex.getMessage().contains("tenant-b"), "message names the data domain: " + ex.getMessage());
-        assertEquals(RuleEffect.DENY, response.getFinalEffect());
+        assertEquals(RuleEffect.DENY, ex.getResponse().getFinalEffect());
+        assertEquals("DENY", ex.getResponse().getDecision());
+        assertNotSame(response, ex.getResponse());
+        assertEquals(RuleEffect.ALLOW, response.getFinalEffect(), "row denial must not poison the cached policy decision");
+        assertEquals(RuleEffect.ALLOW, ruleContext.checkRules(principal, save).getFinalEffect());
+        widget.setDataDomain(principal.getDataDomain());
+        assertDoesNotThrow(() -> ruleContext.enforceWriteFilters(principal, save, response, widget));
     }
 
     @Test
@@ -270,7 +276,10 @@ class RuleFilterFailClosedTest {
             SecurityCheckException ex = assertInstanceOf(SecurityCheckException.class, thrown.getCause());
             assertTrue(ex.getMessage().contains(QUERY_PREDICATES + ") is not available"), ex.getMessage());
             assertTrue(ex.getMessage().contains("tenant-a"), "message names the data domain: " + ex.getMessage());
-            assertEquals(RuleEffect.DENY, response.getFinalEffect());
+            assertEquals(RuleEffect.DENY, ex.getResponse().getFinalEffect());
+            assertEquals("DENY", ex.getResponse().getDecision());
+            assertNotSame(response, ex.getResponse());
+            assertEquals(RuleEffect.ALLOW, response.getFinalEffect());
         }
     }
 

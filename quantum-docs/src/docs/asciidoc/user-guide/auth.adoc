@@ -190,6 +190,50 @@ Checklist:
 
 This section explains how user credentials are represented, how those records tie to tenancy and realms, and how the server chooses the database (“realm”) for REST calls.
 
+[[dedicated-security-inputs]]
+==== Dedicated platform security inputs
+
+General REST grant inputs reject the roles `system` and `admin` (case-insensitive)
+with HTTP 400, `PROTECTED_ROLE_DEDICATED_ENDPOINT`. This includes credential and
+user creation, realm memberships, application bindings and invites, including
+field-pair, bulk and CSV import paths. The response names `PUT /security/system-role`
+or `PUT /security/admin-role`, respectively (dedicated membership role-management
+endpoints provided by the Auth service).
+
+User groups are the exception for `admin`: a group may carry `admin`, and policy
+controls its membership edits. General group inputs still reject `system`, including
+field-pair and CSV/bulk edits. The built-in tenant-admin row filter prevents a tenant
+admin from reading or editing groups in the system tenant; seeds/bootstrap own those
+rows. Deployments must retain that separation in their group policies.
+
+These input restrictions apply to every caller, including system principals;
+policy still decides whether other roles may be written. Internal seeds, bootstrap
+and issuance do not pass through REST input validation. Clients must omit protected
+roles from general write payloads and use the dedicated endpoints for direct grants.
+
+`PUT /security/credential-access` requires `@RolesAllowed("system")`. It manages
+credential-wide cross-realm authority. Supply exactly one of `userId` or `refName`
+and the desired values of `realmRegEx`, `authorizedRealms`, `superuser`,
+`impersonateFilterScript`, `impersonateFilterScriptParams`, `authorizedImpersonateIds`
+and `area2RealmOverrides`. The request replaces those seven fields: omission or
+null clears a field, and `false` disables `superuser`. `superUser` is accepted as an
+alias for the model's existing spelling. Other persisted fields are retained.
+Success returns 204; an unknown credential returns 404; a caller without the system
+role receives 403.
+
+[source,json]
+----
+{"userId":"operator@example.test","realmRegEx":".*","superuser":false}
+----
+
+General credential create/save, field-pair and bulk/CSV inputs refuse non-empty
+values in these seven fields with HTTP 400, `CREDENTIAL_ACCESS_DEDICATED_ENDPOINT`,
+whose message names the dedicated endpoint. Clients must remove such values from
+ordinary write payloads and use the dedicated endpoint for access configuration.
+The existing `superUser` response field is unchanged. This is an intentional input
+contract change; no role data or stored access fields are migrated automatically.
+Internal system/service credential bootstrap and issuance continue to use repositories.
+
 What the credential model represents
 
 userId:: The human-friendly login handle that users type. Must be unique within the applicable tenancy/realm scope.
@@ -1018,6 +1062,28 @@ xref:{doc-root}/user-guide/permissions.adoc#endpoint-authentication-and-policy-d
 authentication and policy defaults] for the full rules, including
 `bypassDataScoping`.
 
+Anonymous requests to policy-protected endpoints return 401 before policy evaluation.
+This includes inherited CRUD routes on `BaseResource`; it does not change their
+unmatched-policy DENY default for authenticated callers. `@PermitAll` login and
+registration routes remain public. Anonymous `@PermitAll` requests receive an
+anonymous context without authenticated realm, application or tenant admission;
+their handlers validate request selectors. Migration checks still validate configured
+stores, but anonymous headers never choose a migration datastore or the anonymous
+principal's realm. For example, conflicting body and
+`X-Realm` login selectors return 400 even without credentials. This applies to
+public endpoints by annotation, not by URL; endpoints requiring authentication
+(including authenticated refresh routes) still require a signed-in caller.
+A verified token whose local credential has been deleted returns 401
+`PRINCIPAL_UNKNOWN`, including legacy signed-claims tokens. The token's remaining
+lifetime does not preserve a deleted identity. Existing providers and token shapes
+are unchanged.
+An authenticated caller denied by policy still
+receives 403. Author one policy per application holding one broad rule per role,
+with each role named in its rule's security header identity. A concrete
+`principalId` is an optional single-identity shortcut; multi-role policies store
+`principalId: "*"`. See the combined ORDERS example in
+xref:permissions.adoc[Permissions].
+
 === Release note: 1.4.3-SNAPSHOT: @Authenticated enforces matching policies
 
 Since 2025-12-17, `@Authenticated` endpoints skipped policy pre-authorization.
@@ -1150,3 +1216,55 @@ Keep authentication, context selection and authorization distinct. Avoid paralle
 validators, policy engines and token formats. No new extension is required merely
 to enumerate future possibilities. Preserve existing defaults; a change in role
 freshness or admission is an explicit behavioral change, not a transparent refactor.
+
+=== Identity store placement in an Auth deployment
+
+When `quantum.security.identity-store-realm` is configured, credentials,
+`UserRealmRole` memberships, user profiles, user groups and access invites use that store for repository
+CRUD, including explicit-realm overloads. Configure it to the system realm
+used by sign-in. The caller's selected realm and tenant remain the authorization
+context: storage routing does not change policy application selection, row
+filters or the scope of a requested tenant. Without the setting, existing
+repository placement remains unchanged. Explicit datastore/session overloads
+are for trusted transaction owners and retain their supplied datastore.
+
+The migration filter checks this identity store for these model resources and
+membership-list and invite resources, and `/system/permissions/check`. Policy resources
+use `quantum.security.policy-store-realm` when configured, otherwise the identity
+store. Policy CRUD, imports and rule loading honor that placement even with an
+explicit realm argument. The permission check selects the target realm catalog's
+application owner (global scope for an unowned realm); its requested tenant cannot
+widen inspection authority. Auth role resolution uses central directory groups,
+without the embedded-mode fallback into the app database. It neither checks nor initializes the caller's app
+realm for them; the identity store must still be migrated. App data resources
+retain their existing migration requirements. Auth still reads the target realm's
+catalog and active tenant memberships from the system directory for admission.
+
+In an identity-store deployment, a membership naming exactly one concrete
+`authorizedTenantIds` tenant and no tenant pattern is stamped from that tenant's
+active `RealmTenantMembership` directory entry: tenant, organization and account.
+The issuer's owner and data-segment coordinates are retained. A missing active
+entry fails with `MEMBERSHIP_TENANT_UNAVAILABLE`. REST bodies still cannot select
+`dataDomain` (`DATA_DOMAIN_NOT_PERMITTED`); repository write filters check the
+server-derived partition. Tenant-grant field patches must instead read and save
+the full membership (`MEMBERSHIP_TENANT_FULL_UPDATE_REQUIRED`). Multi-tenant,
+wildcard, pattern and empty grants retain their stored partition (or the creator's
+partition on create); the framework does not union tenant visibility or copy the
+row into each tenant. Existing rows are not bulk rewritten. Central invite reads
+and transitions retain `scope.realmRefName` isolation; legacy invites without a
+scope are not exposed through another realm after centralization.
+
+After migrations, the local identity owner's startup hook repairs the configured
+system credential's account type to `SYSTEM`, if necessary. This repair does not
+create a user profile, reset the password or require local bootstrap. The
+creation migration also classifies a fresh system credential as `SYSTEM`.
+A SYSTEM credential may select an existing active tenant without a personal
+membership; USER accounts still require their authorized membership. Realm and
+application admission and resource policy checks continue to apply.
+
+
+Application catalog resources also use the configured identity-store migration
+realm. The global application repository routes explicit-realm and default-realm
+reads and updates to its registry store. An unmigrated application data realm is
+therefore not consulted for these catalog operations; authorization still runs in
+the caller's policy context and an outdated identity store still fails closed.

@@ -129,7 +129,7 @@ A role is only a name. It grants nothing by itself: what a role may do comes fro
 | The role, plus a property of the person resolved per request (the booking, territory or account they are tied to)
 
 | What you author
-| A role string on the person's record, and one policy per role with one broad rule
+| A role string on the person's record, and one policy per application holding one broad rule per role; each rule names its role in its security header identity
 | The same, plus a `PrincipalContextPropertiesResolver` (or `AccessListResolver`) and a rule filter that references its value
 
 | Typical use
@@ -153,24 +153,18 @@ Two steps.
 * The user's `UserRealmRole` for a realm: the role holds in that realm only.
 * A `UserGroup` the user's profile belongs to: everyone in the group gets the role.
 
-. *Write one policy per role, with one broad rule.* The rule names the role as its identity, the application's area, every functional domain and every action, and keeps reads to the caller's tenant:
+. *Write one policy per application, holding one broad rule per role.* Each rule names its role in its security header `identity`. A concrete `principalId` is an optional shortcut for a single-identity policy: rules without a header identity inherit it. For a multi-role policy, store `principalId: "*"` (the persisted field is required) and name the role explicitly in every rule header. Separate single-identity policies remain supported, but are not required for different roles.
++
+The ORDERS application below keeps operations and viewer rules in one policy. Operations covers every action; the read-only viewer needs separate VIEW and LIST rules because it must not write. Both roles keep reads to the caller's tenant:
 +
 [source,json]
 ----
-{"refName":"ORDERS_OPERATIONS_POLICY","principalId":"orders-operations","principalType":"ROLE","applicationId":"orders","realmRefName":"*",
- "rules":[{"name":"orders-operations-all",
+{"refName":"ORDERS_POLICY","principalId":"*","principalType":"ROLE","applicationId":"orders","realmRefName":"*",
+ "rules":[
+  {"name":"orders-operations-all",
    "securityURI":{"header":{"identity":"orders-operations","area":"ORDERS","functionalDomain":"*","action":"*"},
      "body":{"realm":"*","orgRefName":"*","accountNumber":"*","tenantId":"*","ownerId":"*","dataSegment":"*","resourceId":"*"}},
-   "andFilterString":"dataDomain.tenantId:${pTenantId}",
-   "effect":"ALLOW","priority":50,"finalRule":false}]}
-----
-
-That is the whole setup. A read-only role is the same rule with a narrower action, one rule per action it needs:
-
-[source,json]
-----
-{"refName":"ORDERS_VIEWER_POLICY","principalId":"orders-viewer","principalType":"ROLE","applicationId":"orders","realmRefName":"*",
- "rules":[
+   "andFilterString":"dataDomain.tenantId:${pTenantId}","effect":"ALLOW","priority":50,"finalRule":false},
   {"name":"orders-viewer-view","securityURI":{"header":{"identity":"orders-viewer","area":"ORDERS","functionalDomain":"*","action":"VIEW"},
      "body":{"realm":"*","orgRefName":"*","accountNumber":"*","tenantId":"*","ownerId":"*","dataSegment":"*","resourceId":"*"}},
    "andFilterString":"dataDomain.tenantId:${pTenantId}","effect":"ALLOW","priority":50,"finalRule":false},
@@ -179,9 +173,18 @@ That is the whole setup. A read-only role is the same rule with a narrower actio
    "andFilterString":"dataDomain.tenantId:${pTenantId}","effect":"ALLOW","priority":50,"finalRule":false}]}
 ----
 
+For an area borrowed through `Application.uses`, a broad rule such as
+`SECURITY/*/*` covers only the listed domains and the actions registered by their
+owner. Both cached and uncached policy loading expand it to those concrete
+triples without changing the stored policy. A concrete action further restricts
+that expansion. Domains not listed in `uses` and actions absent from the owner's
+catalog never match this rule. Application-specific policies cannot wildcard the
+area itself or an area they neither own nor borrow. Existing policy-cache reload
+semantics apply when the vocabulary changes.
+
 Rules of thumb:
 
-* One role per kind of person, and one broad rule per role. Do not split a role into one rule per action unless a product requirement says the role must not do something. When something is refused, add it to the existing role rather than adding a new role or rule.
+* One role per kind of person; one policy per application holding one broad rule per role, with the role in each rule's security header identity. Do not split a role into one rule per action unless a product requirement says the role must not do something. When something is refused, add it to the existing role rather than adding a new role or rule.
 * Do not end a role with a catch-all `DENY`. A final DENY in one role can cancel another role's ALLOW (see <<permission-priorities>>).
 * Give a person the one role that describes them. Filters of overlapping roles are combined with AND (see <<multiple-matching-rulebases>>), so a second, narrower role takes access away rather than adding it. Do not work around that with negative priorities: move the person to the right role.
 * A copy of a role under a new name is a second role to keep in step. Assign the existing role instead, or rename it.
@@ -1210,6 +1213,13 @@ This is the mechanism that turns "settings map to capabilities" into something c
 
 === Relationship to policies, feature flags, and UI actions
 
+Row UI-action checks preserve the current resource's application scope, falling
+back to the principal's application only when the resource names none. A bounded
+SYSTEM operation may carry its application on the resource alone. Both contexts
+still reach `RuleContext`, so mismatched applications remain refused. This does
+not make `X-Application-Id` an authorization grant or change tenant row filters.
+
+
 Think of the layers this way:
 
 1. `@FunctionalMapping` and `@FunctionalAction` define the canonical scoped action tuple in code.
@@ -1647,6 +1657,21 @@ Rule fields (key ones):
 - finalRule: boolean; stop evaluating when this rule applies
 - andFilterString / orFilterString: ANTLR filter DSL snippets injected into repository queries (see Query Language section)
 - joinOp: how to combine the andFilterString group with the orFilterString group when both are present; defaults to AND
+
+A stored policy may combine several role identities in its rules, with
+`principalId: "*"`. Identity-based loading selects policies by matching principalId,
+wildcard principalId, or a matching `rules.securityURI.header.identity`. Identity
+matches are case-insensitive literal matches, not regular-expression patterns.
+Only rules for the caller's requested identities enter the identity-based result;
+cached/full loading groups rules by their identities. Both paths retain the same
+application and operating-realm scope checks, priorities and final-rule behavior.
+
+With policy admission enabled, a direct `principalType: USER` policy names a userId
+and is not checked against the application's declared role names. Vocabulary and
+action checks still apply. ROLE policies (including legacy null principalType)
+retain the declared-role check and existing platform-role exceptions. Vocabulary
+admission refusals return HTTP 400 with the diagnostic code in
+`RestError.statusMessage` and the explanation in `reasonMessage`.
 
 === How rule-contributed filters work (andFilterString, orFilterString, joinOp)
 
@@ -2304,7 +2329,7 @@ curl -X DELETE \
 === How changes affect rule bases and enforcement
 
 - Persistence vs. in-memory rules:
-  - PolicyResource updates the persistent store of policies (one policy per principalId or role with a list of rules).
+  - PolicyResource updates the persistent store of policies. Author one policy per application holding one broad rule per role, with each role named in its rule's security header identity. A concrete `principalId` is an optional single-identity shortcut; multi-role policies use `principalId: "*"`.
   - RuleContext is the in-memory evaluator used by repositories and resources to enforce permissions. It matches SecurityURIHeader/Body, orders rules by priority, and applies effects and filters.
 
 - Making persisted policy changes effective:
@@ -2317,7 +2342,7 @@ curl -X DELETE \
 - Evaluation semantics (recap):
   - Rules are sorted by ascending priority; the first decisive rule sets the outcome. finalRule=true stops further processing.
   - andFilterString/orFilterString contribute repository filters through RuleContext.getFilters(), constraining result sets and write scopes.
-  - principalId can be a concrete userId or a role; RuleContext considers both the principal and all associated roles.
+  - Each rule's security header identity selects its user or role; RuleContext considers the principal and all associated roles. A concrete `principalId` supplies the identity only when a rule omits it. Sharing a policy does not grant a caller the other roles' rules.
 
 - Safe rollout:
   - Create new policies with a higher numeric priority (lower precedence) first, test with GET /schema and dry-run queries.
@@ -3087,3 +3112,84 @@ Cross‑references:
 - Ontology usage and hasEdge: see xref:{doc-root}/user-guide/permissions.adoc#ontology-permissions[Ontology in Permission Rules].
 - Label SPI and hasLabel: see xref:{doc-root}/user-guide/permissions.adoc#label-resolution-spi[Label resolution SPI].
 - AccessListResolver for list variables in filters: see "AccessListResolvers (SPI) for list-based access" above.
+
+=== Access-management policy candidate
+
+Access member lists use `SECURITY/USER_REALM_ROLE/LIST`. Membership rows live in
+the identity catalog; their `dataDomain.tenantId` is not membership tenancy.
+Tenant administration filters use `realmRefName:${defaultRealm} &&
+authorizedTenantIds:${pTenantId}`. Realm-wide membership access still filters
+`realmRefName:${defaultRealm}`. The optional tenant query narrows these results.
+An explicit tenant selector is checked against the caller's policy before the
+member or binding query. A row shared by tenants A and B must not make a request
+for B succeed through A's visibility. The selector never replaces the principal's
+resolved tenant; unfiltered lists still return policy-visible rows.
+An excluded row is absent, not an authorization probe. Assigned-users applies
+the same governed read before application-admission filtering.
+
+Invite management uses `SECURITY/ACCESS_INVITE` with the actual operation and
+filters over `scope.realmRefName` and `scope.dataDomain.tenantId`. Binding listing
+uses `SECURITY/USER_APP_ROLE/LIST`, not a write-authority proxy. Permission
+inspection uses `system/permission/inspect` over the target membership. The
+SYSTEM exception is defined once by `SystemPrincipalAuthority.isSystem`: the
+framework system principal or an authoritative credential with account type
+SYSTEM. Request metadata and a role string alone do not define that exception.
+Invite acceptance remains token-proved; role and application delegation limits
+are still checked against the inviter.
+
+The built-in system and tenant-admin rules remain the seed-independent fail-safe.
+The three stored access policies use priorities -3 / -2 / -1 (superuser / admin /
+user), scoped to the access domains. This deliberate exception to the normal
+priority bands lets their membership/binding filters precede the unchanged
+priority-0 tenant-admin rule. Lint reports priority warnings, not errors.
+Without stored access policies, the built-in tenant filter still applies.
+
+The identity control plane migrates persisted `PLATFORM_SYSTEM_ADMIN_FULL` from
+role admin to role system in place, including its executable header identity.
+All other rule fields are retained. It never deletes `system-default-admin` and
+has no stored-policy completeness release gate. Realm-wide duties under the
+stored access policies require an operator-reviewed `superuser` grant; no user
+roles are changed automatically. Database acceptance and the lifecycle battery
+remain operator checks before a development rollout; no production activation is
+authorized. See `docs/verification/access-policy-candidate.md` for evidence.
+
+=== Realm access policy application
+
+Realm member, invite, binding, install and permission-inspection checks use the
+application recorded in the realm catalog (`Realm.applicationRef.entityRefName`).
+The incoming application's id does not select these policies. The bounded policy
+context retains the resolved identity, realm roles, tenant and delegation fields;
+the original request context is restored after governed repository operations.
+An absent or wildcard owner selects global application scope (`*`), so the
+built-ins and global policies decide system/shared-realm requests without a
+503 or borrowing the caller application's policies. SYSTEM retains the shared
+`SystemPrincipalAuthority` exception.
+
+An issuer may physically store these policies centrally while their
+`Policy.applicationId` names the realm's application and `realmRefName` names the
+realm. Applications borrow the issuer's existing domains using `Application.uses`;
+they must not duplicate its functional-domain records. Vocabulary ownership does
+not grant access: the application's policies and row filters decide. No role or
+membership migration is implied. Deployments need catalog ownership, vocabulary
+and application declarations reconciled before activation.
+
+=== Access-management permission checks
+
+`POST /system/permissions/check` evaluates `SECURITY/USER_REALM_ROLE` VIEW/LIST
+against the governed membership query. `resource.authorizedTenantIds` selects one
+target tenant; `resourceId` can narrow to a stored membership. The supplied resource
+is a selector, not proof that a visible row exists. No matching visible row returns
+DENY (the corresponding list returns empty). Self checks retain the admitted
+principal's tenant, roles and delegation constraints. `/access/members` uses VIEW,
+matching its HTTP policy action; `/security/user-realm-roles/list` uses LIST.
+
+For `SECURITY/ACCESS_INVITE/CREATE`, `resource` can contain the invite request body.
+The check uses the create operation's scope-claim validation, acceptance policy
+partition preparation, and write-filter guard. Legacy `resource.dataDomain` is
+interpreted as a scope claim when `resource.scope` is absent. It never changes the
+principal's partition. This is an authorization preview; it does not send mail,
+create an invite, reserve a duplicate key, or guarantee delivery.
+
+Direct policies match principal IDs case-insensitively, consistent with SecurityURI
+identity matching, including when the per-realm policy cache is disabled. Saving or
+deleting policies retains the existing target-realm cache invalidation.

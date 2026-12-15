@@ -161,3 +161,20 @@ Verify the real runner executes either form, respects non-empty restrictions, an
 rolls back failed work without advancing the target version. When correcting an
 older runner, audit previously skipped changes before enabling migration; an advanced
 database version alone is not evidence that every change set executed.
+
+## Realm access policy ownership
+
+Access-management policy selection uses the realm catalog's applicationRef, via
+`RealmPolicyApplicationResolver`, with a bounded principal/resource context.
+Preserve resolved roles, tenant and delegation constraints and restore the caller.
+System/shared realms without one concrete owner use global policy scope (`*`),
+retaining the built-in rules; never substitute the request's application.
+
+## Dedicated security grant inputs
+
+General REST role inputs use `DedicatedSecurityInputs`: refuse `system` and
+`admin` with 400 `PROTECTED_ROLE_DEDICATED_ENDPOINT`, directing clients to the
+corresponding membership endpoint (`/security/system-role` or `/security/admin-role`).
+Groups may carry `admin`, but general group inputs never accept `system`. Preserve
+policy row filters on existing system-tenant groups; internal bootstrap writes
+remain outside REST validation. Keep CSV and field-pair/bulk paths on the same helper.

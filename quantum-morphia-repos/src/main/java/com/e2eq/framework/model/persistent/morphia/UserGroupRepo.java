@@ -16,20 +16,9 @@ import java.util.List;
 import java.util.Optional;
 
 @ApplicationScoped
-public class UserGroupRepo extends MorphiaRepo<UserGroup> {
-   @ConfigProperty(name = "quantum.security.identity-store-realm")
-   Optional<String> identityStoreRealm = Optional.empty();
-
+public class UserGroupRepo extends IdentityMorphiaRepo<UserGroup> {
    @ConfigProperty(name = "quantum.security.group-scope.require-application", defaultValue = "false")
    boolean requireApplicationScope;
-
-   @Override
-   public String getSecurityContextRealmId() {
-      return identityStoreRealm
-         .filter(value -> !value.isBlank())
-         .map(String::trim)
-         .orElseGet(super::getSecurityContextRealmId);
-   }
 
    @Override
    protected void setDefaultValues(UserGroup model) {

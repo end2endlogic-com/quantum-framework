@@ -158,10 +158,27 @@ class ApplicationDeclarationValidatorTest {
    }
 
    @Test
-   void borrowedVocabularyOnlyForOwnRoles() {
+   void borrowedVocabularyRejectsForeignRoles() {
       Declaration d = planner();
-      d.policies().get(0).getRules().add(rule("user", "SYSTEM", "MENUITEM", "LIST"));
+      d.policies().get(0).getRules().add(rule("foreign-role", "SYSTEM", "MENUITEM", "LIST"));
       assertCodes(d, Code.POLICY_BORROWED_FOREIGN_ROLE);
+   }
+
+   @Test
+   void borrowedVocabularyAcceptsPlatformRealmRolePrincipals() {
+      Declaration d = planner();
+      d.policies().get(0).getRules().add(rule("admin", "SYSTEM", "MENUITEM", "LIST"));
+      d.policies().get(0).getRules().add(rule("user", "SYSTEM", "MENUITEM", "LIST"));
+      assertTrue(ApplicationDeclarationValidator.validate(d, PLATFORM, VocabularyEnforcement.REFUSE).isEmpty());
+   }
+
+   @Test
+   void borrowedAreaWildcardUsesDeclaredVocabulary() {
+      Declaration d = planner();
+      d.policies().get(0).getRules().add(rule("planner-user", "SYSTEM", "*", "*"));
+      assertTrue(ApplicationDeclarationValidator.validate(d, PLATFORM, VocabularyEnforcement.REFUSE).isEmpty());
+      d.application().setUses(List.of());
+      assertCodes(d, Code.POLICY_TRIPLE_UNDECLARED);
    }
 
    @Test

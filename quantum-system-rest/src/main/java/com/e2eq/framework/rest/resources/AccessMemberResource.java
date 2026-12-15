@@ -8,7 +8,6 @@ import com.e2eq.framework.rest.models.RestError;
 import com.e2eq.framework.rest.responses.AccessMemberResponse;
 import com.e2eq.framework.security.runtime.RuleContext;
 import com.e2eq.framework.service.access.AccessInviteService;
-import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -30,7 +29,6 @@ import java.util.Optional;
 @FunctionalMapping(area = "SECURITY", domain = "USER_REALM_ROLE")
 @Path("/access/members")
 @Produces(MediaType.APPLICATION_JSON)
-@RolesAllowed({"user", "admin", "system"})
 @Tag(name = "access-invites", description = "Operations related to shared access invites")
 public class AccessMemberResource {
 
@@ -42,12 +40,8 @@ public class AccessMemberResource {
 
     @GET
     @Operation(summary = "List the members of a tenant",
-        description = "Lists the members of one tenant of this realm, whatever their status: in a pooled realm the assignments that name the "
-            + "tenant in authorizedTenantIds (not those that reach it only through authorizedTenantRegEx), in a dedicated realm every assignment. "
-            + "tenantId defaults to the tenant of the request. Allowed for the system principal, a realm administrator "
-            + "(in a pooled realm only for tenants its realm assignment authorizes), and a membership administrator: a caller holding a role "
-            + "listed in quantum.access-invites.membership-admin-roles in its active realm assignment, for the tenant of the request only; "
-            + "in a pooled realm the assignment must authorize that one tenant and no other. Credentials and tokens are never returned.")
+        description = "Policy-governed members of this realm. Tenant membership is authorizedTenantIds, not the catalog row's dataDomain. "
+            + "Tenant admins see their tenant; superusers may select any tenant of the realm. Credentials and tokens are never returned.")
     @APIResponses({
         @APIResponse(responseCode = "200", description = "Members of the tenant",
             content = @Content(mediaType = "application/json", schema = @Schema(type = SchemaType.ARRAY, implementation = AccessMemberResponse.class))),

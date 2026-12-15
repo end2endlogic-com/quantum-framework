@@ -35,17 +35,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @ApplicationScoped
 public class UserAppRoleRepo extends MorphiaRepo<UserAppRole> {
 
-   /**
-    * The deployment's membership-administrator roles (the access-invite setting). They confer
-    * administrative authority, so no binding grants them ({@link ApplicationBindingValidator#RESERVED_ROLES}).
-    */
-   @ConfigProperty(name = "quantum.access-invites.membership-admin-roles")
-   Optional<List<String>> membershipAdminRoles = Optional.empty();
-
-   /** Roles reserved beyond {@link ApplicationBindingValidator#RESERVED_ROLES}: the configured membership-administrator roles. */
+   /** No deployment-specific role names are reserved; policy controls administration. */
    public List<String> alsoReservedRoles() {
-      return membershipAdminRoles == null ? List.of() : membershipAdminRoles.orElse(List.of()).stream()
-         .filter(Objects::nonNull).map(String::trim).filter(role -> !role.isEmpty()).toList();
+      return List.of();
    }
 
    @Override

@@ -22,7 +22,6 @@ import com.e2eq.framework.system.membership.RealmMembershipService;
 import com.e2eq.framework.system.remote.ControlPlaneException;
 import io.quarkus.arc.properties.IfBuildProperty;
 import io.quarkus.logging.Log;
-import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
@@ -53,10 +52,12 @@ import java.util.function.Predicate;
  * active realm.
  */
 @Path("/security/user-realm-roles")
-@RolesAllowed({ "admin", "system" })
 @Tag(name = "security", description = "Operations related to security")
 @IfBuildProperty(name = "quantum.system-rest.enabled", stringValue = "true", enableIfMissing = true)
 public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealmRoleRepo> {
+
+   @Inject
+   com.e2eq.framework.service.access.AccessInviteService accessPolicies;
 
    @Inject
    EnvConfigUtils envConfigUtils;
@@ -78,6 +79,32 @@ public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealm
 
    protected UserRealmRoleResource(UserRealmRoleRepo repo) {
       super(repo);
+   }
+
+   /** Catalog placement is not the membership realm. Apply policy in the selected realm. */
+   @Override
+   public com.e2eq.framework.rest.models.Collection<UserRealmRole> getList(
+           jakarta.ws.rs.core.HttpHeaders headers, int skip, int limit, String filter,
+           String sort, String projection, Boolean uiActions) {
+      String realm = SecurityContext.getPrincipalContext().orElseThrow().getDefaultRealm();
+      ResourceContext resource = accessPolicies.requirePolicy(realm, "SECURITY", "USER_REALM_ROLE", "LIST");
+      try (var scope = accessPolicies.openPolicyScope(resource)) {
+         var sorts = sort == null ? java.util.List.<com.e2eq.framework.model.persistent.base.SortField>of() : convertToSortField(sort);
+         var projections = projection == null ? null : com.e2eq.framework.rest.query.FilterUtils.convertProjectionFields(projection);
+         boolean computeActions = projection == null ? !Boolean.FALSE.equals(uiActions) : Boolean.TRUE.equals(uiActions);
+         if (computeActions && projections != null && projections.stream().noneMatch(p -> "dataDomain".equals(p.getFieldName()))) {
+            projections.add(new com.e2eq.framework.model.persistent.base.ProjectionField("dataDomain",
+                com.e2eq.framework.model.persistent.base.ProjectionField.ProjectionType.INCLUDE));
+         }
+         var rows = repo.getListByQuery(envConfigUtils.getSystemRealm(), skip, limit, filter, sorts, projections);
+         var result = new com.e2eq.framework.rest.models.Collection<UserRealmRole>(rows, skip, limit, filter,
+             repo.getCount(envConfigUtils.getSystemRealm(), filter), sorts);
+         result.setRealm(realm);
+         return computeActions ? repo.fillUIActions(result) : result;
+      } catch (IllegalArgumentException | jakarta.validation.ValidationException invalid) {
+         throw new jakarta.ws.rs.WebApplicationException(Response.status(Response.Status.BAD_REQUEST)
+             .entity(RestError.builder().status(400).statusMessage(invalid.getMessage()).build()).build());
+      }
    }
 
    /**
@@ -105,9 +132,13 @@ public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealm
       }
       String systemRealm = envConfigUtils.getSystemRealm();
       String realm = trimToNull(realmRefName);
-      List<UserRealmRole> assignments = realm == null
-              ? repo.findAllWithIgnoreRules(systemRealm)
-              : repo.findByRealmRefNameWithIgnoreRules(realm, systemRealm);
+      String selected = realm == null ? SecurityContext.getPrincipalContext().orElseThrow().getDefaultRealm() : realm;
+      ResourceContext resource = accessPolicies.requirePolicy(selected, "SECURITY", "USER_REALM_ROLE", "LIST");
+      List<UserRealmRole> assignments;
+      try (var scope = accessPolicies.openPolicyScope(resource)) {
+         assignments = repo.getList(systemRealm, 0, 0,
+             List.of(dev.morphia.query.filters.Filters.eq("realmRefName", selected)), null);
+      }
       // One admission rule, fed what this listing already holds: each realm's application is
       // read once, the assignment's own application list is used as loaded, and a credential is
       // read once per user and only when the rule needs its pattern.
@@ -123,7 +154,7 @@ public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealm
       com.e2eq.framework.rest.models.Collection<UserRealmRole> collection =
               new com.e2eq.framework.rest.models.Collection<>(
                       granted, 0, granted.size(), null, (long) granted.size());
-      collection.setRealm(realm == null ? systemRealm : realm);
+      collection.setRealm(selected);
       return Response.ok(collection).build();
    }
 
@@ -222,8 +253,9 @@ public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealm
    public Response evaluateApplicationAccess(@PathParam("userId") String userId,
                                              @PathParam("realmRefName") String realmRefName,
                                              @jakarta.ws.rs.QueryParam("applicationId") String applicationId) {
-      Optional<CredentialUserIdPassword> credentialOp =
-              credentialRepo.findByUserId(userId, envConfigUtils.getSystemRealm(), true);
+      Optional<UserRealmRole> membership = loadMembership(userId, realmRefName);
+      if (membership.isEmpty()) return notFound(userId, realmRefName);
+      Optional<CredentialUserIdPassword> credentialOp = visibleCredential(userId, envConfigUtils.getSystemRealm());
       if (credentialOp.isEmpty()) {
          return Response.status(Response.Status.NOT_FOUND)
                  .entity(RestError.builder()
@@ -233,7 +265,6 @@ public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealm
                  .build();
       }
       CredentialUserIdPassword credential = credentialOp.get();
-      Optional<UserRealmRole> membership = loadMembership(userId, realmRefName);
       List<String> granted = membership.map(UserRealmRole::getAuthorizedApplications).orElse(null);
       String defaultApplication = membership.map(UserRealmRole::getDefaultApplication).orElse(null);
 
@@ -436,9 +467,13 @@ public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealm
     * owner propagates as {@link ControlPlaneException} and keeps the owner's status.
     */
    private Optional<UserRealmRole> loadMembership(String userId, String realmRefName) {
+      ResourceContext resource = accessPolicies.requirePolicy(realmRefName, "SECURITY", "USER_REALM_ROLE", "VIEW");
       return realmMembershipService.realmsForUser(userId).stream()
           .filter(assignment -> realmRefName.equals(assignment.getRealmRefName()))
-          .findFirst();
+          .filter(assignment -> {
+             try { accessPolicies.enforcePolicyRow(resource, assignment); return true; }
+             catch (com.e2eq.framework.model.securityrules.SecurityCheckException denied) { return false; }
+          }).findFirst();
    }
 
    /**
@@ -448,6 +483,8 @@ public class UserRealmRoleResource extends BaseResource<UserRealmRole, UserRealm
     * it is never retried locally.
     */
    private Response writeAssignment(UserRealmRole membership, java.util.function.Function<UserRealmRole, Response> written) {
+      ResourceContext resource = accessPolicies.requirePolicy(membership.getRealmRefName(), "SECURITY", "USER_REALM_ROLE", "UPDATE");
+      accessPolicies.enforcePolicyRow(resource, membership);
       return written.apply(realmMembershipService.upsertUserRealmRole(membership));
    }
 

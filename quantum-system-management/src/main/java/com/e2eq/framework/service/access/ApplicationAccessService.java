@@ -39,7 +39,7 @@ import java.util.function.Supplier;
  * platform (the system principal) may name another for a write, and the install list names another
  * only where policy allows the caller to list that realm ({@link #listInstalls(String, String, String, String)}).
  * Who may write is decided by the existing
- * administrator definitions ({@link AccessInviteService#administrativeAuthority}) and each role's
+ * administrator definitions ({@link AccessInviteService#bindingAuthority}) and each role's
  * {@code grantableBy}; the records' own rules are applied by their repositories on every save.
  * Installs and uninstalls need the platform or a realm administrator of the tenant, with one
  * narrow exception: an application's own service identity may install and uninstall that same
@@ -175,14 +175,22 @@ public class ApplicationAccessService {
     */
    public List<UserAppRole> listBindings(String callerRealm, String applicationId, String tenantId) {
       accessDirectory.requireLocalDirectory();
-      String tenant = tenantOf(tenantId);
-      if (authorityFor(callerRealm, List.of(tenant)) == Authority.NONE) {
-         throw new ApplicationAccessException(Code.ROLE_NOT_GRANTABLE,
-            "only an administrator of tenant '" + tenant + "' may list its bindings");
-      }
+      String tenant = trimmed(tenantId);
+      ResourceContext resource = accessInviteService.requirePolicy(callerRealm, "SECURITY", "USER_APP_ROLE", "LIST");
       application(applicationId);
-      List<UserAppRole> rows = system(() ->
-         userAppRoleRepo.findByApplicationWithIgnoreRules(applicationId.trim(), callerRealm, tenant));
+      // A shared A/B row can match both the caller's A policy and a requested B filter.
+      // Authorize the selector itself before querying; it never changes the principal's tenant.
+      if (tenant != null && accessInviteService.bindingAuthority(callerRealm, List.of(tenant), "LIST") == Authority.NONE) {
+         return List.of();
+      }
+      List<UserAppRole> rows;
+      try (var scope = accessInviteService.openPolicyScope(resource)) {
+         var filters = new ArrayList<dev.morphia.query.filters.Filter>();
+         filters.add(dev.morphia.query.filters.Filters.eq("applicationId", applicationId.trim()));
+         filters.add(dev.morphia.query.filters.Filters.eq("realmRefName", callerRealm));
+         if (tenant != null) filters.add(dev.morphia.query.filters.Filters.eq("tenantIds", tenant));
+         rows = userAppRoleRepo.getList(envConfigUtils.getSystemRealm(), 0, 0, filters, null);
+      }
       if (isPlatform()) {
          return rows;
       }
@@ -191,7 +199,7 @@ public class ApplicationAccessService {
       for (UserAppRole row : rows) {
          List<String> tenants = ApplicationBindingValidator.tenants(row).stream()
             .filter(candidate -> administered.computeIfAbsent(candidate,
-               key -> authorityFor(callerRealm, List.of(key)) != Authority.NONE))
+               key -> accessInviteService.bindingAuthority(callerRealm, List.of(key), "LIST") != Authority.NONE))
             .toList();
          if (tenants.isEmpty()) {
             continue;
@@ -570,7 +578,7 @@ public class ApplicationAccessService {
          // Only the platform has authority independent of tenants.
          return isPlatform() ? Authority.PLATFORM : Authority.NONE;
       }
-      return accessInviteService.administrativeAuthority(realm, tenants);
+      return accessInviteService.bindingAuthority(realm, tenants);
    }
 
    /** The platform is the framework's system principal, by the one definition invites use. */
@@ -615,9 +623,15 @@ public class ApplicationAccessService {
       if (roles == null) {
          roles = new String[0];
       }
+      String policyApplication;
+      try {
+         policyApplication = accessInviteService.policyApplicationId(realm);
+      } catch (jakarta.ws.rs.ForbiddenException unownedRealm) {
+         return false;
+      }
       PrincipalContext inRealm = new PrincipalContext.Builder()
          .withDefaultRealm(realm)
-         .withApplicationId(caller.getApplicationId())
+         .withApplicationId(policyApplication)
          .withDataDomain(caller.getDataDomain())
          .withUserId(caller.getUserId())
          .withSubjectId(caller.getSubjectId())
@@ -636,7 +650,7 @@ public class ApplicationAccessService {
          .build();
       ResourceContext list = new ResourceContext.Builder()
          .withRealm(realm)
-         .withApplicationId(caller.getApplicationId())
+         .withApplicationId(policyApplication)
          .withArea("SECURITY")
          .withFunctionalDomain("APPLICATION_INSTALL")
          .withAction("LIST")

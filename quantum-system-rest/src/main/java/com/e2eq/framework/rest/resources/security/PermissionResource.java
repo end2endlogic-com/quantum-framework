@@ -35,6 +35,9 @@ import java.io.InputStreamReader;
 @Path("/system/permissions")
 @FunctionalMapping(area="system", domain="permission")
 public class PermissionResource {
+   @org.eclipse.microprofile.config.inject.ConfigProperty(name = "quantum.security.identity-store-realm")
+   java.util.Optional<String> identityStoreRealm = java.util.Optional.empty();
+
 
    @Inject
    @Default
@@ -109,6 +112,7 @@ public class PermissionResource {
       if (caller == null) {
          return false;
       }
+      if (accessInviteService.callerIsSystemPrincipal()) return true;
       Set<String> roles = accessInviteService.platformRoles(caller);
       if (roles.isEmpty()) {
          return false;
@@ -121,11 +125,13 @@ public class PermissionResource {
               .withRoles(roles.toArray(new String[0]))
               .withScope(caller.getScope() != null ? caller.getScope() : "AUTHENTICATED")
               .build();
-      // Decided under the application the request runs as, so application-scoped authorization
-      // (quantum.security.policy-scope.require-application) has a scope to resolve.
-      String applicationId = SecurityContext.getResourceContext().map(ResourceContext::getApplicationId)
-              .filter(id -> !isBlank(id))
-              .orElse(caller.getApplicationId());
+      String applicationId;
+      try {
+         applicationId = accessInviteService.policyApplicationId(platformRealm);
+      } catch (jakarta.ws.rs.ForbiddenException unownedRealm) {
+         return false;
+      }
+      platform.setApplicationId(applicationId);
       ResourceContext inspect = new ResourceContext.Builder()
               .withRealm(platformRealm)
               .withApplicationId(applicationId)
@@ -169,7 +175,9 @@ public class PermissionResource {
    private void requireInspection(String identity, String realm, String tenant, String[] extraRoles) {
       PrincipalContext caller = SecurityContext.getPrincipalContext().orElse(null);
       boolean self = caller != null && identity.equals(caller.getUserId())
-              && realm != null && realm.equals(caller.getDefaultRealm());
+              && realm != null && realm.equals(caller.getDefaultRealm())
+              && (tenant == null || tenant.isBlank() || (caller.getDataDomain() != null
+                  && tenant.equals(caller.getDataDomain().getTenantId())));
       Set<String> held = caller == null || caller.getRoles() == null ? Set.of()
               : new HashSet<>(Arrays.asList(caller.getRoles()));
       boolean heldExtras = extraRoles == null || held.containsAll(Arrays.asList(extraRoles));
@@ -179,7 +187,7 @@ public class PermissionResource {
       if (platformPolicyAllowsInspection(caller)) {
          return;
       }
-      if (accessInviteService.mayInspectPermissions(realm, identity, tenant)) {
+      if (accessInviteService.policyAllowsPermissionInspection(realm, identity, tenant)) {
          return;
       }
       throw new ApplicationAccessException(ApplicationAccessException.Code.PERMISSION_INSPECTION_FORBIDDEN,
@@ -965,8 +973,10 @@ public class PermissionResource {
       // Prefer explicit realm, then SecurityContext principal realm, then default
       String realm = inspectionRealm(req.realm);
       requireInspection(req.identity, realm, req.tenantId, req.roles);
-      String applicationId = (req.applicationId != null && !req.applicationId.isBlank()) ? req.applicationId :
-              SecurityContext.getPrincipalContext().map(PrincipalContext::getApplicationId).orElse(null);
+      String applicationId = identityStoreRealm.filter(value -> !value.isBlank()).isPresent()
+              ? accessInviteService.policyApplicationId(realm)
+              : (req.applicationId != null && !req.applicationId.isBlank()) ? req.applicationId
+                  : SecurityContext.getPrincipalContext().map(PrincipalContext::getApplicationId).orElse(null);
       if (applicationId == null || applicationId.isBlank()) {
          return Response.status(Response.Status.BAD_REQUEST).entity("applicationId is required").build();
       }
@@ -1053,7 +1063,23 @@ public class PermissionResource {
       @SuppressWarnings("unchecked")
       Class<? extends com.e2eq.framework.model.persistent.base.UnversionedBaseModel> typed = (Class<? extends com.e2eq.framework.model.persistent.base.UnversionedBaseModel>) mc;
       java.util.Map<String, Object> resourceMap = (req.resource != null ? req.resource : null);
-      SecurityCheckResponse resp = ruleContext.checkRules(pc, rc, typed, resourceMap, com.e2eq.framework.model.securityrules.RuleEffect.DENY, mode);
+      boolean managementRead = "SECURITY".equalsIgnoreCase(rc.getArea())
+          && "USER_REALM_ROLE".equalsIgnoreCase(rc.getFunctionalDomain())
+          && ("VIEW".equalsIgnoreCase(rc.getAction()) || "LIST".equalsIgnoreCase(rc.getAction()));
+      boolean inviteCreate = "SECURITY".equalsIgnoreCase(rc.getArea())
+          && "ACCESS_INVITE".equalsIgnoreCase(rc.getFunctionalDomain()) && "CREATE".equalsIgnoreCase(rc.getAction());
+      // For self checks, use the admitted principal exactly as the real resource does.
+      // Resource fields select the target; they cannot replace tenant, delegation or claim inputs.
+      if (managementRead || inviteCreate) {
+          var caller = SecurityContext.getPrincipalContext().orElse(null);
+          if (caller != null && req.identity.equals(caller.getUserId()) && realm.equals(caller.getDefaultRealm())
+                  && (req.roles == null || req.roles.length == 0)) {
+              pc = com.e2eq.framework.service.access.RealmPolicyApplicationResolver.forPolicy(caller, applicationId);
+          }
+      }
+      SecurityCheckResponse resp = managementRead || inviteCreate
+          ? accessInviteService.checkManagementPermission(pc, rc, resourceMap)
+          : ruleContext.checkRules(pc, rc, typed, resourceMap, com.e2eq.framework.model.securityrules.RuleEffect.DENY, mode);
 
       // Enrich roleAssignments with provenance (IDP, CREDENTIAL, USERGROUP)
       try {

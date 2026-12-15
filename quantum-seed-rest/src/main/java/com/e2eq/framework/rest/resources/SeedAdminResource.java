@@ -42,7 +42,7 @@ import io.quarkus.arc.properties.IfBuildProperty;
  */
 @Path("/admin/seeds")
 @Produces(MediaType.APPLICATION_JSON)
-@RolesAllowed({"admin", "system"})
+@RolesAllowed("system")
 @ApplicationScoped
 @Tag(name = "seeds-admin", description = "Inspect, manage, and apply seed packs and archetypes")
 @IfBuildProperty(name = "quantum.system-rest.enabled", stringValue = "true", enableIfMissing = true) // control-plane admin surface; one-switch opt-out (CONTROL_PLANE_SPLIT_DESIGN.md Phase B, wp3 tier 1)

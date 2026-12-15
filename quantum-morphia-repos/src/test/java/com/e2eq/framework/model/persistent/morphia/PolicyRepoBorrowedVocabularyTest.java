@@ -84,7 +84,7 @@ class PolicyRepoBorrowedVocabularyTest {
         PolicyRepo repo = repo(List.of(), ownerIntake("CREATE"));
         Application application = repo.applicationRepo.findByRefNameWithIgnoreRules(BORROWER).orElseThrow();
         application.setRoles(List.of(role("registration-intake")));
-        Policy policy = policy("admin", rule("admin", "SECURITY", "REGISTRATION_INTAKE", "CREATE"));
+        Policy policy = policy("foreign-admin", rule("foreign-admin", "SECURITY", "REGISTRATION_INTAKE", "CREATE"));
 
         PolicyAdmissionRefusedException refused = assertThrows(PolicyAdmissionRefusedException.class, () -> repo.setDefaultValues(policy));
         assertEquals(Code.POLICY_BORROWED_FOREIGN_ROLE, refused.code());
@@ -93,10 +93,17 @@ class PolicyRepoBorrowedVocabularyTest {
     }
 
     @Test
-    void borrowedOnlyApplicationCannotWriteWildcards() {
+    void platformRealmRolePoliciesUseBorrowedVocabularyWithoutDeclaringReservedRoles() {
         PolicyRepo repo = repo(List.of(), ownerIntake("CREATE"));
-        for (Rule rule : List.of(rule("registration-intake", "SECURITY", "*", "*"),
-                                 rule("registration-intake", "*", "*", "*"),
+        for (String role : List.of("admin", "user")) {
+            repo.setDefaultValues(policy(role, rule(role, "SECURITY", "REGISTRATION_INTAKE", "CREATE")));
+        }
+    }
+
+    @Test
+    void borrowedOnlyApplicationRefusesUnlistedAndGlobalAreas() {
+        PolicyRepo repo = repo(List.of(), ownerIntake("CREATE"));
+        for (Rule rule : List.of(rule("registration-intake", "*", "*", "*"),
                                  rule("registration-intake", "OTHER", "*", "VIEW"))) {
             PolicyAdmissionRefusedException refused = assertThrows(PolicyAdmissionRefusedException.class,
                 () -> repo.setDefaultValues(policy("registration-intake", rule)));
@@ -105,14 +112,117 @@ class PolicyRepoBorrowedVocabularyTest {
     }
 
     @Test
-    void wildcardDomainOverABorrowedAreaIsRefusedEvenWhenTheApplicationOwnsOtherAreas() {
-        PolicyRepo repo = repo(List.of(domain(BORROWER, "LICENSING", "LICENSE_REQUEST", "VIEW")), ownerIntake("CREATE"));
-        PolicyAdmissionRefusedException refused = assertThrows(PolicyAdmissionRefusedException.class,
-            () -> repo.setDefaultValues(policy("registration-intake", rule("registration-intake", "SECURITY", "*", "CREATE"))));
-        assertEquals(Code.POLICY_WILDCARD_OUTSIDE_APPLICATION, refused.code());
+    void wildcardDomainOverBorrowedAreaIsAdmittedWithOrWithoutOwnedVocabulary() {
+        for (List<FunctionalDomain> owned : List.of(List.<FunctionalDomain>of(),
+                List.of(domain(BORROWER, "LICENSING", "LICENSE_REQUEST", "VIEW")))) {
+            PolicyRepo repo = repo(owned, ownerIntake("CREATE"));
+            repo.setDefaultValues(policy("registration-intake", rule("registration-intake", "SECURITY", "*", "*")));
+        }
+    }
 
-        // Over an area it owns, a wildcard domain is admitted as before.
-        repo.setDefaultValues(policy("registration-intake", rule("registration-intake", "LICENSING", "*", "VIEW")));
+    @Test
+    void borrowedWildcardIsBoundedInCachedAndUncachedDecisions() throws Exception {
+        Policy stored = policy("registration-intake", rule("registration-intake", "SECURITY", "*", "*"));
+        PolicyRepo vocabulary = repo(List.of(), List.of(
+            domain(OWNER, "SECURITY", "REGISTRATION_INTAKE", "CREATE"),
+            domain(OWNER, "SECURITY", "SECRET", "CREATE"),
+            domain("*", "SECURITY", "GLOBAL_DOMAIN", "CREATE")));
+        PolicyRepo repo = new PolicyRepo() {
+            @Override public List<Policy> getAllListIgnoreRules(String realm) { return List.of(stored); }
+            @Override public List<Policy> getPoliciesForIdentities(String realm, java.util.Collection<String> ids) {
+                return List.of(stored);
+            }
+        };
+        repo.applicationRepo = vocabulary.applicationRepo;
+        repo.functionalDomainRepo = vocabulary.functionalDomainRepo;
+        assertBoundedDecisions(repo);
+        assertEquals("*", stored.getRules().get(0).getSecurityURI().getHeader().getFunctionalDomain());
+        assertEquals("*", stored.getRules().get(0).getSecurityURI().getHeader().getAction());
+    }
+
+    static void assertBoundedDecisions(PolicyRepo repo) throws Exception {
+        for (boolean cached : List.of(false, true)) {
+            var engine = new com.e2eq.framework.security.runtime.RuleContext();
+            for (var entry : java.util.Map.of("policyRepo", (Object) repo, "realmCacheEnabled", cached).entrySet()) {
+                var field = engine.getClass().getDeclaredField(entry.getKey());
+                field.setAccessible(true);
+                field.set(engine, entry.getValue());
+            }
+            var principal = new com.e2eq.framework.model.securityrules.PrincipalContext.Builder()
+                .withDefaultRealm("realm").withUserId("person").withRoles(new String[]{"registration-intake"})
+                .withDataDomain(new com.e2eq.framework.model.persistent.base.DataDomain("org", "account", "tenant", 0, "person"))
+                .build();
+            for (String domain : List.of("REGISTRATION_INTAKE", "SECRET")) {
+                for (String action : List.of("CREATE", "DELETE")) {
+                    var resource = new com.e2eq.framework.model.securityrules.ResourceContext.Builder()
+                        .withArea("SECURITY").withFunctionalDomain(domain).withAction(action).build();
+                    resource.setApplicationId(BORROWER);
+                    var decision = engine.checkRules(principal, resource, RuleEffect.DENY);
+                    assertEquals(domain.equals("REGISTRATION_INTAKE") && action.equals("CREATE")
+                        ? RuleEffect.ALLOW : RuleEffect.DENY,
+                        decision.getFinalEffect(),
+                        "cached=" + cached + " " + domain + "/" + action);
+                    assertEquals(domain.equals("REGISTRATION_INTAKE") && action.equals("CREATE"),
+                        decision.getMatchedRuleResults().stream().anyMatch(result ->
+                            result.getRule().getName().equals("registration-intake-*")));
+                }
+            }
+        }
+    }
+
+    @Test
+    void expansionKeepsEachDomainsActionsAndSecurityConstraints() {
+        PolicyRepo vocabulary = repo(List.of(), List.of(
+            domain(OWNER, "SECURITY", "REGISTRATION_INTAKE", "CREATE"),
+            domain(OWNER, "SECURITY", "AUDIT", "VIEW")));
+        vocabulary.applicationRepo.findByRefNameWithIgnoreRules(BORROWER).orElseThrow()
+            .getUses().get(0).setDomains(List.of("REGISTRATION_INTAKE", "AUDIT"));
+        Rule original = rule("registration-intake", "SECURITY", "*", "*");
+        original.setAndFilterString("dataDomain.tenantId:${pTenantId}");
+        original.setFinalRule(true);
+        original.setPriority(123);
+        original.setExcludedFields(List.of("secret"));
+        original.getSecurityURI().getBody().setRealm("realm");
+        Policy stored = policy("registration-intake", original);
+        PolicyRepo repo = new PolicyRepo() {
+            @Override public List<Policy> getAllListIgnoreRules(String realm) { return List.of(stored); }
+        };
+        repo.applicationRepo = vocabulary.applicationRepo;
+        repo.functionalDomainRepo = vocabulary.functionalDomainRepo;
+        List<Rule> expanded = repo.getEffectiveRules("realm", List.of()).get("registration-intake");
+        assertEquals(java.util.Set.of("audit/view", "registration_intake/create"), expanded.stream()
+            .map(rule -> rule.getSecurityURI().getHeader().getFunctionalDomain() + "/"
+                + rule.getSecurityURI().getHeader().getAction()).collect(java.util.stream.Collectors.toSet()));
+        for (Rule rule : expanded) {
+            assertEquals("realm", rule.getSecurityURI().getBody().getRealm());
+            assertEquals(original.getAndFilterString(), rule.getAndFilterString());
+            assertEquals(original.getExcludedFields(), rule.getExcludedFields());
+            assertEquals(123, rule.getPriority());
+            assertTrue(rule.isFinalRule());
+        }
+        original.getSecurityURI().getHeader().setAction("VIEW");
+        assertEquals(List.of("audit"), repo.getEffectiveRules("realm", List.of()).get("registration-intake")
+            .stream().map(rule -> rule.getSecurityURI().getHeader().getFunctionalDomain()).toList());
+    }
+
+    @Test
+    void ownedVocabularyDoesNotPermitGlobalOrUnlistedAreaWildcards() {
+        PolicyRepo repo = repo(List.of(domain(BORROWER, "LICENSING", "LICENSE_REQUEST", "VIEW")), ownerIntake("CREATE"));
+        for (String area : List.of("*", "OTHER")) {
+            assertEquals(Code.POLICY_WILDCARD_OUTSIDE_APPLICATION, assertThrows(PolicyAdmissionRefusedException.class,
+                () -> repo.setDefaultValues(policy("registration-intake", rule("registration-intake", area, "*", "*")))).code());
+        }
+        repo.applicationRepo.findByRefNameWithIgnoreRules(BORROWER).orElseThrow().setUses(List.of());
+        assertEquals(Code.POLICY_WILDCARD_OUTSIDE_APPLICATION, assertThrows(PolicyAdmissionRefusedException.class,
+            () -> repo.setDefaultValues(policy("registration-intake", rule("registration-intake", "SECURITY", "*", "*")))).code());
+    }
+
+    @Test
+    void borrowedWildcardRetainsRoleAdmission() {
+        PolicyRepo repo = repo(List.of(), ownerIntake("CREATE"));
+        repo.applicationRepo.findByRefNameWithIgnoreRules(BORROWER).orElseThrow().setRoles(List.of(role("registration-intake")));
+        assertEquals(Code.POLICY_BORROWED_FOREIGN_ROLE, assertThrows(PolicyAdmissionRefusedException.class,
+            () -> repo.setDefaultValues(policy("foreign-role", rule("foreign-role", "SECURITY", "*", "*")))).code());
     }
 
     @Test
@@ -125,15 +235,24 @@ class PolicyRepoBorrowedVocabularyTest {
     }
 
     @Test
-    void borrowedRoleCheckDoesNotDependOnThePrincipalType() {
+    void directUserPolicyDoesNotRequireADeclaredRole() {
         PolicyRepo repo = repo(List.of(), ownerIntake("CREATE"));
         Application application = repo.applicationRepo.findByRefNameWithIgnoreRules(BORROWER).orElseThrow();
         application.setRoles(List.of(role("registration-intake")));
-        Policy asUser = policy("user", rule("user", "SECURITY", "REGISTRATION_INTAKE", "CREATE"));
+        Policy asUser = policy("userT1", rule("userT1", "SECURITY", "REGISTRATION_INTAKE", "CREATE"));
         asUser.setPrincipalType(Policy.PrincipalType.USER);
 
-        PolicyAdmissionRefusedException refused = assertThrows(PolicyAdmissionRefusedException.class, () -> repo.setDefaultValues(asUser));
-        assertEquals(Code.POLICY_BORROWED_FOREIGN_ROLE, refused.code());
+        repo.setDefaultValues(asUser);
+        asUser.setPrincipalType(Policy.PrincipalType.ROLE);
+        assertEquals(Code.POLICY_BORROWED_FOREIGN_ROLE, assertThrows(PolicyAdmissionRefusedException.class,
+            () -> repo.setDefaultValues(asUser)).code());
+        asUser.setPrincipalType(null);
+        assertEquals(Code.POLICY_BORROWED_FOREIGN_ROLE, assertThrows(PolicyAdmissionRefusedException.class,
+            () -> repo.setDefaultValues(asUser)).code());
+        asUser.setPrincipalType(Policy.PrincipalType.USER);
+        asUser.setRules(List.of(rule("userT1", "SECURITY", "REGISTRATION_INTAKE", "DELETE")));
+        assertEquals(Code.POLICY_TRIPLE_UNDECLARED, assertThrows(PolicyAdmissionRefusedException.class,
+            () -> repo.setDefaultValues(asUser)).code());
     }
 
     @Test
@@ -156,7 +275,7 @@ class PolicyRepoBorrowedVocabularyTest {
         return List.of(domain(OWNER, "SECURITY", "REGISTRATION_INTAKE", actions));
     }
 
-    private static PolicyRepo repo(List<FunctionalDomain> borrowerRows, List<FunctionalDomain> ownerRows) {
+    static PolicyRepo repo(List<FunctionalDomain> borrowerRows, List<FunctionalDomain> ownerRows) {
         Application application = new Application();
         application.setRefName(BORROWER);
         VocabularyReference use = new VocabularyReference();
@@ -191,7 +310,7 @@ class PolicyRepoBorrowedVocabularyTest {
         return repo;
     }
 
-    private static FunctionalDomain domain(String applicationId, String area, String refName, String... actions) {
+    static FunctionalDomain domain(String applicationId, String area, String refName, String... actions) {
         FunctionalDomain domain = new FunctionalDomain();
         domain.setApplicationId(applicationId);
         domain.setArea(area);
@@ -212,7 +331,7 @@ class PolicyRepoBorrowedVocabularyTest {
         return role;
     }
 
-    private static Policy policy(String principal, Rule rule) {
+    static Policy policy(String principal, Rule rule) {
         Policy policy = new Policy();
         policy.setApplicationId(BORROWER);
         policy.setRealmRefName("*");
@@ -222,7 +341,7 @@ class PolicyRepoBorrowedVocabularyTest {
         return policy;
     }
 
-    private static Rule rule(String identity, String area, String domain, String action) {
+    static Rule rule(String identity, String area, String domain, String action) {
         SecurityURIHeader header = new SecurityURIHeader(identity, area, domain, action);
         return new Rule.Builder()
             .withName(identity + "-" + action)

@@ -12,7 +12,6 @@ import com.e2eq.framework.securityrules.io.YamlPolicyLoader;
 import com.e2eq.framework.securityrules.io.YamlRuleMapper;
 import com.e2eq.framework.util.SecurityUtils;
 import jakarta.inject.Inject;
-import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Consumes;
@@ -54,6 +53,9 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
    RuleContext ruleContext;
 
    @Inject
+   com.e2eq.framework.service.access.AccessInviteService accessPolicies;
+
+   @Inject
    SecurityUtils securityUtils;
 
    @Inject
@@ -64,6 +66,12 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
 
    protected PolicyResource (PolicyRepo repo) {
       super(repo);
+   }
+
+   private String targetPolicyRealm() {
+      return com.e2eq.framework.model.securityrules.SecurityContext.getPrincipalContext()
+          .map(com.e2eq.framework.model.securityrules.PrincipalContext::getDefaultRealm)
+          .filter(realm -> !realm.isBlank()).orElseGet(repo::getSecurityContextRealmId);
    }
 
    @Override
@@ -86,22 +94,24 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
     */
    @Override
    public Policy save(@Context HttpHeaders headers, Policy model) {
-      String realmId = headers.getHeaderString("X-Realm");
-      checkBaselineChange(realmId, model, null, null);
-      Policy saved = super.save(headers, model);
-      // Refresh rule context for the affected realm
-      // Use X-Realm if provided, otherwise use the realm from SecurityContext (where the policy was actually saved)
-      String effectiveRealm = (realmId != null && !realmId.isBlank()) ? realmId : repo.getSecurityContextRealmId();
-      io.quarkus.logging.Log.infof("PolicyResource: policy saved (refName=%s), refreshing rule context for realm=%s",
-          saved.getRefName(), effectiveRealm);
-      ruleContext.reloadFromRepo(effectiveRealm);
-      addBaselineWarnings(saved, effectiveRealm);
-      return saved;
+      var resource = accessPolicies.requirePolicy(targetPolicyRealm(), "SECURITY", "POLICY", model.getId() == null ? "CREATE" : "UPDATE");
+      try (var scope = accessPolicies.openPolicyScope(resource)) {
+         String realmId = headers.getHeaderString("X-Realm");
+         checkBaselineChange(realmId, model, null, null);
+         Policy saved = super.save(headers, model);
+         // Invalidate the authorization realm, independently of the physical policy store.
+         String effectiveRealm = (realmId != null && !realmId.isBlank()) ? realmId : targetPolicyRealm();
+         io.quarkus.logging.Log.infof("PolicyResource: policy saved (refName=%s), refreshing rule context for realm=%s",
+             saved.getRefName(), effectiveRealm);
+         ruleContext.reloadFromRepo(effectiveRealm);
+         addBaselineWarnings(saved, effectiveRealm);
+         return saved;
+      }
    }
 
    void checkBaselineChange(String realm, Policy incoming, String deletedRef, String deletedId) {
       if (baselineReporter == null || !baselineReporter.strict()) return;
-      String effectiveRealm = realm == null || realm.isBlank() ? repo.getSecurityContextRealmId() : realm;
+      String effectiveRealm = realm == null || realm.isBlank() ? targetPolicyRealm() : realm;
       // Resolve the target through the governed repository first: a record the caller cannot see is left
       // to BaseResource, which answers not found, so a 409 can never confirm a hidden policy exists.
       if (deletedRef != null && repo.findByRefName(deletedRef, effectiveRealm).isEmpty()) return;
@@ -132,7 +142,7 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
 
    private String policyRealm(HttpHeaders headers) {
       String realm = headers.getHeaderString("X-Realm");
-      return realm == null || realm.isBlank() ? repo.getSecurityContextRealmId() : realm;
+      return realm == null || realm.isBlank() ? targetPolicyRealm() : realm;
    }
 
    /** Preview field-pair updates on full stored records; selection remains repository-governed. */
@@ -211,8 +221,8 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
       Response response = super.deleteByRefName(headers, refName);
       // Only refresh if delete was successful (status 200)
       if (response.getStatus() == Response.Status.OK.getStatusCode()) {
-         // Use X-Realm if provided, otherwise use the realm from SecurityContext (where the policy was actually deleted)
-         String effectiveRealm = (realmId != null && !realmId.isBlank()) ? realmId : repo.getSecurityContextRealmId();
+         // Invalidate the target authorization realm, not the storage realm.
+         String effectiveRealm = (realmId != null && !realmId.isBlank()) ? realmId : targetPolicyRealm();
          io.quarkus.logging.Log.infof("PolicyResource: policy deleted (refName=%s), refreshing rule context for realm=%s",
              refName, effectiveRealm);
          ruleContext.reloadFromRepo(effectiveRealm);
@@ -231,8 +241,8 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
       Response response = super.delete(headers, id);
       // Only refresh if delete was successful (status 200)
       if (response.getStatus() == Response.Status.OK.getStatusCode()) {
-         // Use X-Realm if provided, otherwise use the realm from SecurityContext (where the policy was actually deleted)
-         String effectiveRealm = (realmId != null && !realmId.isBlank()) ? realmId : repo.getSecurityContextRealmId();
+         // Invalidate the target authorization realm, not the storage realm.
+         String effectiveRealm = (realmId != null && !realmId.isBlank()) ? realmId : targetPolicyRealm();
          io.quarkus.logging.Log.infof("PolicyResource: policy deleted (id=%s), refreshing rule context for realm=%s",
              id, effectiveRealm);
          ruleContext.reloadFromRepo(effectiveRealm);
@@ -266,12 +276,15 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
            String sort,
            String projection,
            Boolean uiActions) {
-      return mergeDefaultPolicies(
-            super.getList(headers, skip, limit, filter, sort, projection, uiActions),
-            filter,
-            skip,
-            limit,
-            headers.getHeaderString("X-Realm"));
+      var resource = accessPolicies.requirePolicy(targetPolicyRealm(), "SECURITY", "POLICY", "LIST");
+      try (var scope = accessPolicies.openPolicyScope(resource)) {
+         return mergeDefaultPolicies(
+               super.getList(headers, skip, limit, filter, sort, projection, uiActions),
+               filter,
+               skip,
+               limit,
+               headers.getHeaderString("X-Realm"));
+      }
    }
 
    static com.e2eq.framework.rest.models.Collection<Policy> mergePolicyCollections(
@@ -375,7 +388,7 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
    @Path("/refreshRuleContext")
    public Response refreshRuleContext(@HeaderParam("X-Realm") String realm) {
       // Use X-Realm if provided, otherwise use the realm from SecurityContext (user's default realm)
-      String effectiveRealm = (realm == null || realm.isBlank()) ? repo.getSecurityContextRealmId() : realm;
+      String effectiveRealm = (realm == null || realm.isBlank()) ? targetPolicyRealm() : realm;
       ruleContext.reloadFromRepo(effectiveRealm);
       return Response.ok().build();
    }
@@ -384,10 +397,9 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
    @Path("/import")
    @Consumes({MediaType.TEXT_PLAIN, "application/yaml", "text/yaml"})
    @Produces(MediaType.APPLICATION_JSON)
-   @RolesAllowed({"admin", "system"})
    public Response importPolicies(@HeaderParam("X-Realm") String realm, String yamlPayload) {
       // Use X-Realm if provided, otherwise use the realm from SecurityContext (user's default realm)
-      String effectiveRealm = (realm == null || realm.isBlank()) ? repo.getSecurityContextRealmId() : realm;
+      String effectiveRealm = (realm == null || realm.isBlank()) ? targetPolicyRealm() : realm;
 
       if (yamlPayload == null || yamlPayload.isBlank()) {
          return Response.status(Response.Status.BAD_REQUEST)
@@ -468,8 +480,7 @@ public class PolicyResource extends BaseResource<Policy, PolicyRepo> {
       // Existing policies may sit in a data domain the caller's row filters hide (e.g. seeded or earlier imports
       // stamped with the system data domain), so look the refName up without them; otherwise every re-import
       // takes the create path and duplicates the policy. The save below is still checked against the caller's rules.
-      Optional<Policy> existing = repo.findByRefName(
-              repo.getMorphiaDataStoreWrapper().getDataStore(realm), item.refName, true);
+      Optional<Policy> existing = repo.findByRefNameForImport(item.refName, realm);
       Policy policy = existing.orElseGet(Policy::new);
       boolean created = existing.isEmpty();
 

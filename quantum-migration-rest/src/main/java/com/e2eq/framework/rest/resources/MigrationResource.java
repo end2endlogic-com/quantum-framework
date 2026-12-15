@@ -37,7 +37,7 @@ import java.util.concurrent.Executor;
 import io.quarkus.arc.properties.IfBuildProperty;
 
 @Path("/system/migration")
-@RolesAllowed({"admin", "system"})
+@RolesAllowed("system")
 @IfBuildProperty(name = "quantum.system-rest.enabled", stringValue = "true", enableIfMissing = true) // control-plane admin surface; one-switch opt-out (CONTROL_PLANE_SPLIT_DESIGN.md Phase B, wp3 tier 1)
 public class MigrationResource {
    @Inject
@@ -95,7 +95,7 @@ public class MigrationResource {
    @GET
    @Path("/refnames/{realm}")
    @Produces(MediaType.APPLICATION_JSON)
-   @RolesAllowed({"system"})
+   @RolesAllowed("system")
    @FunctionalMapping(area="MIGRATION", domain="REFNAMES")
    @FunctionalAction(value = "REPORT", bypassDataScoping = true)
    public RefNameMigrationPlan refNameMigrationPlan (@PathParam("realm") String realm) {
@@ -112,7 +112,7 @@ public class MigrationResource {
    @Path("/refnames/{realm}/apply")
    @Consumes(MediaType.APPLICATION_JSON)
    @Produces(MediaType.APPLICATION_JSON)
-   @RolesAllowed({"system"})
+   @RolesAllowed("system")
    @FunctionalMapping(area="MIGRATION", domain="REFNAMES")
    @FunctionalAction(value = "APPLY", bypassDataScoping = true)
    public RefNameMigrationPlan applyRefNameMigration (@PathParam("realm") String realm, RefNameMigrationPlan reviewed) {
@@ -189,7 +189,7 @@ public class MigrationResource {
 
    @POST
    @Path("/indexes/applyIndexes/{realm}")
-   @RolesAllowed({"admin", "system"})
+   @RolesAllowed("system")
    @Produces(MediaType.APPLICATION_JSON)
    @FunctionalMapping(area="MIGRATION", domain="INDEXES")
    @FunctionalAction(value = "APPLY_INDEXES", bypassDataScoping = true)
@@ -199,7 +199,7 @@ public class MigrationResource {
 
    @POST
    @Path("/indexes/applyIndexes/{realm}/{collection}")
-   @RolesAllowed({"admin", "system"})
+   @RolesAllowed("system")
    @Produces(MediaType.APPLICATION_JSON)
    @FunctionalMapping(area="MIGRATION", domain="INDEXES")
    @FunctionalAction(value = "APPLY_INDEXES_COLLECTION", bypassDataScoping = true)
@@ -210,7 +210,7 @@ public class MigrationResource {
 
    @POST
    @Path("/indexes/applyAllIndexes/{realm}")
-   @RolesAllowed({"admin", "system"})
+   @RolesAllowed("system")
    @Produces(MediaType.APPLICATION_JSON)
    @FunctionalMapping(area="MIGRATION", domain="INDEXES")
    @FunctionalAction(value = "APPLY_ALL_INDEXES", bypassDataScoping = true)
@@ -220,7 +220,7 @@ public class MigrationResource {
 
    @POST
    @Path("/indexes/dropAllIndexes/{realm}")
-   @RolesAllowed({"admin", "system"})
+   @RolesAllowed("system")
    @Produces(MediaType.APPLICATION_JSON)
    @FunctionalMapping(area="MIGRATION", domain="INDEXES")
    @FunctionalAction(value = "DROP_ALL_INDEXES", bypassDataScoping = true)
@@ -230,7 +230,7 @@ public class MigrationResource {
 
    @POST
    @Path("/indexes/drop/{realm}/{collection}")
-   @RolesAllowed({"admin", "system"})
+   @RolesAllowed("system")
    @Produces(MediaType.APPLICATION_JSON)
    @FunctionalMapping(area="MIGRATION", domain="INDEXES")
    @FunctionalAction(value = "DROP_INDEX", bypassDataScoping = true)
@@ -241,7 +241,7 @@ public class MigrationResource {
 
    @POST
    @Path("/changeSet/execute/{realm}/{beanRefName}")
-   @RolesAllowed({"admin", "system"})
+   @RolesAllowed("system")
    @Produces(MediaType.SERVER_SENT_EVENTS)
    @FunctionalMapping(area="MIGRATION", domain="CHANGE_SET")
    @FunctionalAction(value = "EXECUTE_CHANGE_SET", bypassDataScoping = true)
@@ -277,7 +277,7 @@ public class MigrationResource {
    @POST
    @Path("/initialize/{realm}")
    @Produces(MediaType.SERVER_SENT_EVENTS)
-   @RolesAllowed({"admin", "system"})
+   @RolesAllowed("system")
    @FunctionalMapping(area="MIGRATION", domain="DATABASE")
    @FunctionalAction(value = "INITIALIZE", bypassDataScoping = true)
    public void initializeDatabase (@PathParam("realm") String realm, @Context SseEventSink eventSink, @Context Sse sse) {
@@ -311,7 +311,7 @@ public class MigrationResource {
 
    @GET
    @Path("/start")
-   @RolesAllowed({"admin", "system"})
+   @RolesAllowed("system")
    @Produces(MediaType.SERVER_SENT_EVENTS)
    @FunctionalMapping(area="MIGRATION", domain="DATABASE")
    @FunctionalAction(value = "RUN_ALL", bypassDataScoping = true)
@@ -342,7 +342,7 @@ public class MigrationResource {
 
    @GET
    @Path("/start/{realm}")
-   @RolesAllowed({"admin", "system"})
+   @RolesAllowed("system")
    @Produces(MediaType.SERVER_SENT_EVENTS)
    @FunctionalMapping(area="MIGRATION", domain="DATABASE")
    @FunctionalAction(value = "RUN", bypassDataScoping = true)

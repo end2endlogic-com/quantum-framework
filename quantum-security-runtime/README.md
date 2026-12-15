@@ -208,3 +208,13 @@ Request migration checks reuse `SystemRealmOwnership`: embedded deployments chec
 the system schema; remote deployments leave that schema to the control-plane owner.
 Application schema checks still fail closed in either mode. This is independent of
 authentication and admission and does not grant access to a remote system database.
+
+Identity-store deployments (`quantum.security.identity-store-realm`) check the
+identity database schema for application catalog, credential, membership, user-profile and user-group resources,
+including the membership-list and invite functional domains and the permission
+check action. Policy resources check their configured policy store, falling back
+to the identity store. `IdentityStoreRequestRealm`
+selects storage ownership from the resource's model/mapping; it never rewrites
+the admitted principal. `RealmSetupRequestFilter` does not initialize an app
+realm for these identity-only requests. Other resources keep their app schema
+checks, and an outdated identity store still fails closed.

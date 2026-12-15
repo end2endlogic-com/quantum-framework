@@ -211,6 +211,13 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
                 requestContext.getUriInfo().getPath());
         }
 
+        // Policy answers authorization questions only after identity is established.
+        // Keep public login/registration handlers exempt and preserve the DENY default
+        // for unannotated resources (adding @Authenticated would change that default).
+        if (!isPermitAllEndPoint && !authenticatedRequest()) {
+            throw new io.quarkus.security.UnauthorizedException();
+        }
+
         boolean isAuthenticatedEndPoint = isAuthenticatedEndpoint();
         if (isAuthenticatedEndPoint && Log.isDebugEnabled()) {
             Log.debugf("@Authenticated endpoint detected: %s - requiring sign-in; unmatched policy defaults to ALLOW",
@@ -543,6 +550,12 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
     }
 
     protected PrincipalContext determinePrincipalContext(ContainerRequestContext requestContext) {
+        // Public handlers own anonymous input validation (including login realm selectors).
+        // Keep their anonymous context, but never admit it as an authenticated identity
+        // through realm, application, tenant or delegation resolution.
+        if (isPermitAllEndpoint() && !authenticatedRequest()) {
+            return buildAnonymousContext(null);
+        }
         RequestAuthorizationState requestState = RequestAuthorizationState.from(routingContext);
         if (requestState != null) requestState.beginAdmission();
         canonicalizeRealmHeader(requestContext);
@@ -595,7 +608,12 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
                 // never from claims (IDENTITY_ONLY_TOKENS_DESIGN.md section 1, step 4).
                 resolution = resolveIdentityOnlyAccessToken(requestContext, realm, tenantId);
             } else {
-                resolution = resolver().resolve(localCredentialRequest(requestContext, realm, tenantId, identityOnlyService));
+                try {
+                    resolution = resolver().resolve(localCredentialRequest(requestContext, realm, tenantId, identityOnlyService));
+                } catch (com.e2eq.framework.security.principal.PrincipalResolutionException refused) {
+                    throw com.e2eq.framework.security.principal.RemotePrincipalResolutionException.of(
+                            refused.error(), refused.getMessage());
+                }
             }
             PrincipalContext resolvedContext = resolution.actingService() == null ? resolution.context()
                     : delegatedContext(resolution.context(), resolution.actingService());

@@ -262,6 +262,14 @@ class PrincipalContextResolverParityTest {
         assertThrows(ForbiddenException.class, () -> viaFilter("alice@acme", Map.of("X-Realm", "acme-D3")));
     }
 
+    @Test
+    void deletedCredentialUsesTheTypedHttpRefusalOnTheSignedPath() {
+        var refused = assertThrows(com.e2eq.framework.security.principal.RemotePrincipalResolutionException.class,
+                () -> viaFilter("alice@acme", Map.of(), Set.of(), null, true));
+        assertEquals(401, refused.getResponse().getStatus());
+        assertEquals("PRINCIPAL_UNKNOWN", refused.code());
+    }
+
     // --- harness ---
 
     private static void assertSamePrincipal(PrincipalContext expected, PrincipalContext actual) {
@@ -295,6 +303,11 @@ class PrincipalContextResolverParityTest {
 
     private PrincipalContext viaFilter(String userId, Map<String, String> headers, Set<String> tokenRoles,
                                        jakarta.ws.rs.container.ResourceInfo resourceInfo) {
+        return viaFilter(userId, headers, tokenRoles, resourceInfo, false);
+    }
+
+    private PrincipalContext viaFilter(String userId, Map<String, String> headers, Set<String> tokenRoles,
+                                       jakarta.ws.rs.container.ResourceInfo resourceInfo, boolean deleteCredential) {
         CredentialUserIdPassword credential = world.credential(userId);
         Map<String, Object> claims = new HashMap<>();
         claims.put("sub", credential.getSubject());
@@ -318,6 +331,7 @@ class PrincipalContextResolverParityTest {
 
         Map<String, String> all = new HashMap<>(headers);
         all.put("Authorization", "Bearer signed-in");
+        if (deleteCredential) world.credentials.remove(userId);
         return filter.determinePrincipalContext(request(all));
     }
 

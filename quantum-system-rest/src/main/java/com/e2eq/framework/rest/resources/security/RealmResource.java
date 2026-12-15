@@ -26,7 +26,6 @@ import io.quarkus.arc.properties.IfBuildProperty;
 
 
 @Path("/security/realm")
-@RolesAllowed({ "admin", "system" })
 @Tag(name = "security", description = "Operations related to security")
 @IfBuildProperty(name = "quantum.system-rest.enabled", stringValue = "true", enableIfMissing = true) // control-plane admin surface; one-switch opt-out (CONTROL_PLANE_SPLIT_DESIGN.md Phase B, wp3 tier 1)
 public class RealmResource extends BaseResource<Realm, BaseMorphiaRepo<Realm>> {
@@ -44,7 +43,6 @@ public class RealmResource extends BaseResource<Realm, BaseMorphiaRepo<Realm>> {
 
    @Path("byTenantId")
    @GET
-   @RolesAllowed({"user", "admin", "system"})
    @PermissionCheck(
       area = "Security",
       functionalDomain="Realm",
@@ -69,8 +67,8 @@ public class RealmResource extends BaseResource<Realm, BaseMorphiaRepo<Realm>> {
    @Produces({ "application/json"})
    @Consumes({"application/json"})
    @GET
-   @RolesAllowed({"user", "admin", "system"})
    @com.e2eq.framework.annotations.FunctionalAction(value = "VIEW", bypassDataScoping = true)
+   @io.quarkus.security.Authenticated
    public Response possibleImpersonationRealms() {
       PrincipalContext pContext;
       if (!SecurityContext.getPrincipalContext().isPresent()) {
@@ -101,7 +99,7 @@ public class RealmResource extends BaseResource<Realm, BaseMorphiaRepo<Realm>> {
    @GET
    @Produces({ "application/json"})
    @Consumes({"application/json"})
-   @RolesAllowed({"user", "admin", "system"})
+   @RolesAllowed("system")
    public Response accessible(@QueryParam("userId") String userId, @QueryParam("subjectId") String subjectId) {
       if ((userId == null || userId.isBlank()) && (subjectId == null || subjectId.isBlank())) {
          RestError error = RestError.builder()
@@ -134,4 +132,36 @@ public class RealmResource extends BaseResource<Realm, BaseMorphiaRepo<Realm>> {
       return Response.ok(((RealmRepo) repo).computeAllowedRealms(ocred.get())).build();
    }
 
+
+   /** Platform catalog deletion; scoped reads and updates remain policy-controlled. */
+   @Override
+   @RolesAllowed("system")
+   public Response delete(jakarta.ws.rs.core.HttpHeaders headers, String value)
+           throws com.e2eq.framework.exceptions.ReferentialIntegrityViolationException {
+      return super.delete(headers, value);
+   }
+
+   /** Platform catalog deletion; scoped reads and updates remain policy-controlled. */
+   @Override
+   @RolesAllowed("system")
+   public Response deleteByPathId(jakarta.ws.rs.core.HttpHeaders headers, String value)
+           throws com.e2eq.framework.exceptions.ReferentialIntegrityViolationException {
+      return super.deleteByPathId(headers, value);
+   }
+
+   /** Platform catalog deletion; scoped reads and updates remain policy-controlled. */
+   @Override
+   @RolesAllowed("system")
+   public Response deleteByRefName(jakarta.ws.rs.core.HttpHeaders headers, String value)
+           throws com.e2eq.framework.exceptions.ReferentialIntegrityViolationException {
+      return super.deleteByRefName(headers, value);
+   }
+
+   /** Platform catalog deletion; scoped reads and updates remain policy-controlled. */
+   @Override
+   @RolesAllowed("system")
+   public Response deleteByPathRefName(jakarta.ws.rs.core.HttpHeaders headers, String value)
+           throws com.e2eq.framework.exceptions.ReferentialIntegrityViolationException {
+      return super.deleteByPathRefName(headers, value);
+   }
 }

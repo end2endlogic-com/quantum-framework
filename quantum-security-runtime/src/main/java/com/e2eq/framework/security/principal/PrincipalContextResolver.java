@@ -230,7 +230,9 @@ public class PrincipalContextResolver {
             requireSessionApplicationAdmitted(context, () -> resolved);
         }
 
-        if (identity) {
+        if (effective.getAccountType() == AccountType.SYSTEM) {
+            context = selectSystemTenant(context, request.tenantId());
+        } else if (identity) {
             // A platform operation that needs no tenant keeps the base data domain, exactly as the
             // signed path's tenantSelectionExempt; a requested tenant is still authorized.
             boolean selectTenant = !(request.tenantSelectionOptional() && blank(request.tenantId()));
@@ -391,12 +393,8 @@ public class PrincipalContextResolver {
             }
         }
         if (found.isEmpty()) {
-            if (request.identityOnly()) {
-                throw refusal(PrincipalResolutionError.PRINCIPAL_UNKNOWN,
-                        "No credential for the verified identity");
-            }
-            throw new IllegalStateException(String.format(
-                    "Subject %s not found in credentialUserIdPassword collection in realm:%s", sub, systemRealm));
+            throw refusal(PrincipalResolutionError.PRINCIPAL_UNKNOWN,
+                    "No credential for the verified identity");
         }
         return found.get();
     }
@@ -1674,6 +1672,27 @@ public class PrincipalContextResolver {
         return withTenant(context, effectiveRealm, tenantId, assignment, membership);
     }
 
+    /** A directory-classified platform identity needs no personal membership; the selected tenant must exist. */
+    private PrincipalContext selectSystemTenant(PrincipalContext context, String requestedTenant) {
+        if (blank(requestedTenant)) return context;
+        String tenant = requestedTenant.trim();
+        Realm realm = systemDirectory.findRealmByRefName(context.getDefaultRealm())
+                .orElseThrow(() -> refusal(PrincipalResolutionError.TENANT_NOT_AUTHORIZED,
+                        "The selected realm is not registered"));
+        if (realm.getTenancyMode() != RealmTenancyMode.MULTI_TENANT) {
+            if (realm.getDomainContext() == null || !tenant.equals(realm.getDomainContext().getTenantId())) {
+                throw refusal(PrincipalResolutionError.TENANT_NOT_AUTHORIZED,
+                        "The selected tenant is not the realm's tenant");
+            }
+            return copy(context).withDomainContext(realm.getDomainContext())
+                    .withDataDomain(realm.getDomainContext().toDataDomain(context.getUserId())).build();
+        }
+        RealmTenantMembership membership = realmMembershipService.tenantInRealm(context.getDefaultRealm(), tenant)
+                .orElseThrow(() -> refusal(PrincipalResolutionError.TENANT_NOT_AUTHORIZED,
+                        "The selected tenant is not active in the realm"));
+        return withTenant(context, context.getDefaultRealm(), tenant, null, membership);
+    }
+
     private static boolean sameDataCoordinate(DomainContext realmContext, DomainContext current) {
         return current != null
                 && Objects.equals(realmContext.getTenantId(), current.getTenantId())
@@ -1716,7 +1735,7 @@ public class PrincipalContextResolver {
         // The user's default partition in the realm (its assignment's data domain) refines the
         // membership coordinate when it is for this same tenant/org/account: its data segment and
         // location carry over. Tenant, org and account always come from the membership.
-        DataDomain partition = assignment.getDataDomain();
+        DataDomain partition = assignment == null ? null : assignment.getDataDomain();
         boolean partitionApplies = partition != null
                 && tenantId.equals(partition.getTenantId() == null ? null : partition.getTenantId().trim())
                 && Objects.equals(membership.getOrganizationRefName(), partition.getOrgRefName())

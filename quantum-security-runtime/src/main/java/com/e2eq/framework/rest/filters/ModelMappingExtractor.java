@@ -97,7 +97,7 @@ public class ModelMappingExtractor implements ContainerRequestFilter {
         }
     }
 
-    private Class<?> findModelClass(Class<?> resourceClass) {
+    static Class<?> findModelClass(Class<?> resourceClass) {
         Class<?> clazz = resourceClass;
         while (clazz != null && clazz != Object.class) {
             java.lang.reflect.Type genericSuperclass = clazz.getGenericSuperclass();

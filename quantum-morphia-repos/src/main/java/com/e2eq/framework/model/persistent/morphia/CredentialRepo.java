@@ -31,7 +31,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 @ApplicationScoped
-public class CredentialRepo extends MorphiaRepo<CredentialUserIdPassword> {
+public class CredentialRepo extends IdentityMorphiaRepo<CredentialUserIdPassword> {
    @Inject
    EnvConfigUtils envConfigUtils;
 
@@ -51,8 +51,7 @@ public class CredentialRepo extends MorphiaRepo<CredentialUserIdPassword> {
 
    @Override
    public String getDatabaseName () {
-      //return morphiaDataStore.getDataStore(securityUtils.getSystemRealm()).getDatabase().getName();
-      return envConfigUtils.getSystemRealm();
+      return resolveIdentityStoreRealm(envConfigUtils.getSystemRealm());
    }
 
    /**
@@ -112,7 +111,7 @@ public class CredentialRepo extends MorphiaRepo<CredentialUserIdPassword> {
    }
 
    public List<CredentialUserIdPassword> findByParentSubject(@NotNull String parentSubject, @NotNull String realmId) {
-      Datastore ds = morphiaDataStoreWrapper.getDataStore(realmId);
+      Datastore ds = repositoryDataStore(realmId);
       Query<CredentialUserIdPassword> query = ds.find(CredentialUserIdPassword.class)
               .filter(Filters.eq("parentCredentialSubject", parentSubject));
       return query.stream().toList();
@@ -127,7 +126,7 @@ public class CredentialRepo extends MorphiaRepo<CredentialUserIdPassword> {
    }
 
    public Optional<CredentialUserIdPassword> findBySubject(@NotNull String subject, @NotNull String realmId, boolean ignoreRules) {
-      Datastore ds = morphiaDataStoreWrapper.getDataStore(realmId);
+      Datastore ds = repositoryDataStore(realmId);
       if (Log.isDebugEnabled()) {
          Log.debug("DataStore: dataBaseName:" + ds.getDatabase().getName() + " retrieved via realmId:" + realmId);
       }
@@ -195,7 +194,7 @@ public class CredentialRepo extends MorphiaRepo<CredentialUserIdPassword> {
       if (userId == null || realmId == null) {
          throw new IllegalArgumentException("userId and realmId are required");
       }
-      return Optional.ofNullable(morphiaDataStoreWrapper.getDataStore(realmId)
+      return Optional.ofNullable(repositoryDataStore(realmId)
          .find(CredentialUserIdPassword.class)
          .filter(Filters.eq("userId", userId))
          .first(new dev.morphia.query.FindOptions().collation(com.mongodb.client.model.Collation.builder()
@@ -212,7 +211,7 @@ public class CredentialRepo extends MorphiaRepo<CredentialUserIdPassword> {
       if (userIds.isEmpty()) {
          return List.of();
       }
-      try (dev.morphia.query.MorphiaCursor<CredentialUserIdPassword> cursor = morphiaDataStoreWrapper.getDataStore(realmId)
+      try (dev.morphia.query.MorphiaCursor<CredentialUserIdPassword> cursor = repositoryDataStore(realmId)
               .find(CredentialUserIdPassword.class)
               .filter(Filters.in("userId", userIds))
               .iterator()) {
@@ -228,7 +227,7 @@ public class CredentialRepo extends MorphiaRepo<CredentialUserIdPassword> {
          throw new IllegalArgumentException("parameter realmId can not be null");
       }
 
-      Datastore ds = morphiaDataStoreWrapper.getDataStore(realmId);
+      Datastore ds = repositoryDataStore(realmId);
       if (Log.isDebugEnabled()) {
          Log.debug("DataStore: dataBaseName:" + ds.getDatabase().getName() + " retrieved via realmId:" + realmId);
       }
@@ -325,7 +324,7 @@ public class CredentialRepo extends MorphiaRepo<CredentialUserIdPassword> {
 
    @Override
    public CloseableIterator<CredentialUserIdPassword> getStreamByQuery (int skip, int limit, @Nullable String query, @Nullable List<SortField> sortFields, @Nullable List<ProjectionField> projectionFields) {
-      return  super.getStreamByQuery(morphiaDataStoreWrapper.getDataStore(envConfigUtils.getSystemRealm()), skip, limit, query, sortFields, projectionFields);
+      return  super.getStreamByQuery(repositoryDataStore(envConfigUtils.getSystemRealm()), skip, limit, query, sortFields, projectionFields);
    }
 
    @Override
@@ -340,7 +339,7 @@ public class CredentialRepo extends MorphiaRepo<CredentialUserIdPassword> {
 
    @Override
    public long updateActiveStatus (ObjectId id, ActiveStatus activeStatus) {
-      return super.updateActiveStatus(morphiaDataStoreWrapper.getDataStore(envConfigUtils.getSystemRealm()), id, activeStatus);
+      return super.updateActiveStatus(repositoryDataStore(envConfigUtils.getSystemRealm()), id, activeStatus);
    }
 
    @Override
@@ -350,12 +349,12 @@ public class CredentialRepo extends MorphiaRepo<CredentialUserIdPassword> {
 
    @Override
    public long update (@org.jetbrains.annotations.NotNull ObjectId id, @org.jetbrains.annotations.NotNull Pair<String, Object>... pairs) throws InvalidStateTransitionException {
-      return super.update(morphiaDataStoreWrapper.getDataStore(envConfigUtils.getSystemRealm()), id, pairs);
+      return super.update(repositoryDataStore(envConfigUtils.getSystemRealm()), id, pairs);
    }
 
    @Override
    public CredentialUserIdPassword merge (@org.jetbrains.annotations.NotNull CredentialUserIdPassword entity) {
-      return super.merge(morphiaDataStoreWrapper.getDataStore(envConfigUtils.getSystemRealm()), entity);
+      return super.merge(repositoryDataStore(envConfigUtils.getSystemRealm()), entity);
    }
 
    /**
@@ -365,7 +364,7 @@ public class CredentialRepo extends MorphiaRepo<CredentialUserIdPassword> {
     */
    @Override
    public List<CredentialUserIdPassword> save(List<CredentialUserIdPassword> entities) {
-      return this.save(morphiaDataStoreWrapper.getDataStore(envConfigUtils.getSystemRealm()),entities);
+      return this.save(repositoryDataStore(envConfigUtils.getSystemRealm()),entities);
    }
 
    @Override
@@ -380,15 +379,15 @@ public class CredentialRepo extends MorphiaRepo<CredentialUserIdPassword> {
 
    @Override
    public List<CredentialUserIdPassword> getAllList () {
-      return this.getAllList(morphiaDataStoreWrapper.getDataStore(envConfigUtils.getSystemRealm()));
+      return this.getAllList(repositoryDataStore(envConfigUtils.getSystemRealm()));
    }
 
    @Override
    public List<CredentialUserIdPassword> getListByQuery(int skip, int limit, @Nullable String query, List<SortField> sortFields, @Nullable List<ProjectionField> projectionFields) {
-      return getListByQuery(morphiaDataStoreWrapper.getDataStore(envConfigUtils.getSystemRealm()), skip, limit, query, sortFields, projectionFields);
+      return getListByQuery(repositoryDataStore(envConfigUtils.getSystemRealm()), skip, limit, query, sortFields, projectionFields);
    }
    @Override
    public List<CredentialUserIdPassword> getListFromReferences(List<EntityReference> references) {
-      return getListFromReferences(morphiaDataStoreWrapper.getDataStore(envConfigUtils.getSystemRealm()), references);
+      return getListFromReferences(repositoryDataStore(envConfigUtils.getSystemRealm()), references);
    }
 }

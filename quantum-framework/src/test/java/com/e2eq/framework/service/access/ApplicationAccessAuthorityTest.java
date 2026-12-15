@@ -69,11 +69,11 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
     public static class MembershipAdminProfile implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("quantum.access-invites.membership-admin-roles", MEMBERSHIP_ADMIN);
+            return Map.of();
         }
     }
 
-    static final String MEMBERSHIP_ADMIN = "membership-admin";
+    static final String MEMBERSHIP_ADMIN = "admin";
     private static final String PASSWORD = "B1nd-Authority-P@ssw0rd!";
     static final String POOLED = "bind-authority-pooled";
     private static final String OTHER_REALM = "bind-authority-other";
@@ -113,6 +113,7 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
     @Inject
     SecurityUtils securityUtils;
 
+    private RealmAccessPolicyFixture policies;
     private String suffix;
     private String app;
     private final List<String> userIds = new ArrayList<>();
@@ -127,6 +128,7 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
 
     @BeforeEach
     void setUp() {
+        policies = new RealmAccessPolicyFixture(ruleContext);
         suffix = UUID.randomUUID().toString().substring(0, 8);
         app = "bind-authority-" + suffix;
         registerPooledRealm();
@@ -162,28 +164,89 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
             ruleContext.reloadFromRepo(granted[0]);
         }
         grantedPolicies.clear();
+        policies.close();
     }
 
     @Inject
     AccessInviteService inviteService;
 
     @Test
-    void permissionInspectionRequiresAuthorityOverEveryTargetTenant() {
+    void permissionInspectionUsesMembershipContainingSelectedTenant() {
         String admin = member("inspection-admin", List.of(TENANT_A), List.of("admin"));
         String own = member("inspection-own", List.of(TENANT_A), List.of("viewer"));
         String foreign = member("inspection-foreign", List.of(TENANT_B), List.of("viewer"));
         String shared = member("inspection-shared", List.of(TENANT_A, TENANT_B), List.of("viewer"));
         String membershipAdmin = member("inspection-membership-admin", List.of(TENANT_A), List.of(MEMBERSHIP_ADMIN));
-        assertTrue(as(signedIn(admin, TENANT_A), () -> inviteService.mayInspectPermissions(POOLED, own, null)));
-        for (String target : List.of(foreign, shared, "missing-inspection-user")) {
+        assertTrue(as(signedIn(admin, TENANT_A), () -> inviteService.policyAllowsPermissionInspection(POOLED, own, null)));
+        for (String target : List.of(foreign, "missing-inspection-user")) {
             org.junit.jupiter.api.Assertions.assertFalse(as(signedIn(admin, TENANT_A),
-                () -> inviteService.mayInspectPermissions(POOLED, target, TENANT_A)));
+                () -> inviteService.policyAllowsPermissionInspection(POOLED, target, TENANT_A)));
         }
         org.junit.jupiter.api.Assertions.assertFalse(as(signedIn(admin, TENANT_A),
-            () -> inviteService.mayInspectPermissions(POOLED, own, TENANT_B)));
-        org.junit.jupiter.api.Assertions.assertFalse(as(signedIn(membershipAdmin, TENANT_A),
-            () -> inviteService.mayInspectPermissions(POOLED, own, TENANT_A)));
-        assertTrue(asSystem(() -> inviteService.mayInspectPermissions(POOLED, foreign, TENANT_B)));
+            () -> inviteService.policyAllowsPermissionInspection(POOLED, own, TENANT_B)));
+        assertTrue(as(signedIn(admin, TENANT_A), () -> inviteService.policyAllowsPermissionInspection(POOLED, shared, TENANT_A)));
+        assertTrue(as(signedIn(membershipAdmin, TENANT_A),
+            () -> inviteService.policyAllowsPermissionInspection(POOLED, own, TENANT_A)));
+        assertTrue(asSystem(() -> inviteService.policyAllowsPermissionInspection(POOLED, foreign, TENANT_B)));
+    }
+
+    @Test
+    void bindingListUsesListPolicyForAdminSuperuserUserAndSystem() {
+        String a = member("binding-a", List.of(TENANT_A), List.of("viewer"));
+        String b = member("binding-b", List.of(TENANT_B), List.of("viewer"));
+        asSystem(() -> accessService.install(POOLED, install(null, null, TENANT_A)));
+        asSystem(() -> accessService.install(POOLED, install(null, null, TENANT_B)));
+        asSystem(() -> accessService.putBinding(POOLED, binding(a, List.of(TENANT_A), null, "planner-user")));
+        asSystem(() -> accessService.putBinding(POOLED, binding(b, List.of(TENANT_B), null, "planner-user")));
+        for (String role : List.of("admin", "superuser", "user")) {
+            String caller = member("binding-" + role, List.of(TENANT_A), List.of(role));
+            as(signedIn(caller, TENANT_A), () -> {
+                if (role.equals("user")) {
+                    assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> accessService.listBindings(POOLED, app, null));
+                } else {
+                    var rows = accessService.listBindings(POOLED, app, null);
+                    assertTrue(rows.stream().anyMatch(row -> a.equals(row.getUserId())));
+                    assertEquals(role.equals("superuser"), rows.stream().anyMatch(row -> b.equals(row.getUserId())));
+                    assertTrue(rows.stream().allMatch(row -> POOLED.equals(row.getRealmRefName())));
+                    assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> accessService.listBindings(OTHER_REALM, app, null));
+                }
+                return null;
+            });
+        }
+        assertEquals(2, asSystem(() -> accessService.listBindings(POOLED, app, null)).size());
+    }
+
+    @Inject com.e2eq.framework.rest.resources.security.PermissionResource permissionResource;
+
+    @Test
+    @io.quarkus.test.security.TestSecurity(user = "fixture-authenticated")
+    void permissionEndpointScopesInspectionToThePolicyVisibleMembership() {
+        String a = member("permission-a", List.of(TENANT_A), List.of("viewer"));
+        String b = member("permission-b", List.of(TENANT_B), List.of("viewer"));
+        for (String role : List.of("admin", "superuser", "user")) {
+            String caller = member("permission-" + role, List.of(TENANT_A), List.of(role));
+            as(signedIn(caller, TENANT_A), () -> {
+                for (String target : List.of(a, b)) {
+                    var request = new com.e2eq.framework.rest.resources.security.PermissionResource.CheckRequest();
+                    request.identity = target; request.realm = POOLED; request.applicationId = app;
+                    request.tenantId = target.equals(a) ? TENANT_A : TENANT_B;
+                    request.area = "SECURITY"; request.functionalDomain = "USER_REALM_ROLE"; request.action = "LIST";
+                    if (role.equals("superuser") || (role.equals("admin") && target.equals(a))) {
+                        assertEquals(200, permissionResource.check(request).getStatus());
+                    } else {
+                        var denied = assertThrows(ApplicationAccessException.class, () -> permissionResource.check(request));
+                        assertEquals(403, denied.code().httpStatus());
+                    }
+                    request.realm = OTHER_REALM;
+                    assertThrows(ApplicationAccessException.class, () -> permissionResource.check(request));
+                }
+                return null;
+            });
+        }
+        var request = new com.e2eq.framework.rest.resources.security.PermissionResource.CheckRequest();
+        request.identity = b; request.realm = POOLED; request.applicationId = app; request.tenantId = TENANT_B;
+        request.area = "SECURITY"; request.functionalDomain = "USER_REALM_ROLE"; request.action = "LIST";
+        assertEquals(200, asSystem(() -> permissionResource.check(request)).getStatus());
     }
 
     // ---- installs by id -------------------------------------------------------------------
@@ -239,8 +302,8 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
 
         assertEquals(List.of("planner-user"), as(asAdminA, () -> accessService.putBinding(POOLED,
             binding(alice, List.of(TENANT_A), null, "planner-user"))).getRoles());
-        refused(Code.ROLE_NOT_GRANTABLE, () -> as(asAdminA, () -> accessService.putBinding(POOLED,
-            binding(bob, List.of(TENANT_A), null, "planner-admin"))));
+        assertEquals(List.of("planner-admin"), as(asAdminA, () -> accessService.putBinding(POOLED,
+            binding(bob, List.of(TENANT_A), null, "planner-admin"))).getRoles());
         refused(Code.ROLE_NOT_GRANTABLE, () -> as(asAdminA, () -> accessService.putBinding(POOLED,
             binding(bob, List.of(TENANT_A), null, "planner-owner"))));
         refused(Code.ROLE_NOT_GRANTABLE, () -> as(asAdminA, () -> accessService.putBinding(POOLED,
@@ -249,7 +312,7 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
         refused(Code.ROLE_NOT_GRANTABLE, () -> as(signedIn(adminA, TENANT_B), () -> accessService.putBinding(POOLED,
             binding(bob, List.of(TENANT_A), null, "planner-user"))));
         // Installs need a realm administrator.
-        refused(Code.INSTALL_NOT_AUTHORIZED, () -> as(asAdminA, () -> accessService.install(POOLED, install(null, null, TENANT_A))));
+        assertTrue(as(asAdminA, () -> accessService.install(POOLED, install(null, null, TENANT_A))) != null);
     }
 
     @Test
@@ -499,13 +562,47 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
         assertEquals(1, asAdminA.size());
         assertEquals(List.of(TENANT_A), asAdminA.get(0).getTenantIds(), "tenant B is not shown to A's administrator");
         assertEquals(null, asAdminA.get(0).getDefaultTenantId(), "nor is a default outside A");
-        refused(Code.ROLE_NOT_GRANTABLE, () -> as(signedIn(realmAdminA, TENANT_A), () -> accessService.listBindings(POOLED, app, TENANT_B)));
-        refused(Code.ROLE_NOT_GRANTABLE, () -> as(signedIn(adminB, TENANT_B), () -> accessService.listBindings(POOLED, app, TENANT_A)));
+        assertTrue(as(signedIn(realmAdminA, TENANT_A), () -> accessService.listBindings(POOLED, app, TENANT_B)).isEmpty());
+        assertTrue(as(signedIn(adminB, TENANT_B), () -> accessService.listBindings(POOLED, app, TENANT_A)).isEmpty());
 
         assertEquals(List.of(TENANT_A, TENANT_B),
             asSystem(() -> accessService.listBindings(POOLED, app, TENANT_A)).get(0).getTenantIds());
         assertEquals(List.of(TENANT_A, TENANT_B), bindingRepo.findByApplicationWithIgnoreRules(app, POOLED, null)
             .get(0).getTenantIds(), "the stored row is unchanged");
+    }
+
+    @Test
+    @io.quarkus.test.security.TestSecurity(user = "fixture-authenticated")
+    void foreignTenantSelectorsCannotWidenListingOrInspection() {
+        String admin = member("selector-admin", List.of(TENANT_A), List.of("admin"));
+        String shared = member("selector-shared", List.of(TENANT_A, TENANT_B), List.of("viewer"));
+        asSystem(() -> accessService.install(POOLED, install(null, null, TENANT_A)));
+        asSystem(() -> accessService.install(POOLED, install(null, null, TENANT_B)));
+        asSystem(() -> accessService.putBinding(POOLED, binding(shared, List.of(TENANT_A, TENANT_B), TENANT_B, "planner-user")));
+        PrincipalContext caller = signedIn(admin, TENANT_A);
+        as(caller, () -> {
+            assertTrue(accessService.listBindings(POOLED, app, TENANT_B).isEmpty());
+            assertTrue(accessService.listInstalls(POOLED, null, app, TENANT_B).isEmpty());
+            assertTrue(inviteService.listTenantMembers(POOLED, TENANT_B).isEmpty());
+            refused(Code.ROLE_NOT_GRANTABLE, () -> accessService.findUserBinding(POOLED, app, shared));
+            org.junit.jupiter.api.Assertions.assertFalse(inviteService.policyAllowsPermissionInspection(POOLED, shared, TENANT_B));
+            var check = new com.e2eq.framework.rest.resources.security.PermissionResource.CheckRequest();
+            check.identity = shared; check.realm = POOLED; check.applicationId = app; check.tenantId = TENANT_B;
+            check.area = "SECURITY"; check.functionalDomain = "USER_REALM_ROLE"; check.action = "LIST";
+            assertEquals(403, assertThrows(ApplicationAccessException.class, () -> permissionResource.check(check)).code().httpStatus());
+            assertEquals(403, assertThrows(ApplicationAccessException.class, () -> permissionResource.checkWithIndex(check)).code().httpStatus());
+            var evaluate = new com.e2eq.framework.rest.resources.security.PermissionResource.EvaluateRequest();
+            evaluate.identity = shared; evaluate.realm = POOLED; evaluate.applicationId = app; evaluate.tenantId = TENANT_B;
+            for (boolean useIndex : List.of(false, true)) {
+                assertEquals(403, assertThrows(ApplicationAccessException.class,
+                    () -> permissionResource.evaluateFunctionalAccess(useIndex, evaluate)).code().httpStatus());
+            }
+            assertEquals(TENANT_A, caller.getDataDomain().getTenantId());
+            assertEquals(1, accessService.listBindings(POOLED, app, TENANT_A).size());
+            assertEquals(1, accessService.listInstalls(POOLED, null, app, TENANT_A).size());
+            assertTrue(inviteService.policyAllowsPermissionInspection(POOLED, shared, TENANT_A));
+            return null;
+        });
     }
 
     @Test
@@ -521,8 +618,10 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
         asSystem(() -> accessService.putBinding(POOLED, binding(bob, List.of(TENANT_B), null, "planner-user")));
         assertTrue(as(signedIn(realmAdminAB, TENANT_A), () -> accessService.listBindings(POOLED, app, TENANT_A)).isEmpty());
 
-        UserAppRole whole = as(signedIn(realmAdminAB, TENANT_A), () -> accessService.findUserBinding(POOLED, app, bob)).orElseThrow();
-        assertEquals(List.of(TENANT_B), whole.getTenantIds(), "the whole binding, whatever the request's tenant");
+        refused(Code.ROLE_NOT_GRANTABLE, () -> as(signedIn(realmAdminAB, TENANT_A),
+            () -> accessService.findUserBinding(POOLED, app, bob)));
+        UserAppRole whole = as(signedIn(realmAdminAB, TENANT_B), () -> accessService.findUserBinding(POOLED, app, bob)).orElseThrow();
+        assertEquals(List.of(TENANT_B), whole.getTenantIds(), "the whole binding in the selected authorized tenant");
         assertEquals(List.of("planner-user"), whole.getRoles());
         assertTrue(as(signedIn(realmAdminAB, TENANT_A), () -> accessService.findUserBinding(POOLED, app, carol)).isEmpty(),
             "no binding reads as empty");
@@ -823,7 +922,7 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
 
     private void registerPooledRealm() {
         asSystem(() -> {
-            Realm realm = systemDirectory.findRealmByRefName(POOLED).orElseGet(() -> systemDirectory.registerRealm(Realm.builder()
+            Realm realm = systemDirectory.findRealmByRefName(POOLED).orElseGet(() -> systemDirectory.registerRealm(Realm.builder().applicationRef(com.e2eq.framework.model.persistent.base.EntityReference.builder().entityRefName("access-test-app").entityDisplayName("Access test").build())
                 .refName(POOLED)
                 .displayName(POOLED)
                 .databaseName(POOLED)
@@ -832,6 +931,14 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
                 .domainContext(DomainContext.builder()
                     .tenantId(TENANT_A).orgRefName("org-a").accountId("acct-a").defaultRealm(POOLED).build())
                 .build()));
+            // Cross-realm policy tests need an actual, application-owned target catalog.
+            systemDirectory.findRealmByRefName(OTHER_REALM).orElseGet(() -> systemDirectory.registerRealm(Realm.builder()
+                .refName(OTHER_REALM).displayName(OTHER_REALM).databaseName(OTHER_REALM)
+                .emailDomain(OTHER_REALM + ".bind-test.example")
+                .applicationRef(com.e2eq.framework.model.persistent.base.EntityReference.builder()
+                    .entityRefName("access-test-app").entityDisplayName("Access test").build())
+                .domainContext(DomainContext.builder().tenantId(TENANT_A).orgRefName("org-a")
+                    .accountId("acct-a").defaultRealm(OTHER_REALM).build()).build()));
             ensureMembership(TENANT_A, "org-a", "acct-a");
             ensureMembership(TENANT_B, "org-b", "acct-b");
             return realm;
@@ -910,7 +1017,9 @@ class ApplicationAccessAuthorityTest extends BaseRepoTest {
             .withDataDomain(PooledRealmTenantInvitePolicy.copy(partition(tenant), userId))
             .withUserId(userId)
             .withScope("Authentication")
-            .withRoles(new String[]{"user"})
+            .withRoles(asSystem(() -> realmMembershipService.realmsForUser(userId)).stream()
+                .filter(row -> POOLED.equals(row.getRealmRefName()) && UserRealmRole.STATUS_ACTIVE.equals(row.getStatus()))
+                .flatMap(row -> row.getRoles().stream()).toArray(String[]::new))
             .build();
     }
 

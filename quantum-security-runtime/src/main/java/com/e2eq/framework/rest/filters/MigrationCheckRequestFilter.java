@@ -27,6 +27,12 @@ import java.util.Optional;
 public class MigrationCheckRequestFilter implements ContainerRequestFilter {
 
     @Inject
+    IdentityStoreRequestRealm identityStoreRequestRealm;
+
+    @jakarta.ws.rs.core.Context
+    jakarta.ws.rs.container.ResourceInfo resourceInfo;
+
+    @Inject
     SecurityIdentity identity;
 
     @Inject
@@ -87,6 +93,19 @@ public class MigrationCheckRequestFilter implements ContainerRequestFilter {
     @Override
     public void filter(ContainerRequestContext requestContext) throws IOException {
         if (requestContext.getUriInfo().getPath().contains("hello")) {
+            return;
+        }
+
+        Optional<String> identityRealm = identityStoreRequestRealm == null ? Optional.empty()
+                : identityStoreRequestRealm.realm(resourceInfo);
+        if (identityRealm.isPresent()) {
+            if (migrationCheckEnabled) {
+                try {
+                    checkOwnedRealm(identityRealm.get());
+                } catch (DatabaseMigrationException failure) {
+                    throw realmNotMigrated(identityRealm.get(), failure);
+                }
+            }
             return;
         }
 
@@ -172,6 +191,11 @@ public class MigrationCheckRequestFilter implements ContainerRequestFilter {
     }
 
     String resolveMigrationRealm(ContainerRequestContext requestContext) {
+        // Anonymous selectors belong to the public handler, not datastore selection.
+        // Keep configured schema checks without admitting or opening an input realm.
+        if (identity == null || identity.isAnonymous()) {
+            return envConfigUtils.getDefaultRealm();
+        }
         // Remote mode: the realm is the one Auth resolved for this request (X-Realm included),
         // never the token's realm claim. A refusal was already answered by RemotePrincipalRefusalFilter.
         if (remotePrincipalSettings != null && remotePrincipalSettings.remote()

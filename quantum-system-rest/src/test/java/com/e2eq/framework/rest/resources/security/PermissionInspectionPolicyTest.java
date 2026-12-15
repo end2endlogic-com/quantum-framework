@@ -32,6 +32,7 @@ class PermissionInspectionPolicyTest {
         Roles(String... roles) { this.roles = Set.of(roles); }
         @Override public Set<String> platformRoles(PrincipalContext caller) { return roles; }
         @Override public String platformRealm() { return PLATFORM; }
+        @Override public String policyApplicationId(String realm) { return "platform-app"; }
     }
 
     static Rule rule(String name, String identity, String area, String domain, String action, String filter, int priority) {
@@ -70,6 +71,21 @@ class PermissionInspectionPolicyTest {
             .withScope("AUTHENTICATED").withRoles(new String[]{"user"})
             .withDataDomain(new DataDomain("home", "0000000001", "home-D1", 0, "operator")).build();
         return resource.platformPolicyAllowsInspection(caller);
+    }
+
+    @Test
+    void unownedPlatformRealmDoesNotPreventTenantInspection() {
+        PermissionResource resource = new PermissionResource();
+        resource.accessInviteService = new Roles("user") {
+            @Override public String policyApplicationId(String realm) {
+                throw new jakarta.ws.rs.ForbiddenException("REALM_POLICY_APPLICATION_REQUIRED");
+            }
+        };
+        resource.ruleContext = rules(false);
+        var caller = new PrincipalContext.Builder().withUserId("tenant-admin")
+            .withDefaultRealm("realm-a").withRoles(new String[]{"admin"})
+            .withDataDomain(new DataDomain("org", "account", "tenant-a", 0, "tenant-admin")).build();
+        assertFalse(resource.platformPolicyAllowsInspection(caller));
     }
 
     @Test

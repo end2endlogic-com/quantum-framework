@@ -26,7 +26,7 @@ import java.util.Map;
 @Path("/settings/secrets/admin")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-@RolesAllowed({"platformAdmin", "admin", "system"})
+@RolesAllowed("system")
 public class SecretsMigrationResource {
 
     private static final Logger LOG = Logger.getLogger(SecretsMigrationResource.class);
