@@ -15,14 +15,32 @@ class DedicatedSecurityInputsTest {
         var credential = new CredentialUserIdPassword(); credential.setRoles(new String[]{"system"});
         var invite = new AccessInvite(); invite.setGrantedRoles(List.of("system"));
         for (Object model : List.of(membership, binding, group, credential, invite)) {
-            refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.validate(model));
+            refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.validate(model));
         }
+    }
+    @Test void directAdminGrantsRejectButGroupAdminRemainsAllowed() {
+        var membership = new UserRealmRole(); membership.setRoles(List.of("AdMiN"));
+        var binding = new UserAppRole(); binding.setRoles(List.of("admin"));
+        var credential = new CredentialUserIdPassword(); credential.setRoles(new String[]{"ADMIN"});
+        var invite = new AccessInvite(); invite.setGrantedRoles(List.of("admin"));
+        for (Object model : List.of(membership, binding, credential, invite)) {
+            var error = assertThrows(DedicatedSecurityInputs.Rejected.class, () -> DedicatedSecurityInputs.validate(model));
+            assertEquals(400, error.getResponse().getStatus());
+            assertTrue(error.getMessage().contains("/security/admin-role"));
+            refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.pairs(
+                model.getClass(), Pair.of(model instanceof AccessInvite ? "grantedRoles.0" : "roles[0]", "admin")));
+        }
+        var group = new UserGroup(); group.setRoles(List.of("admin"));
+        assertDoesNotThrow(() -> DedicatedSecurityInputs.validate(group));
+        assertDoesNotThrow(() -> DedicatedSecurityInputs.pairs(UserGroup.class, Pair.of("roles", "[\"admin\"]")));
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.pairs(
+            UserGroup.class, Pair.of("roles[0]", "system")));
     }
     @Test void httpExceptionMapperRetainsTheTypedCodeAndEndpointMessage() {
         var error = assertThrows(DedicatedSecurityInputs.Rejected.class, () -> DedicatedSecurityInputs.roles("system"));
         var response = new com.e2eq.framework.rest.exceptions.BadRequestExceptionMapper().toResponse(error);
         assertEquals(400, response.getStatus());
-        assertTrue(response.getEntity().toString().contains("SYSTEM_ROLE_DEDICATED_ENDPOINT"));
+        assertTrue(response.getEntity().toString().contains("PROTECTED_ROLE_DEDICATED_ENDPOINT"));
         assertTrue(response.getEntity().toString().contains("PUT /security/system-role"));
     }
     @Test void bothCredentialSuperuserSpellingsAreValidated() throws Exception {
@@ -33,7 +51,7 @@ class DedicatedSecurityInputsTest {
         }
     }
     @Test void ordinaryRolesAndEmptyAccessValuesRemainPolicyInputs() {
-        DedicatedSecurityInputs.roles(List.of("admin", "superuser", "user", "system-reader"));
+        DedicatedSecurityInputs.roles(List.of("superuser", "user", "system-reader", "admin-reader"));
         var credential = new CredentialUserIdPassword();
         credential.setSuperUser(false); credential.setRealmRegEx("");
         credential.setAuthorizedRealms(List.of());
@@ -47,9 +65,9 @@ class DedicatedSecurityInputsTest {
             refused("CREDENTIAL_ACCESS_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.pairs(
                     CredentialUserIdPassword.class, Pair.of(field + ".0", "x")));
         }
-        refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.pairs(
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.pairs(
                 UserRealmRole.class, Pair.of("roles.0", "SYSTEM")));
-        refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.pairs(
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> DedicatedSecurityInputs.pairs(
                 UserGroup.class, Pair.of("roles", "[\"admin\",\"system\"]")));
     }
     @Test void credentialObjectsAreCheckedWithoutChangingInternalModels() {

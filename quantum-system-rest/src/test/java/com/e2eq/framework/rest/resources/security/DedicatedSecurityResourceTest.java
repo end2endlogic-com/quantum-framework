@@ -17,35 +17,51 @@ class DedicatedSecurityResourceTest {
         var membership = new UserRealmRole(); membership.setRoles(List.of("system"));
         var credential = new CredentialUserIdPassword(); credential.setRoles(new String[]{"SYSTEM"});
         var group = new UserGroup(); group.setRoles(List.of("System"));
-        refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> new UserRealmRoleResource(new UserRealmRoleRepo()).save(null, membership));
-        refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> new UserGroupResource(new UserGroupRepo()).save(null, group));
-        refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> new CredentialsResource(new CredentialRepo()).save(null, credential));
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> new UserRealmRoleResource(new UserRealmRoleRepo()).save(null, membership));
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> new UserGroupResource(new UserGroupRepo()).save(null, group));
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> new CredentialsResource(new CredentialRepo()).save(null, credential));
         var binding = new UserAppRole(); binding.setRoles(List.of("system"));
-        refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> new UserAppRoleResource().put(binding));
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> new UserAppRoleResource().put(binding));
         var invite = new AccessInviteRequest(); invite.setGrantedRoles(List.of("system"));
-        refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> new AccessInviteResource().create(invite));
-        credential.setRoles(new String[]{"admin"}); credential.setRealmRegEx(".*");
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> new AccessInviteResource().create(invite));
+        credential.setRoles(new String[]{"user"}); credential.setRealmRegEx(".*");
         refused("CREDENTIAL_ACCESS_DEDICATED_ENDPOINT", () -> new CredentialsResource(new CredentialRepo()).save(null, credential));
+    }
+    @Test void directAdminInputsUseDedicatedEndpoint() {
+        var membership = new UserRealmRole(); membership.setRoles(List.of("admin"));
+        var credential = new CredentialUserIdPassword(); credential.setRoles(new String[]{"ADMIN"});
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> new UserRealmRoleResource(new UserRealmRoleRepo()).save(null, membership));
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> new CredentialsResource(new CredentialRepo()).save(null, credential));
+        var binding = new UserAppRole(); binding.setRoles(List.of("admin"));
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> new UserAppRoleResource().put(binding));
+        var invite = new AccessInviteRequest(); invite.setGrantedRoles(List.of("admin"));
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> new AccessInviteResource().create(invite));
+        var resource = new UserRealmRoleResource(new UserRealmRoleRepo());
+        var pairs = new Pair[]{Pair.of("roles", "[\"admin\"]")};
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> resource.update(null, "id", pairs));
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> resource.updateManyByQuery(null, "", false, pairs));
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> resource.updateManyByIds(null, List.of(), pairs));
+        refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> resource.updateManyByRefAndDomain(null, List.of(), pairs));
     }
     @Test void otherRolesReachExistingPolicyAndCannotOverrideItsDenial() {
         var resource = new UserAppRoleResource() { @Override String realm() { return "selected"; } };
         resource.accessService = new com.e2eq.framework.service.access.ApplicationAccessService() {
             @Override public UserAppRole putBinding(String realm, UserAppRole binding) {
-                assertEquals("selected", realm); assertEquals(List.of("admin"), binding.getRoles());
+                assertEquals("selected", realm); assertEquals(List.of("user"), binding.getRoles());
                 throw new jakarta.ws.rs.ForbiddenException("fixture policy denial");
             }
         };
-        var binding = new UserAppRole(); binding.setRoles(List.of("admin"));
+        var binding = new UserAppRole(); binding.setRoles(List.of("user"));
         assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> resource.put(binding));
     }
     @Test void fieldAndEveryBulkAliasRejectReservedValues() {
         for (BaseResource resource : List.of(new UserRealmRoleResource(new UserRealmRoleRepo()),
                 new UserGroupResource(new UserGroupRepo()), new CredentialsResource(new CredentialRepo()))) {
             var pairs = new Pair[]{Pair.of("roles", "system")};
-            refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> resource.update(null, "id", pairs));
-            refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> resource.updateManyByQuery(null, "", false, pairs));
-            refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> resource.updateManyByIds(null, List.of(), pairs));
-            refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> resource.updateManyByRefAndDomain(null, List.of(), pairs));
+            refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> resource.update(null, "id", pairs));
+            refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> resource.updateManyByQuery(null, "", false, pairs));
+            refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> resource.updateManyByIds(null, List.of(), pairs));
+            refused("PROTECTED_ROLE_DEDICATED_ENDPOINT", () -> resource.updateManyByRefAndDomain(null, List.of(), pairs));
         }
     }
     @Test void dedicatedEndpointReadsThenSavesFullCredentialAndClearsOnlyAccessFields() {

@@ -69,14 +69,27 @@ class SystemApiBoundaryHttpTest extends BaseRepoTest {
     void generalGrantInputsRefuseEvenSystemCaller() {
         for (String path : java.util.List.of("/security/user-realm-roles", "/user/usergroup", "/user/credentials")) {
             given().contentType("application/json").body("{\"roles\":[\"system\"]}")
-                    .post(path).then().statusCode(400).body("code", org.hamcrest.Matchers.equalTo("SYSTEM_ROLE_DEDICATED_ENDPOINT"));
+                    .post(path).then().statusCode(400).body("code", org.hamcrest.Matchers.equalTo("PROTECTED_ROLE_DEDICATED_ENDPOINT"));
         }
         given().contentType("application/json").body("{\"roles\":[\"SYSTEM\"]}")
-                .put("/api/security/userAppRole").then().statusCode(400).body("code", org.hamcrest.Matchers.equalTo("SYSTEM_ROLE_DEDICATED_ENDPOINT"));
+                .put("/api/security/userAppRole").then().statusCode(400).body("code", org.hamcrest.Matchers.equalTo("PROTECTED_ROLE_DEDICATED_ENDPOINT"));
         given().contentType("application/json").body("{\"grantedRoles\":[\"system\"]}")
-                .post("/access/invites").then().statusCode(400).body("code", org.hamcrest.Matchers.equalTo("SYSTEM_ROLE_DEDICATED_ENDPOINT"));
+                .post("/access/invites").then().statusCode(400).body("code", org.hamcrest.Matchers.equalTo("PROTECTED_ROLE_DEDICATED_ENDPOINT"));
         given().contentType("application/json").body("{\"realmRegEx\":\".*\"}")
                 .post("/user/credentials").then().statusCode(400).body("code", org.hamcrest.Matchers.equalTo("CREDENTIAL_ACCESS_DEDICATED_ENDPOINT"));
+    }
+
+    @Test @TestSecurity(user = "tenant-admin", roles = {"user", "admin"})
+    void tenantAdminCannotCreateSystemGroupOrDirectAdminGrant() {
+        given().contentType("application/json").body("{\"roles\":[\"system\"]}")
+            .post("/user/usergroup").then().statusCode(400)
+            .body("code", org.hamcrest.Matchers.equalTo("PROTECTED_ROLE_DEDICATED_ENDPOINT"));
+        for (String path : java.util.List.of("/security/user-realm-roles", "/user/credentials")) {
+            given().contentType("application/json").body("{\"roles\":[\"admin\"]}")
+                .post(path).then().statusCode(400)
+                .body("code", org.hamcrest.Matchers.equalTo("PROTECTED_ROLE_DEDICATED_ENDPOINT"))
+                .body("message", org.hamcrest.Matchers.containsString("/security/admin-role"));
+        }
     }
 
     @Test @TestSecurity(user = "tenant-admin", roles = {"user", "admin"})

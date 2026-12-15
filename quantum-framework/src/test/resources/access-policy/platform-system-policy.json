@@ -1,0 +1,42 @@
+{
+  "refName": "PLATFORM_SYSTEM_ADMIN_FULL",
+  "displayName": "Platform system admin policy",
+  "principalId": "system",
+  "principalType": "ROLE",
+  "description": "Platform operators (admin role) may manage tenants, realms, seeds, and migration surfaces exposed by quantum-auth-service.",
+  "dataDomain": {
+    "orgRefName": "system.com",
+    "accountNum": "0000000000",
+    "tenantId": "system.com",
+    "dataSegment": 0,
+    "ownerId": "system@system.com"
+  },
+  "rules": [
+    {
+      "name": "admin-platform-allow",
+      "description": "Admin may perform platform control-plane actions (security/realm list, tenant provision, seeds, migration).",
+      "securityURI": {
+        "header": {
+          "identity": "system",
+          "area": "*",
+          "functionalDomain": "*",
+          "action": "*"
+        },
+        "body": {
+          "realm": "*",
+          "orgRefName": "*",
+          "accountNumber": "*",
+          "tenantId": "*",
+          "ownerId": "*",
+          "dataSegment": "*",
+          "resourceId": "*"
+        }
+      },
+      "effect": "ALLOW",
+      "priority": 100,
+      "finalRule": true
+    }
+  ],
+  "applicationId": "*",
+  "realmRefName": "*"
+}

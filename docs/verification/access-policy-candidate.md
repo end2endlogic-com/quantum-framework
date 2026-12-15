@@ -649,3 +649,123 @@ Final result: **85 tests passed, 0 failures, 0 errors**; offline reactor exited 
 commit exists; changes remain unstaged for the orchestrating session, per the
 brief's commit-failure instruction. Remaining verification is the Mongo/HTTP
 acceptance rerun above. No running Maven process remains.
+
+## Round 11-A and latest addition — protected direct grants and system groups
+
+Based on `b21178cc` (11-F) and `f592cbd2` (the already-present cherry-picked
+lifecycle fixture corrections). Framework changes only; no Auth data changes,
+publication, push, merge, deployment or BRIEF edits.
+
+### Input contract
+
+The existing `DedicatedSecurityInputs` is still the one validator for general
+REST saves, direct grants, field pairs, bulk aliases and CSV parsing/session commit.
+It now rejects both `system` and `admin` in direct membership, application binding,
+credential/user creation and invite role lists. The single public 400 code is
+`PROTECTED_ROLE_DEDICATED_ENDPOINT`; the message selects `/security/system-role`
+or `/security/admin-role`. This replaces the unreleased `SYSTEM_ROLE_DEDICATED_ENDPOINT`.
+Groups reject `system` but accept `admin`, including structured and indexed pairs.
+This applies to every caller, including the system principal. Repository/bootstrap
+writes and the dedicated endpoints remain outside this REST input check.
+
+Affected clients must use the dedicated membership endpoints for direct protected
+role grants and omit those roles from ordinary write payloads. No provider method,
+model descriptor, or generated SDK is changed. Updated auth.adoc and AGENTS.md.
+
+### Existing system groups: policy protects them
+
+No extra stored-group edit guard was added. With the real built-in tenant-admin
+rule and current access pack loaded, `RealmAccessPolicyPrecedenceTest` verifies
+that the priority-0 tenant rule permits group operations only through
+`dataDomain.tenantId:${pTenantId}`. A T1 admin cannot write a group in the system
+tenant, including a group carrying `system`; its own `admin` group is writable.
+The Mongo lifecycle test now also checks hidden-system-group lookup and a member
+patch returning 404, unchanged membership afterward, and rejection of `system`
+on create and role patch. The existing successful admin-group creation/member
+addition, authoritative role resolution and removal assertions remain intact.
+The Mongo assertions are compiled but still require the external rerun below.
+
+Seed/bootstrap inventory (tracked production sources in Framework and Auth):
+no seeded group currently carries `system`.
+
+- Auth `seed-packs/platform-system-admin/datasets/userGroups.jsonl`: `ADMIN`
+  carries `admin,user`; `USER` carries `user`; `ANONYMOUS` carries `ANONYMOUS`.
+- Framework `BaselineIdentityStartupService.ensureTenantAdminMembership` and
+  `TenantProvisioningService.ensureTenantAdminMemberships` create/reconcile
+  tenant admin groups with `admin`, not `system`.
+- Auth `BaselinePlatformGroups` reads that seed inventory; its access/owner
+  migrations do not introduce a system-role group. Existing live data was not read.
+
+### X-Realm lifecycle failure: missing fixture policy
+
+The external `/private/tmp/claude-501/s/757144897756/scratchpad/mongo-r11g.log`
+stack at lines 4845–4865 identifies **UserGroupRepo.getListByQuery**, called after
+PolicyResource.getList, as the failing operation. The surrounding resource context
+was POLICY/LIST, explaining the diagnostic's domain. PolicyResource already opens
+its governed system scope. Group CRUD retains the selected request scope.
+
+Framework's bare test bootstrap supplies a system rule whose URI is confined to
+the system realm/data domain. Auth additionally seeds `PLATFORM_SYSTEM_ADMIN_FULL`
+with principal `system`, wildcard application/realm and wildcard URI axes. That
+policy is required for the selected-realm system operation; the fixture omitted it.
+
+Added `access-policy/platform-system-policy.json`, matching the current seed's
+policy content, and load it through PolicyRepo under an explicit CREATE scope in
+the lifecycle test. A unique test refName permits scoped cleanup; all original
+X-Realm, requireApplicationScope, policy/group list/delete and tenant-negative
+assertions remain. No runtime authorization change or ignoreRules bypass was added.
+The non-Mongo precedence test reproduces denial with the bounded built-in alone,
+then ALLOW with the global system policy, while an admin remains tenant-filtered.
+This is fixture/rule evidence, not a claim of live Auth acceptance.
+
+### Verification
+
+Tests first: the updated validator suite failed with 4 failures/7 tests against
+11-F (old code and unrestricted direct admin), recorded in `/tmp/r11a-red.log`.
+Final focused offline reactor: **94 tests, 0 failures, 0 errors, 0 skipped**, exit 0,
+`/tmp/r11a-focused.log`. It compiled all changed Mongo/HTTP test sources as well.
+
+| Suite | Tests |
+| --- | ---: |
+| DedicatedSecurityInputsTest | 7 |
+| DedicatedSecurityResourceTest | 6 |
+| CSVImportDedicatedSecurityTest | 5 |
+| CSVImportHelperServerOnlyColumnsTest | 4 |
+| SystemApiRoleCheckTest | 50 |
+| AddSystemUserCredentialTest | 1 |
+| SystemApiAnnotationTest | 3 |
+| CreatedUserRealmAssignmentTest | 10 |
+| BaselineIdentitySeedSystemOnlyTest | 2 |
+| RealmAccessPolicyPrecedenceTest | 6 |
+
+Existing input tests now expect the new code. The test that lets an ordinary role
+reach a policy denial uses `user` instead of newly protected `admin`; the credential
+access test likewise uses `user` so it still isolates the credential-access error.
+Added direct-admin model/resource/pair/bulk/CSV cases and retained system-group
+coverage. SystemApiBoundaryHttpTest adds a tenant-admin group/direct-grant denial
+and updates the system-caller code assertions.
+
+Focused command:
+
+```sh
+mvn -q -o -Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r11s -Dmaven.repo.local.tail=$HOME/.m2/repository -pl quantum-framework,quantum-system-rest -am test -Dtest=DedicatedSecurityInputsTest,DedicatedSecurityResourceTest,CSVImportDedicatedSecurityTest,CSVImportHelperServerOnlyColumnsTest,SystemApiRoleCheckTest,AddSystemUserCredentialTest,SystemApiAnnotationTest,CreatedUserRealmAssignmentTest,BaselineIdentitySeedSystemOnlyTest,RealmAccessPolicyPrecedenceTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+```
+
+Mongo/HTTP run attempted, then stopped (exit 130) after the Mongo driver reported
+`java.net.SocketException: Operation not permitted`; `/tmp/r11a-mongo.log`.
+No Mongo/HTTP pass is claimed. Run this outside the sandbox with the existing
+replica-set test environment:
+
+```sh
+mvn -q -o -Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r11s -Dmaven.repo.local.tail=$HOME/.m2/repository -pl quantum-framework -am test -Dtest=IdentityStoreLifecycleTest,SystemApiBoundaryHttpTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+```
+
+Existing CLI runnable linted the unchanged Auth realm-access pack: exit 0,
+0 errors, 21 existing priority warnings (`/tmp/r11a-policy-lint.log`).
+`git diff --check` passed. No Maven process was left running.
+
+Commit attempt: `git add` of the explicit 11-file change set was refused while
+creating `framework/.git/worktrees/access-policy-gates/index.lock` with
+`Operation not permitted`. No Round 11-A commit was created; changes remain
+unstaged for the orchestrating session, as directed by the brief. BRIEF.md remains
+ignored and untouched. The remaining gate is the external Mongo/HTTP rerun.

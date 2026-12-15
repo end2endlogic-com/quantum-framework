@@ -13,10 +13,17 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Real built-ins and the access pack together; no Mongo or synthesized replacement defaults. */
 class RealmAccessPolicyPrecedenceTest {
     private RuleContext rules(boolean stored) throws Exception {
+        return rules(stored, false);
+    }
+    private RuleContext rules(boolean stored, boolean boundedSystem) throws Exception {
         var rules = new RuleContext();
         var security = new SecurityUtils() {
             @Override public SecurityURIHeader getSystemSecurityHeader() { return new SecurityURIHeader("system-user", "SECURITY", "*", "*"); }
-            @Override public SecurityURIBody getSystemSecurityBody() { return new SecurityURIBody(); }
+            @Override public SecurityURIBody getSystemSecurityBody() {
+                return boundedSystem ? new SecurityURIBody.Builder().withRealm("system").withOrgRefName("system")
+                    .withAccountNumber("system").withTenantId("system").withOwnerId("system-user").build()
+                    : new SecurityURIBody();
+            }
             @Override public DataDomain getSystemDataDomain() { return new DataDomain("system", "system", "system", 0, "system-user"); }
         };
         var field = RuleContext.class.getDeclaredField("securityUtils"); field.setAccessible(true); field.set(rules, security);
@@ -48,6 +55,43 @@ class RealmAccessPolicyPrecedenceTest {
             assertThrows(SecurityCheckException.class, () -> rules.enforceWriteFilters(principal, resource, decision, row));
             assertEquals(RuleEffect.ALLOW, rules.checkRules(caller(realm, "system"), resource).getFinalEffect());
         }
+    }
+    @Test void selectedRealmSystemRequiresTheGlobalPlatformPolicy() throws Exception {
+        var rules = rules(false, true);
+        var required = RuleContext.class.getDeclaredField("requireApplicationScope");
+        required.setAccessible(true); required.setBoolean(rules, true);
+        var system = caller("selected-realm", "system");
+        var resource = resource("selected-realm", "USER_GROUP", "LIST");
+        assertEquals(RuleEffect.DENY, rules.checkRules(system, resource).getFinalEffect());
+        try (var input = getClass().getResourceAsStream("/access-policy/platform-system-policy.json")) {
+            var policy = new ObjectMapper().readValue(input, Policy.class);
+            assertEquals("*", policy.getApplicationId()); assertEquals("*", policy.getRealmRefName());
+            assertEquals("system", policy.getPrincipalId());
+            policy.getRules().forEach(rule -> rules.addRule(rule.getSecurityURI().getHeader(), rule));
+        }
+        for (String domain : List.of("POLICY", "USER_GROUP")) {
+            var target = resource("selected-realm", domain, "LIST");
+            assertEquals(RuleEffect.ALLOW, rules.checkRules(system, target).getFinalEffect());
+            var admin = caller("selected-realm", "admin");
+            var group = new UserGroup(); group.setDataDomain(new DataDomain("system", "system", "system", 0, "system-user"));
+            assertThrows(SecurityCheckException.class, () -> rules.enforceWriteFilters(admin, target,
+                rules.checkRules(admin, target), group));
+        }
+    }
+    @Test void tenantAdminCannotEditSystemTenantGroupsButCanManageOwnAdminGroup() throws Exception {
+        var rules = rules(true); var principal = caller("realm-a", "admin", "user");
+        var group = new UserGroup(); group.setRoles(List.of("system"));
+        group.setDataDomain(new DataDomain("system", "system", "system", 0, "system-user"));
+        for (String action : List.of("LIST", "UPDATE", "DELETE")) {
+            var resource = resource("realm-a", "USER_GROUP", action);
+            var decision = rules.checkRules(principal, resource);
+            assertEquals(RuleEffect.ALLOW, decision.getFinalEffect());
+            assertEquals(0, decision.getWinningRulePriority());
+            assertThrows(SecurityCheckException.class, () -> rules.enforceWriteFilters(principal, resource, decision, group));
+        }
+        group.setRoles(List.of("admin")); group.setDataDomain(principal.getDataDomain());
+        var resource = resource("realm-a", "USER_GROUP", "UPDATE");
+        assertDoesNotThrow(() -> rules.enforceWriteFilters(principal, resource, rules.checkRules(principal, resource), group));
     }
     @Test void storedMembershipAndInspectionPoliciesPreemptBuiltInCatalogPartitionFilter() throws Exception {
         var rules = rules(true); var principal = caller("realm-a", "admin", "user");

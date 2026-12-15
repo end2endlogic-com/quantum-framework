@@ -306,6 +306,19 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
         List<Policy> created = new ArrayList<>();
         List<UserGroup> createdGroups = new ArrayList<>();
         try (var system = SecurityCallScope.open(platform, resource)) {
+            // Auth seeds this global system-role policy; Framework's bare test bootstrap does not.
+            // The built-in system URI alone is confined to the system realm/data domain.
+            Policy platformPolicy;
+            try (var input = getClass().getResourceAsStream("/access-policy/platform-system-policy.json")) {
+                platformPolicy = new com.fasterxml.jackson.databind.ObjectMapper().readValue(input, Policy.class);
+            }
+            platformPolicy.setRefName("PLATFORM_SYSTEM_FIXTURE_" + suffix.toUpperCase(java.util.Locale.ROOT));
+            platformPolicy.setDataDomain(security.getSystemDataDomain());
+            SecurityCallScope.runWithContexts(platform, new ResourceContext.Builder().withApplicationId("quantum-system")
+                .withArea("SECURITY").withFunctionalDomain("POLICY").withAction("CREATE").build(),
+                () -> policyRepo.save(platformPolicy));
+            created.add(platformPolicy);
+            ruleContext.invalidateAllCaches();
             for (boolean realmHeader : List.of(false, true)) {
                 HttpHeaders headers = (HttpHeaders) java.lang.reflect.Proxy.newProxyInstance(
                     HttpHeaders.class.getClassLoader(), new Class<?>[]{HttpHeaders.class}, (proxy, method, args) -> {
@@ -367,7 +380,7 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
 
     @Test
     @TestSecurity(user = "fixture-authenticated", roles = {"admin", "user"})
-    void tenantAdminGroupGrantsMembersAndPermissionUntilMembershipIsRemoved() {
+    void tenantAdminGroupGrantsMembersAndPermissionUntilMembershipIsRemoved() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String realm = "test-quantum-group-" + suffix;
         String tenant = "t1-" + suffix;
@@ -416,6 +429,11 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
             assertMemberPermission(before, realm, tenant, RuleEffect.DENY);
 
             PrincipalContext admin = principal(realm, tenant, "group-admin-" + suffix);
+            UserGroup forbidden = new UserGroup(); forbidden.setRoles(List.of("system"));
+            var protectedRole = assertThrows(jakarta.ws.rs.BadRequestException.class,
+                () -> call(admin, "USER_GROUP", "CREATE", () -> groupResource.save(headers, forbidden)));
+            assertEquals(400, protectedRole.getResponse().getStatus());
+            assertTrue(protectedRole.getResponse().getEntity().toString().contains("PROTECTED_ROLE_DEDICATED_ENDPOINT"));
             UserGroup group = new UserGroup(); group.setRefName(groupRef);
             group.setApplicationId("access-test-app"); group.setOwnerTenantId(tenant);
             group.setRoles(List.of("admin")); group.setUserProfiles(List.of(profile.createEntityReference()));
@@ -423,6 +441,25 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
             UserGroup stored = stores.getDataStore(env.getSystemRealm()).find(UserGroup.class)
                 .filter(Filters.eq("refName", groupRef)).first();
             assertNotNull(stored);
+            assertThrows(jakarta.ws.rs.BadRequestException.class, () -> call(admin, "USER_GROUP", "UPDATE", () ->
+                patchGroup(headers, stored.getId().toHexString(), org.apache.commons.lang3.tuple.Pair.of("roles", "system"))));
+            // Seed/bootstrap can create a system-bearing group. Its system tenant remains policy protected.
+            UserGroup systemGroup = new UserGroup(); systemGroup.setRefName("SYSTEM_" + groupRef);
+            systemGroup.setApplicationId("*"); systemGroup.setRoles(List.of("system"));
+            systemGroup.setDataDomain(security.getSystemDataDomain());
+            try (var system = asSystem()) { groups.save(systemGroup); }
+            try {
+                assertTrue(call(admin, "USER_GROUP", "VIEW", () -> groups.findById(systemGroup.getId())).isEmpty());
+                var refused = call(admin, "USER_GROUP", "UPDATE", () -> patchGroup(headers,
+                    systemGroup.getId().toHexString(), org.apache.commons.lang3.tuple.Pair.of("userProfiles", List.of(profile.createEntityReference()))));
+                assertEquals(404, refused.getStatus());
+                try (var system = asSystem()) {
+                    assertTrue(groups.findById(systemGroup.getId()).orElseThrow().getUserProfiles() == null
+                        || groups.findById(systemGroup.getId()).orElseThrow().getUserProfiles().isEmpty());
+                }
+            } finally {
+                try (var system = asSystem()) { groups.delete(systemGroup.getId()); }
+            }
             assertEquals(tenant, stored.getOwnerTenantId());
             assertEquals("access-test-app", stored.getApplicationId());
             assertNull(stores.getDataStore(realm).find(UserGroup.class).filter(Filters.eq("refName", groupRef)).first());
@@ -455,6 +492,12 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
             stores.getDataStore(env.getSystemRealm()).find(CredentialUserIdPassword.class).filter(Filters.eq("userId", user)).delete();
             stores.getDataStore(env.getSystemRealm()).find(UserRealmRole.class).filter(Filters.eq("realmRefName", realm)).delete();
         }
+    }
+
+    private jakarta.ws.rs.core.Response patchGroup(HttpHeaders headers, String id,
+            org.apache.commons.lang3.tuple.Pair<String, Object> pair) {
+        try { return groupResource.update(headers, id, pair); }
+        catch (com.e2eq.framework.model.persistent.InvalidStateTransitionException e) { throw new AssertionError(e); }
     }
 
     private PrincipalContext resolveGroupMember(CredentialUserIdPassword credential, String realm, String tenant) {

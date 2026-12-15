@@ -22,7 +22,7 @@ public final class DedicatedSecurityInputs {
     public static void validate(Object model) {
         if (model instanceof UserRealmRole value) roles(value.getRoles());
         if (model instanceof UserAppRole value) roles(value.getRoles());
-        if (model instanceof UserGroup value) roles(value.getRoles());
+        if (model instanceof UserGroup value) roles(value.getRoles(), true);
         if (model instanceof AccessInvite value) roles(value.getGrantedRoles());
         if (model instanceof CredentialUserIdPassword value) {
             roles(value.getRoles());
@@ -33,26 +33,33 @@ public final class DedicatedSecurityInputs {
     }
 
     public static void roles(Object value) {
+        roles(value, false);
+    }
+
+    private static void roles(Object value, boolean group) {
         if (value == null) return;
-        if (value instanceof Collection<?> values) { values.forEach(DedicatedSecurityInputs::roles); return; }
+        if (value instanceof Collection<?> values) { values.forEach(role -> roles(role, group)); return; }
         if (value.getClass().isArray()) {
-            for (int i = 0; i < Array.getLength(value); i++) roles(Array.get(value, i));
+            for (int i = 0; i < Array.getLength(value); i++) roles(Array.get(value, i), group);
             return;
         }
         if (value instanceof JsonNode node) {
-            if (node.isArray()) node.forEach(DedicatedSecurityInputs::roles);
-            else if (node.isTextual()) roles(node.asText());
+            if (node.isArray()) node.forEach(role -> roles(role, group));
+            else if (node.isTextual()) roles(node.asText(), group);
             return;
         }
         if (value instanceof String role) {
-            if ("system".equalsIgnoreCase(role.trim()))
-                fail("SYSTEM_ROLE_DEDICATED_ENDPOINT", "Use PUT /security/system-role to grant or revoke system.");
+            if ("system".equalsIgnoreCase(role.trim()) || (!group && "admin".equalsIgnoreCase(role.trim()))) {
+                String protectedRole = role.trim().toLowerCase(java.util.Locale.ROOT);
+                fail("PROTECTED_ROLE_DEDICATED_ENDPOINT", "Use PUT /security/" + protectedRole
+                    + "-role to grant or revoke " + protectedRole + " on a membership.");
+            }
             // Field-pair values are strings; structured arrays must receive the same check as JSON bodies.
             if (role.trim().startsWith("[")) {
                 JsonNode node;
                 try { node = JSON.readTree(role); }
                 catch (java.io.IOException invalid) { throw new BadRequestException("Invalid roles array", invalid); }
-                roles(node);
+                roles(node, group);
             }
         }
     }
@@ -66,7 +73,7 @@ public final class DedicatedSecurityInputs {
             if (pair == null || pair.getKey() == null) continue;
             String root = pair.getKey().split("[.\\[]", 2)[0];
             if ((grant && "roles".equals(root)) || (AccessInvite.class.isAssignableFrom(type) && "grantedRoles".equals(root)))
-                roles(pair.getValue());
+                roles(pair.getValue(), UserGroup.class.isAssignableFrom(type));
             if (CredentialUserIdPassword.class.isAssignableFrom(type) && ACCESS.contains(root)) {
                 Object value = pair.getValue();
                 if (("superUser".equals(root) || "superuser".equals(root)) && "false".equals(value)) value = false;

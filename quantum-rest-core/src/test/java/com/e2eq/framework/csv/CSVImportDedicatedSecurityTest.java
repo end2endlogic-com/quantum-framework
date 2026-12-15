@@ -22,7 +22,15 @@ class CSVImportDedicatedSecurityTest {
                 new UserGroupRepo(), csv("roles\nSYSTEM\n"), ',', '"', true,
                 List.of("roles[0]"), StandardCharsets.UTF_8, false, "QUOTE_WHERE_ESSENTIAL", row -> fail("must refuse request")));
         assertEquals(400, error.getResponse().getStatus());
-        assertTrue(error.getResponse().getEntity().toString().contains("SYSTEM_ROLE_DEDICATED_ENDPOINT"));
+        assertTrue(error.getResponse().getEntity().toString().contains("PROTECTED_ROLE_DEDICATED_ENDPOINT"));
+    }
+    @Test void directCsvRejectsAdminMembershipGrantBeforeRepositoryWrite() {
+        var error = assertThrows(WebApplicationException.class, () -> new CSVImportHelper().importCSV(
+                new com.e2eq.framework.model.persistent.morphia.UserRealmRoleRepo(), csv("roles\nadmin\n"), ',', '"', true,
+                List.of("roles[0]"), StandardCharsets.UTF_8, false, "QUOTE_WHERE_ESSENTIAL", row -> fail("must refuse request")));
+        assertEquals(400, error.getResponse().getStatus());
+        assertTrue(error.getResponse().getEntity().toString().contains("PROTECTED_ROLE_DEDICATED_ENDPOINT"));
+        assertTrue(error.getResponse().getEntity().toString().contains("/security/admin-role"));
     }
     @Test void previewAndProfilePreviewRejectReservedValues() {
         var helper = new CSVImportHelper();
@@ -48,7 +56,7 @@ class CSVImportDedicatedSecurityTest {
         try {
             var error = assertThrows(WebApplicationException.class, () -> new CSVImportHelper().commitImport(id, new UserGroupRepo()));
             assertEquals(400, error.getResponse().getStatus());
-            assertTrue(error.getResponse().getEntity().toString().contains("SYSTEM_ROLE_DEDICATED_ENDPOINT"));
+            assertTrue(error.getResponse().getEntity().toString().contains("PROTECTED_ROLE_DEDICATED_ENDPOINT"));
             assertEquals("READY", session.getStatus());
         } finally { sessions.remove(id); }
     }
