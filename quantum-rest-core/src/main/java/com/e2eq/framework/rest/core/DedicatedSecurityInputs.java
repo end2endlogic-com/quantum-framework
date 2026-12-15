@@ -34,10 +34,47 @@ public final class DedicatedSecurityInputs {
         if (model == null || !grantType(model.getClass())) return null;
         if (model.getId() != null)
             return (realm == null ? repo.findById(model.getId()) : repo.findById(model.getId(), realm)).orElse(null);
-        if (model.getRefName() != null && !model.getRefName().isBlank())
-            return (realm == null ? repo.findByRefName(model.getRefName()) : repo.findByRefName(model.getRefName(), realm)).orElse(null);
+        // An invite without an id is always new.
+        if (model instanceof AccessInvite) return null;
+        if (model.getRefName() != null && !model.getRefName().isBlank()) {
+            T found = (realm == null ? repo.findByRefName(model.getRefName()) : repo.findByRefName(model.getRefName(), realm)).orElse(null);
+            // A row found by refName is the compared row only when it is the same grant; the write then
+            // updates that row (its id carries over) instead of inserting a second one beside it.
+            if (found == null || !sameGrant(model, found)) return null;
+            // Carry the id over only when the body names the grant in full; a partial row (a CSV
+            // column subset) is compared but left as the caller sent it.
+            if (namesGrant(model)) model.setId(found.getId());
+            return found;
+        }
         return null;
     }
+
+    private static boolean sameGrant(Object model, Object found) {
+        if (model instanceof UserRealmRole m && found instanceof UserRealmRole f)
+            return same(m.getUserId(), f.getUserId()) && same(m.getRealmRefName(), f.getRealmRefName());
+        if (model instanceof UserAppRole m && found instanceof UserAppRole f)
+            return same(m.getUserId(), f.getUserId()) && same(m.getApplicationId(), f.getApplicationId())
+                    && same(m.getRealmRefName(), f.getRealmRefName());
+        if (model instanceof CredentialUserIdPassword m && found instanceof CredentialUserIdPassword f)
+            return same(m.getUserId(), f.getUserId());
+        if (model instanceof UserGroup m && found instanceof UserGroup f)
+            return same(m.getRefName(), f.getRefName()) && same(m.getApplicationId(), f.getApplicationId());
+        return false;
+    }
+
+    /** A field the body leaves out cannot point the write at another grant; a different value can. */
+    private static boolean same(String proposed, String stored) {
+        return proposed == null || proposed.isBlank() || proposed.equalsIgnoreCase(stored);
+    }
+
+    private static boolean namesGrant(Object model) {
+        if (model instanceof UserRealmRole m) return present(m.getUserId()) && present(m.getRealmRefName());
+        if (model instanceof UserAppRole m) return present(m.getUserId());
+        if (model instanceof CredentialUserIdPassword m) return present(m.getUserId());
+        return model instanceof UserGroup;
+    }
+
+    private static boolean present(String value) { return value != null && !value.isBlank(); }
 
     public static void validate(Object model, Object stored) {
         roles(roleValues(model), roleValues(stored), model instanceof UserGroup);
