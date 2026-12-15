@@ -529,7 +529,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h1>Permissions: Rule Bases, SecurityURIHeader, and SecurityURIBody</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-12-12T16:33:31Z</span>
+<span id="revdate">2026-12-15T21:46:39Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -663,7 +663,14 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#label-resolution-spi">23.13. Label resolution SPI and hasLabel() in rules</a></li>
 </ul>
 </li>
-<li><a href="#script-helpers-reference">24. Script Helpers reference (when enabled)</a></li>
+<li><a href="#script-helpers-reference">24. Script Helpers reference (when enabled)</a>
+<ul class="sectlevel2">
+<li><a href="#_access_management_policy_candidate">24.1. Access-management policy candidate</a></li>
+<li><a href="#_realm_access_policy_application">24.2. Realm access policy application</a></li>
+<li><a href="#_access_management_permission_checks">24.3. Access-management permission checks</a></li>
+<li><a href="#_seed_independent_issuance_and_protected_membership_inputs">24.4. Seed-independent issuance and protected membership inputs</a></li>
+</ul>
+</li>
 </ul>
 </div>
 </div>
@@ -898,7 +905,7 @@ Ontology- and label-aware policy helpers are available to postconditionScript wh
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">What you author</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">A role string on the person&#8217;s record, and one policy per role with one broad rule</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A role string on the person&#8217;s record, and one policy per application holding one broad rule per role; each rule names its role in its security header identity</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The same, plus a <code>PrincipalContextPropertiesResolver</code> (or <code>AccessListResolver</code>) and a rule filter that references its value</p></td>
 </tr>
 <tr>
@@ -940,27 +947,18 @@ Ontology- and label-aware policy helpers are available to postconditionScript wh
 </div>
 </li>
 <li>
-<p><strong>Write one policy per role, with one broad rule.</strong> The rule names the role as its identity, the application&#8217;s area, every functional domain and every action, and keeps reads to the caller&#8217;s tenant:</p>
+<p><strong>Write one policy per application, holding one broad rule per role.</strong> Each rule names its role in its security header <code>identity</code>. A concrete <code>principalId</code> is an optional shortcut for a single-identity policy: rules without a header identity inherit it. For a multi-role policy, store <code>principalId: "*"</code> (the persisted field is required) and name the role explicitly in every rule header. Separate single-identity policies remain supported, but are not required for different roles.</p>
+<div class="paragraph">
+<p>The ORDERS application below keeps operations and viewer rules in one policy. Operations covers every action; the read-only viewer needs separate VIEW and LIST rules because it must not write. Both roles keep reads to the caller&#8217;s tenant:</p>
+</div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="json">{<span class="key"><span class="delimiter">&quot;</span><span class="content">refName</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">ORDERS_OPERATIONS_POLICY</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">principalId</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">orders-operations</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">principalType</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">ROLE</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">applicationId</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">orders</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">realmRefName</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,
- <span class="key"><span class="delimiter">&quot;</span><span class="content">rules</span><span class="delimiter">&quot;</span></span>:[{<span class="key"><span class="delimiter">&quot;</span><span class="content">name</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">orders-operations-all</span><span class="delimiter">&quot;</span></span>,
+<pre class="CodeRay highlight"><code data-lang="json">{<span class="key"><span class="delimiter">&quot;</span><span class="content">refName</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">ORDERS_POLICY</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">principalId</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">principalType</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">ROLE</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">applicationId</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">orders</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">realmRefName</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,
+ <span class="key"><span class="delimiter">&quot;</span><span class="content">rules</span><span class="delimiter">&quot;</span></span>:[
+  {<span class="key"><span class="delimiter">&quot;</span><span class="content">name</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">orders-operations-all</span><span class="delimiter">&quot;</span></span>,
    <span class="key"><span class="delimiter">&quot;</span><span class="content">securityURI</span><span class="delimiter">&quot;</span></span>:{<span class="key"><span class="delimiter">&quot;</span><span class="content">header</span><span class="delimiter">&quot;</span></span>:{<span class="key"><span class="delimiter">&quot;</span><span class="content">identity</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">orders-operations</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">area</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">ORDERS</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">functionalDomain</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">action</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>},
      <span class="key"><span class="delimiter">&quot;</span><span class="content">body</span><span class="delimiter">&quot;</span></span>:{<span class="key"><span class="delimiter">&quot;</span><span class="content">realm</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">orgRefName</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">accountNumber</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">tenantId</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">ownerId</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">dataSegment</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">resourceId</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>}},
-   <span class="key"><span class="delimiter">&quot;</span><span class="content">andFilterString</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">dataDomain.tenantId:${pTenantId}</span><span class="delimiter">&quot;</span></span>,
-   <span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">ALLOW</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>:<span class="integer">50</span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>:<span class="value">false</span>}]}</code></pre>
-</div>
-</div>
-</li>
-</ol>
-</div>
-<div class="paragraph">
-<p>That is the whole setup. A read-only role is the same rule with a narrower action, one rule per action it needs:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="json">{<span class="key"><span class="delimiter">&quot;</span><span class="content">refName</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">ORDERS_VIEWER_POLICY</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">principalId</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">orders-viewer</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">principalType</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">ROLE</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">applicationId</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">orders</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">realmRefName</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,
- <span class="key"><span class="delimiter">&quot;</span><span class="content">rules</span><span class="delimiter">&quot;</span></span>:[
+   <span class="key"><span class="delimiter">&quot;</span><span class="content">andFilterString</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">dataDomain.tenantId:${pTenantId}</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">ALLOW</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>:<span class="integer">50</span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>:<span class="value">false</span>},
   {<span class="key"><span class="delimiter">&quot;</span><span class="content">name</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">orders-viewer-view</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">securityURI</span><span class="delimiter">&quot;</span></span>:{<span class="key"><span class="delimiter">&quot;</span><span class="content">header</span><span class="delimiter">&quot;</span></span>:{<span class="key"><span class="delimiter">&quot;</span><span class="content">identity</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">orders-viewer</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">area</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">ORDERS</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">functionalDomain</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">action</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">VIEW</span><span class="delimiter">&quot;</span></span>},
      <span class="key"><span class="delimiter">&quot;</span><span class="content">body</span><span class="delimiter">&quot;</span></span>:{<span class="key"><span class="delimiter">&quot;</span><span class="content">realm</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">orgRefName</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">accountNumber</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">tenantId</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">ownerId</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">dataSegment</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">resourceId</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">*</span><span class="delimiter">&quot;</span></span>}},
    <span class="key"><span class="delimiter">&quot;</span><span class="content">andFilterString</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">dataDomain.tenantId:${pTenantId}</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">ALLOW</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>:<span class="integer">50</span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>:<span class="value">false</span>},
@@ -969,13 +967,26 @@ Ontology- and label-aware policy helpers are available to postconditionScript wh
    <span class="key"><span class="delimiter">&quot;</span><span class="content">andFilterString</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">dataDomain.tenantId:${pTenantId}</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">effect</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">ALLOW</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">priority</span><span class="delimiter">&quot;</span></span>:<span class="integer">50</span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">finalRule</span><span class="delimiter">&quot;</span></span>:<span class="value">false</span>}]}</code></pre>
 </div>
 </div>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p>For an area borrowed through <code>Application.uses</code>, a broad rule such as
+<code>SECURITY/<strong>/</strong></code> covers only the listed domains and the actions registered by their
+owner. Both cached and uncached policy loading expand it to those concrete
+triples without changing the stored policy. A concrete action further restricts
+that expansion. Domains not listed in <code>uses</code> and actions absent from the owner&#8217;s
+catalog never match this rule. Application-specific policies cannot wildcard the
+area itself or an area they neither own nor borrow. Existing policy-cache reload
+semantics apply when the vocabulary changes.</p>
+</div>
 <div class="paragraph">
 <p>Rules of thumb:</p>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p>One role per kind of person, and one broad rule per role. Do not split a role into one rule per action unless a product requirement says the role must not do something. When something is refused, add it to the existing role rather than adding a new role or rule.</p>
+<p>One role per kind of person; one policy per application holding one broad rule per role, with the role in each rule&#8217;s security header identity. Do not split a role into one rule per action unless a product requirement says the role must not do something. When something is refused, add it to the existing role rather than adding a new role or rule.</p>
 </li>
 <li>
 <p>Do not end a role with a catch-all <code>DENY</code>. A final DENY in one role can cancel another role&#8217;s ALLOW (see <a href="#permission-priorities">Priorities</a>).</p>
@@ -2664,6 +2675,13 @@ explicit <code>$and</code>, a caller filter on <code>_id</code> cannot replace i
 <div class="sect2">
 <h3 id="_relationship_to_policies_feature_flags_and_ui_actions">13.10. Relationship to policies, feature flags, and UI actions</h3>
 <div class="paragraph">
+<p>Row UI-action checks preserve the current resource&#8217;s application scope, falling
+back to the principal&#8217;s application only when the resource names none. A bounded
+SYSTEM operation may carry its application on the resource alone. Both contexts
+still reach <code>RuleContext</code>, so mismatched applications remain refused. This does
+not make <code>X-Application-Id</code> an authorization grant or change tenant row filters.</p>
+</div>
+<div class="paragraph">
 <p>Think of the layers this way:</p>
 </div>
 <div class="olist arabic">
@@ -3581,6 +3599,23 @@ filters; per-<strong>instance</strong> visibility derives from relationship row 
 <p>joinOp: how to combine the andFilterString group with the orFilterString group when both are present; defaults to AND</p>
 </li>
 </ul>
+</div>
+<div class="paragraph">
+<p>A stored policy may combine several role identities in its rules, with
+<code>principalId: "*"</code>. Identity-based loading selects policies by matching principalId,
+wildcard principalId, or a matching <code>rules.securityURI.header.identity</code>. Identity
+matches are case-insensitive literal matches, not regular-expression patterns.
+Only rules for the caller&#8217;s requested identities enter the identity-based result;
+cached/full loading groups rules by their identities. Both paths retain the same
+application and operating-realm scope checks, priorities and final-rule behavior.</p>
+</div>
+<div class="paragraph">
+<p>With policy admission enabled, a direct <code>principalType: USER</code> policy names a userId
+and is not checked against the application&#8217;s declared role names. Vocabulary and
+action checks still apply. ROLE policies (including legacy null principalType)
+retain the declared-role check and existing platform-role exceptions. Vocabulary
+admission refusals return HTTP 400 with the diagnostic code in
+<code>RestError.statusMessage</code> and the explanation in <code>reasonMessage</code>.</p>
 </div>
 </div>
 <div class="sect2">
@@ -4621,7 +4656,7 @@ PrincipalContext pctx = SecurityContext.getPrincipalContext().get();
 <p>Persistence vs. in-memory rules:</p>
 </li>
 <li>
-<p>PolicyResource updates the persistent store of policies (one policy per principalId or role with a list of rules).</p>
+<p>PolicyResource updates the persistent store of policies. Author one policy per application holding one broad rule per role, with each role named in its rule&#8217;s security header identity. A concrete <code>principalId</code> is an optional single-identity shortcut; multi-role policies use <code>principalId: "*"</code>.</p>
 </li>
 <li>
 <p>RuleContext is the in-memory evaluator used by repositories and resources to enforce permissions. It matches SecurityURIHeader/Body, orders rules by priority, and applies effects and filters.</p>
@@ -4658,7 +4693,7 @@ PrincipalContext pctx = SecurityContext.getPrincipalContext().get();
 <p>andFilterString/orFilterString contribute repository filters through RuleContext.getFilters(), constraining result sets and write scopes.</p>
 </li>
 <li>
-<p>principalId can be a concrete userId or a role; RuleContext considers both the principal and all associated roles.</p>
+<p>Each rule&#8217;s security header identity selects its user or role; RuleContext considers the principal and all associated roles. A concrete <code>principalId</code> supplies the identity only when a rule omits it. Sharing a policy does not grant a caller the other roles' rules.</p>
 </li>
 <li>
 <p>Safe rollout:</p>
@@ -5875,13 +5910,128 @@ noViolations() === <span class="predefined-constant">true</span></code></pre>
 - Label SPI and hasLabel: see <a href="../user-guide/permissions.html#label-resolution-spi">Label resolution SPI</a>.
 - AccessListResolver for list variables in filters: see "AccessListResolvers (SPI) for list-based access" above.</p>
 </div>
+<div class="sect2">
+<h3 id="_access_management_policy_candidate">24.1. Access-management policy candidate</h3>
+<div class="paragraph">
+<p>Access member lists use <code>SECURITY/USER_REALM_ROLE/LIST</code>. Membership rows live in
+the identity catalog; their <code>dataDomain.tenantId</code> is not membership tenancy.
+Tenant administration filters use <code>realmRefName:${defaultRealm} &amp;&amp;
+authorizedTenantIds:${pTenantId}</code>. Realm-wide membership access still filters
+<code>realmRefName:${defaultRealm}</code>. The optional tenant query narrows these results.
+An explicit tenant selector is checked against the caller&#8217;s policy before the
+member or binding query. A row shared by tenants A and B must not make a request
+for B succeed through A&#8217;s visibility. The selector never replaces the principal&#8217;s
+resolved tenant; unfiltered lists still return policy-visible rows.
+An excluded row is absent, not an authorization probe. Assigned-users applies
+the same governed read before application-admission filtering.</p>
+</div>
+<div class="paragraph">
+<p>Invite management uses <code>SECURITY/ACCESS_INVITE</code> with the actual operation and
+filters over <code>scope.realmRefName</code> and <code>scope.dataDomain.tenantId</code>. Binding listing
+uses <code>SECURITY/USER_APP_ROLE/LIST</code>, not a write-authority proxy. Permission
+inspection uses <code>system/permission/inspect</code> over the target membership. The
+SYSTEM exception is defined once by <code>SystemPrincipalAuthority.isSystem</code>: the
+framework system principal or an authoritative credential with account type
+SYSTEM. Request metadata and a role string alone do not define that exception.
+Invite acceptance remains token-proved; role and application delegation limits
+are still checked against the inviter.</p>
+</div>
+<div class="paragraph">
+<p>The built-in system and tenant-admin rules remain the seed-independent fail-safe.
+The three stored access policies use priorities -3 / -2 / -1 (superuser / admin /
+user), scoped to the access domains. This deliberate exception to the normal
+priority bands lets their membership/binding filters precede the unchanged
+priority-0 tenant-admin rule. Lint reports priority warnings, not errors.
+Without stored access policies, the built-in tenant filter still applies.</p>
+</div>
+<div class="paragraph">
+<p>The identity control plane migrates persisted <code>PLATFORM_SYSTEM_ADMIN_FULL</code> from
+role admin to role system in place, including its executable header identity.
+All other rule fields are retained. It never deletes <code>system-default-admin</code> and
+has no stored-policy completeness release gate. Realm-wide duties under the
+stored access policies require an operator-reviewed <code>superuser</code> grant; no user
+roles are changed automatically. Database acceptance and the lifecycle battery
+remain operator checks before a development rollout; no production activation is
+authorized. See <code>docs/verification/access-policy-candidate.md</code> for evidence.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_realm_access_policy_application">24.2. Realm access policy application</h3>
+<div class="paragraph">
+<p>Realm member, invite, binding, install and permission-inspection checks use the
+application recorded in the realm catalog (<code>Realm.applicationRef.entityRefName</code>).
+The incoming application&#8217;s id does not select these policies. The bounded policy
+context retains the resolved identity, realm roles, tenant and delegation fields;
+the original request context is restored after governed repository operations.
+An absent or wildcard owner selects global application scope (<code>*</code>), so the
+built-ins and global policies decide system/shared-realm requests without a
+503 or borrowing the caller application&#8217;s policies. SYSTEM retains the shared
+<code>SystemPrincipalAuthority</code> exception.</p>
+</div>
+<div class="paragraph">
+<p>An issuer may physically store these policies centrally while their
+<code>Policy.applicationId</code> names the realm&#8217;s application and <code>realmRefName</code> names the
+realm. Applications borrow the issuer&#8217;s existing domains using <code>Application.uses</code>;
+they must not duplicate its functional-domain records. Vocabulary ownership does
+not grant access: the application&#8217;s policies and row filters decide. No role or
+membership migration is implied. Deployments need catalog ownership, vocabulary
+and application declarations reconciled before activation.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_access_management_permission_checks">24.3. Access-management permission checks</h3>
+<div class="paragraph">
+<p><code>POST /system/permissions/check</code> evaluates <code>SECURITY/USER_REALM_ROLE</code> VIEW/LIST
+against the governed membership query. <code>resource.authorizedTenantIds</code> selects one
+target tenant; <code>resourceId</code> can narrow to a stored membership. The supplied resource
+is a selector, not proof that a visible row exists. No matching visible row returns
+DENY (the corresponding list returns empty). Self checks retain the admitted
+principal&#8217;s tenant, roles and delegation constraints. <code>/access/members</code> uses VIEW,
+matching its HTTP policy action; <code>/security/user-realm-roles/list</code> uses LIST.</p>
+</div>
+<div class="paragraph">
+<p>For <code>SECURITY/ACCESS_INVITE/CREATE</code>, <code>resource</code> can contain the invite request body.
+The check uses the create operation&#8217;s scope-claim validation, acceptance policy
+partition preparation, and write-filter guard. Legacy <code>resource.dataDomain</code> is
+interpreted as a scope claim when <code>resource.scope</code> is absent. It never changes the
+principal&#8217;s partition. This is an authorization preview; it does not send mail,
+create an invite, reserve a duplicate key, or guarantee delivery.</p>
+</div>
+<div class="paragraph">
+<p>Direct policies match principal IDs case-insensitively, consistent with SecurityURI
+identity matching, including when the per-realm policy cache is disabled. Saving or
+deleting policies retains the existing target-realm cache invalidation.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_seed_independent_issuance_and_protected_membership_inputs">24.4. Seed-independent issuance and protected membership inputs</h3>
+<div class="paragraph">
+<p>The built-in tenant-admin wildcard never grants <code>SECURITY/CREDENTIAL_USERID_PASSWORD/ISSUE_DELEGATING</code>:
+a final admin DENY at priority -2 precedes the wildcard at 0. A realm&#8217;s superuser
+policy at -3 and the system rule at -100 can grant issuance. External principals
+have final DENY rules for both <code>ISSUE_APPLICATION</code> and <code>ISSUE_DELEGATING</code> at -101,
+preceding these grants. These rules apply before policy seeds load and in shared
+or ownerless realms. They do not depend on seed-on-startup being enabled.</p>
+</div>
+<div class="paragraph">
+<p>General REST writes compare protected <code>system</code>, <code>admin</code> and <code>superuser</code> roles to
+the stored row. Unchanged roles pass; additions and removals return 400
+<code>PROTECTED_ROLE_DEDICATED_ENDPOINT</code>, directing callers to the dedicated role
+endpoint. Groups may still carry admin through ordinary writes.
+Membership tenant scope also compares the stored row: unchanged values pass;
+non-system changes outside the caller&#8217;s canonical <code>dataDomain.tenantId</code>, added
+foreign tenant ids (including <code>*</code>), or added regex grants return 400
+<code>TENANT_SCOPE_DEDICATED_ENDPOINT</code>. Cross-tenant assignments use the system control
+path. Policy still governs every read and write.</p>
+</div>
+</div>
 </div>
 </div>
 </div>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-12 16:33:28 UTC
+Last updated 2026-12-15 21:46:36 UTC
 </div>
 </div>
 </body>

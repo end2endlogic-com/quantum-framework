@@ -1284,6 +1284,9 @@ DataDomain operation and must never drop its shared realm/database.</p>
 <p><code>GET /access/members</code> lists the realm assignments of one tenant, whatever their status (<code>tenantId</code> defaults to the tenant of the request; <code>400 INVALID_REQUEST</code> when there is none). In a dedicated realm that is every assignment; in a pooled realm only assignments that name the tenant in <code>authorizedTenantIds</code>, so operator grants that reach it through <code>authorizedTenantRegEx</code> are not exposed. It is open to the system principal, a realm administrator (in a pooled realm only for tenants its assignment authorizes) and a membership administrator of that tenant. Credentials and tokens are never returned.</p>
 </div>
 <div class="paragraph">
+<p>Each member includes nullable <code>accountType</code>: <code>USER</code> (person), <code>SERVICE</code> (machine identity), or <code>SYSTEM</code> (platform principal). Null means legacy or unclassified, including a member without a credential. Classification comes from PASSWORD/EMAIL credentials; an identity with only SERVICE_TOKEN credentials is <code>SERVICE</code>. Conflicting interactive classifications resolve to <code>SYSTEM</code>, then <code>SERVICE</code>, then <code>USER</code>. The list still returns all members: callers decide which classifications belong in a People view. No credential fields or tokens are included.</p>
+</div>
+<div class="paragraph">
 <p><strong>One pending invite per identity.</strong> Creating an invite while an unexpired pending invite already exists in the realm for the same email or target user is refused with <code>409 INVITE_ALREADY_PENDING</code>; resend or revoke the existing invite instead.</p>
 </div>
 <div class="paragraph">
@@ -1882,7 +1885,12 @@ every save, and <code>upsertById</code> writes under a caller-supplied id.</p></
 </tbody>
 </table>
 <div class="paragraph">
-<p><code>UserGroup</code> gains an optional <code>ownerTenantId</code>: the tenant that owns the group.</p>
+<p><code>UserGroup.dataDomain</code> is the canonical group scope. <code>ownerTenantId</code> remains a
+legacy metadata field and does not grant authority. Groups grant only in their
+canonical tenant, except groups in the configured system org and system tenant,
+which may grant across tenants. Missing or invalid canonical scope grants nothing;
+a blank legacy owner never promotes a group to platform authority. Historical
+records must have valid canonical placement; there is no legacy-owner fallback.</p>
 </div>
 <div class="paragraph">
 <p>Both repositories write only through <code>save</code> and their <code>upsertById</code>: every
@@ -1975,9 +1983,18 @@ realm at write time, in every realm type; strangers, invited and suspended
 members are refused with <code>BINDING_SUBJECT_INVALID</code>.</p>
 </li>
 <li>
-<p>A group binding grants exactly the group&#8217;s <code>ownerTenantId</code>, and the caller
-needs authority over that tenant. A group with no owner tenant is bound by
-the platform only.</p>
+<p>A group binding grants exactly the group&#8217;s canonical <code>dataDomain.tenantId</code>,
+and the caller needs authority over that tenant. Only the platform may bind
+a group in the configured system org and system tenant across tenants.
+Missing or invalid canonical scope is refused with <code>BINDING_SUBJECT_INVALID</code>.</p>
+</li>
+<li>
+<p>A new binding keeps the resolved caller&#8217;s full <code>dataDomain</code>, including for a
+platform-created or multi-tenant binding. Replacement preserves the stored
+<code>dataDomain</code>. Request payloads cannot move a binding between partitions.
+Caller policy checks both the stored row and replacement before persistence;
+listing remains governed by row filters. Existing incorrectly partitioned rows
+require an explicitly authorized repair; replacing them does not migrate them.</p>
 </li>
 </ul>
 </div>
@@ -2328,7 +2345,7 @@ never returned.</p>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-12 16:33:28 UTC
+Last updated 2026-12-15 21:46:36 UTC
 </div>
 </div>
 </body>

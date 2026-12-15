@@ -539,8 +539,9 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_best_practices">1.6. Best Practices</a></li>
 <li><a href="#_bypassing_data_scoping_for_system_operations">1.7. Bypassing Data Scoping for System Operations</a></li>
 <li><a href="#_integration_with_permission_rules">1.8. Integration with Permission Rules</a></li>
-<li><a href="#_vocabulary_from_code">1.9. Vocabulary from code</a></li>
-<li><a href="#_see_also">1.10. See Also</a></li>
+<li><a href="#_platform_system_apis_and_realm_administration">1.9. Platform system APIs and realm administration</a></li>
+<li><a href="#_vocabulary_from_code">1.10. Vocabulary from code</a></li>
+<li><a href="#_see_also">1.11. See Also</a></li>
 </ul>
 </li>
 </ul>
@@ -859,7 +860,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="java"><span class="annotation">@POST</span>
 <span class="annotation">@Path</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">/indexes/applyAllIndexes/{realm}</span><span class="delimiter">&quot;</span></span>)
-<span class="annotation">@RolesAllowed</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">admin</span><span class="delimiter">&quot;</span></span>)
+<span class="annotation">@RolesAllowed</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">system</span><span class="delimiter">&quot;</span></span>)
 <span class="annotation">@FunctionalMapping</span>(area = <span class="string"><span class="delimiter">&quot;</span><span class="content">migration</span><span class="delimiter">&quot;</span></span>, domain = <span class="string"><span class="delimiter">&quot;</span><span class="content">indexes</span><span class="delimiter">&quot;</span></span>)
 <span class="annotation">@FunctionalAction</span>(value = <span class="string"><span class="delimiter">&quot;</span><span class="content">APPLY_ALL_INDEXES</span><span class="delimiter">&quot;</span></span>, bypassDataScoping = <span class="predefined-constant">true</span>)
 <span class="directive">public</span> <span class="type">void</span> applyAllIndexes(<span class="annotation">@PathParam</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">realm</span><span class="delimiter">&quot;</span></span>) <span class="predefined-type">String</span> realm) {
@@ -945,7 +946,7 @@ Only use <code>bypassDataScoping = true</code> for endpoints that genuinely do n
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="java"><span class="annotation">@Path</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">/system/migration</span><span class="delimiter">&quot;</span></span>)
-<span class="annotation">@RolesAllowed</span>({<span class="string"><span class="delimiter">&quot;</span><span class="content">admin</span><span class="delimiter">&quot;</span></span>})
+<span class="annotation">@RolesAllowed</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">system</span><span class="delimiter">&quot;</span></span>)
 <span class="directive">public</span> <span class="type">class</span> <span class="class">MigrationResource</span> {
 
    <span class="annotation">@POST</span>
@@ -1006,7 +1007,38 @@ Only use <code>bypassDataScoping = true</code> for endpoints that genuinely do n
 </div>
 </div>
 <div class="sect3">
-<h4 id="_vocabulary_from_code">1.9. Vocabulary from code</h4>
+<h4 id="_platform_system_apis_and_realm_administration">1.9. Platform system APIs and realm administration</h4>
+<div class="paragraph">
+<p>Reserve <code>@RolesAllowed("system")</code> for platform operations: tenant provisioning,
+realm/application catalog deletion, arbitrary-user realm discovery, credential
+account-type changes (including SYSTEM), and database, seed, bootstrap and
+secret-encryption maintenance. The role is required even when a realm policy
+would otherwise allow the operation; a realm <code>superuser</code> is not a platform
+<code>system</code> principal. Existing policy and admission checks still apply.</p>
+</div>
+<div class="paragraph">
+<p>Member, invite, group, binding and policy administration within the selected
+realm uses the existing policies and row filters. A membership URL containing a
+realm is not inherently a platform API: the selected-realm check still applies.
+<code>assigned-users</code> without a realm selects the caller&#8217;s realm, not every realm.
+Combined create/update catalog endpoints remain policy-controlled to preserve
+application-scoped updates. Policy CRUD also retains its application/realm
+scope, including when a system caller uses it for cross-application cleanup.</p>
+</div>
+<div class="paragraph">
+<p>The generic REST base no longer requires a fixed list of role names. Resource
+policies remain authoritative, including for custom roles. Self-service realm
+discovery still requires authentication. This is an intentional denial change
+for clients using tenant-admin credentials for provisioning, catalog deletion or
+maintenance: those clients must use the platform operator plane with <code>system</code>.
+Ordinary realm administration does not require that role. See the source
+repository&#8217;s <code>docs/verification/system-api-inventory.md</code> for every endpoint and
+verification limits. These changes do not alter tokens, provider contracts or
+wire payloads.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_vocabulary_from_code">1.10. Vocabulary from code</h4>
 <div class="paragraph">
 <p>An application&#8217;s functional vocabulary (area &#8594; domain &#8594; action) is what its code maps. The
 <code>quantum-vocabulary-processor</code> annotation processor derives it at compile time and checks the
@@ -1086,7 +1118,7 @@ borrowed areas) and what <code>ApplicationDeclarationValidator</code> checks are
 </div>
 </div>
 <div class="sect3">
-<h4 id="_see_also">1.10. See Also</h4>
+<h4 id="_see_also">1.11. See Also</h4>
 <div class="ulist">
 <ul>
 <li>
@@ -1106,7 +1138,7 @@ borrowed areas) and what <code>ApplicationDeclarationValidator</code> checks are
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-12 16:33:28 UTC
+Last updated 2026-12-15 21:46:36 UTC
 </div>
 </div>
 </body>
