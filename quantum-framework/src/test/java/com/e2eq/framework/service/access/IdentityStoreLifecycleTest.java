@@ -54,7 +54,7 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
     @Test
     // Resource role annotations need a Quarkus identity as well as the framework contexts.
     // Both tenant callers are admins; call(...) still selects their distinct policy/row scope.
-    @TestSecurity(user = "fixture-authenticated", roles = {"admin", "user"})
+    @TestSecurity(user = "fixture-authenticated", roles = {"system", "admin", "user"})
     void adminCrudAndLoginShareOneStoreAndOtherTenantCannotReadOrDelete() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String realm = "test-quantum-identity-" + suffix;
@@ -317,14 +317,14 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
                         };
                         throw new UnsupportedOperationException(method.getName());
                     });
-                Policy row = new Policy(); row.setRefName("SYSTEM_LIST_" + suffix + "_" + realmHeader);
+                Policy row = new Policy(); row.setRefName(("SYSTEM_LIST_" + suffix + "_" + realmHeader).toUpperCase(java.util.Locale.ROOT));
                 row.setApplicationId(app); row.setRealmRefName(realm); row.setPrincipalId("unused-fixture-role");
                 row.setPrincipalType(Policy.PrincipalType.ROLE); row.setRules(List.of());
                 row.setDataDomain(domain(realm, tenant).toDataDomain(platform.getUserId()));
-                policyRepo.save(row); created.add(row);
-                UserGroup group = new UserGroup(); group.setRefName("group-" + suffix + "-" + realmHeader);
+                SecurityCallScope.runWithContexts(platform, new ResourceContext.Builder().withApplicationId("quantum-system").withArea("SECURITY").withFunctionalDomain("POLICY").withAction("CREATE").build(), () -> policyRepo.save(row)); created.add(row);
+                UserGroup group = new UserGroup(); group.setRefName(("GROUP_" + suffix + "_" + realmHeader).toUpperCase(java.util.Locale.ROOT));
                 group.setApplicationId(app); group.setRoles(List.of("user"));
-                group.setDataDomain(row.getDataDomain()); groups.save(group); createdGroups.add(group);
+                group.setDataDomain(row.getDataDomain()); SecurityCallScope.runWithContexts(platform, new ResourceContext.Builder().withApplicationId("quantum-system").withArea("SECURITY").withFunctionalDomain("USER_GROUP").withAction("CREATE").build(), () -> groups.save(group)); createdGroups.add(group);
                 required.setBoolean(actualRules, true);
                 PrincipalContext selected = realmHeader ? new PrincipalContext.Builder()
                     .withUserId(platform.getUserId()).withRoles(platform.getRoles()).withScope(platform.getScope())
@@ -374,7 +374,7 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
         String other = "t2-" + suffix;
         String user = "group-member-" + suffix + "@identity.test";
         String otherUser = "other-member-" + suffix + "@identity.test";
-        String groupRef = "admin-group-" + suffix;
+        String groupRef = ("ADMIN_GROUP_" + suffix).toUpperCase(java.util.Locale.ROOT);
         HttpHeaders headers = (HttpHeaders) java.lang.reflect.Proxy.newProxyInstance(
             HttpHeaders.class.getClassLoader(), new Class<?>[]{HttpHeaders.class}, (proxy, method, args) -> {
                 if (method.getName().equals("getHeaderString")) return null;
