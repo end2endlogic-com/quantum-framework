@@ -1,6 +1,15 @@
 package com.e2eq.framework.rest.filters;
 
 import com.e2eq.framework.model.persistent.morphia.CredentialRepo;
+import com.e2eq.framework.model.persistent.morphia.IdentityRoleResolver;
+import com.e2eq.framework.model.persistent.morphia.UserProfileRepo;
+import com.e2eq.framework.model.persistent.morphia.UserGroupRepo;
+import com.e2eq.framework.model.persistent.morphia.UserRealmRoleRepo;
+import com.e2eq.framework.model.persistent.base.DataDomain;
+import com.e2eq.framework.model.persistent.base.EntityReference;
+import com.e2eq.framework.model.security.DomainContext;
+import com.e2eq.framework.model.security.UserGroup;
+import com.e2eq.framework.model.security.UserProfile;
 import com.e2eq.framework.model.security.CredentialUserIdPassword;
 import com.e2eq.framework.model.securityrules.DelegatedIdentityHeaders;
 import com.e2eq.framework.model.securityrules.PrincipalIdentityAttributes;
@@ -14,6 +23,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.Date;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -21,6 +31,8 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * In an application session ({@code quantum.security.session.application-id}) a token minted for
@@ -178,6 +190,85 @@ class RolesAugmentorAppSessionTest {
         assertEquals(Set.of("admin", "user"), augmentor.augment(identity, null).await().indefinitely().getRoles());
         current[0] = new String[]{"reader"};
         assertEquals(Set.of("reader", "user"), augmentor.augment(identity, null).await().indefinitely().getRoles());
+    }
+
+    @Test
+    void selectedTenantCountsItsAdminGroup() throws ReflectiveOperationException {
+        RolesAugmentor augmentor = tenantGroupAugmentor("tenant-b");
+        when(augmentor.httpHeaders.getHeaderString("X-Tenant-Id")).thenReturn("tenant-b");
+        assertEquals(Set.of("user", "admin"), augment(augmentor,
+                Map.of("sub", "s1", "azp", "test-app", "realm", "pooled-realm")).getRoles());
+    }
+
+    @Test
+    void routingTenantHeaderCountsItsGroupBeforeJaxRsContextIsAvailable() throws ReflectiveOperationException {
+        RolesAugmentor augmentor = tenantGroupAugmentor("tenant-b");
+        when(augmentor.httpHeaders.getHeaderString("X-Tenant-Id")).thenThrow(new ContextNotActiveException());
+        var routing = mock(io.vertx.ext.web.RoutingContext.class);
+        var request = mock(io.vertx.core.http.HttpServerRequest.class);
+        when(routing.request()).thenReturn(request);
+        when(request.getHeader("X-Tenant-Id")).thenReturn("tenant-b");
+        var token = jwt(Map.of("sub", "s1", "azp", "test-app", "realm", "pooled-realm"), Set.of("user"));
+        var identity = QuarkusSecurityIdentity.builder().setPrincipal(token).addRole("user").build();
+        assertEquals(Set.of("user", "admin"), augmentor.augment(identity, null,
+                Map.of(io.quarkus.vertx.http.runtime.security.HttpSecurityUtils.ROUTING_CONTEXT_ATTRIBUTE, routing))
+                .await().indefinitely().getRoles());
+    }
+
+    @Test
+    void absentTenantHeaderUsesHomeTenantAndExcludesOtherTenantsAdminGroup() throws ReflectiveOperationException {
+        RolesAugmentor augmentor = tenantGroupAugmentor("tenant-b");
+        assertEquals(Set.of("user"), augment(augmentor,
+                Map.of("sub", "s1", "azp", "test-app", "realm", "pooled-realm")).getRoles());
+    }
+
+    @Test
+    void selectedTenantDoesNotCountAThirdTenantsAdminGroup() throws ReflectiveOperationException {
+        RolesAugmentor augmentor = tenantGroupAugmentor("tenant-c");
+        when(augmentor.httpHeaders.getHeaderString("X-Tenant-Id")).thenReturn("tenant-b");
+        assertEquals(Set.of("user"), augment(augmentor,
+                Map.of("sub", "s1", "azp", "test-app", "realm", "pooled-realm")).getRoles());
+    }
+
+    private RolesAugmentor tenantGroupAugmentor(String groupTenant) throws ReflectiveOperationException {
+        RolesAugmentor augmentor = augmentor("test-app");
+        augmentor.sessionRealm = Optional.of("pooled-realm");
+        augmentor.httpHeaders = mock(HttpHeaders.class);
+        CredentialUserIdPassword credential = new CredentialUserIdPassword();
+        credential.setUserId("u1");
+        credential.setSubject("s1");
+        credential.setRoles(new String[]{"user"});
+        credential.setDomainContext(new DomainContext(
+                new DataDomain("org", "0", "tenant-a", 0, "u1"), "pooled-realm"));
+        augmentor.credentialRepo = new TestCredentialRepo((subject, realm) -> Optional.of(credential));
+
+        UserGroup group = new UserGroup();
+        group.setApplicationId("test-app");
+        group.setDataDomain(new DataDomain("org", "0", groupTenant, 0, "writer"));
+        group.setRoles(List.of("admin"));
+        UserProfile profile = mock(UserProfile.class);
+        EntityReference reference = new EntityReference();
+        when(profile.createEntityReference()).thenReturn(reference);
+        UserProfileRepo profiles = mock(UserProfileRepo.class);
+        when(profiles.getBySubject("system-com", "s1")).thenReturn(Optional.of(profile));
+        UserGroupRepo groups = mock(UserGroupRepo.class);
+        when(groups.findByUserProfileRefWithIgnoreRules("system-com", reference)).thenReturn(List.of(group));
+
+        // Exercise the real resolver and canonical DataDomain filtering, without CDI or Mongo.
+        IdentityRoleResolver resolver = new IdentityRoleResolver();
+        injectResolver(resolver, "envConfigUtils", augmentor.envConfigUtils);
+        injectResolver(resolver, "userProfileRepo", profiles);
+        injectResolver(resolver, "userGroupRepo", groups);
+        injectResolver(resolver, "userRealmRoleRepo", mock(UserRealmRoleRepo.class));
+        augmentor.identityRoleResolver = resolver;
+        return augmentor;
+    }
+
+    private static void injectResolver(IdentityRoleResolver resolver, String name, Object value)
+            throws ReflectiveOperationException {
+        var field = IdentityRoleResolver.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(resolver, value);
     }
 
     private static void headers(RolesAugmentor augmentor, String realm) {

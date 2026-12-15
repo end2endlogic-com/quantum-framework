@@ -130,7 +130,12 @@ public class IdentityRoleResolver {
         LinkedHashMap<String, EnumSet<RoleSource>> provenance = new LinkedHashMap<>();
         // A locally resolved identity takes authority from current records on every request.
         // Signed roles must not resurrect a revoked realm or group grant.
-        if (identity != null && credential == null) {
+        // Split mode (local credential, remote directory): realm assignments live at Auth and are not
+        // read here, so the token's roles still stand in the realm they were signed for (as before);
+        // a revoked remote assignment then takes effect when the token is reissued.
+        boolean splitModeTokenRoles = credential != null && !localRealmAssignmentsAuthoritative()
+                && sameRealm(authorityRealm, targetRealm);
+        if (identity != null && (credential == null || splitModeTokenRoles)) {
             addRoles(provenance, identity.getRoles(), RoleSource.TOKEN);
         }
         if (credential != null) {

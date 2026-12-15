@@ -426,8 +426,14 @@ public class RolesAugmentor implements SecurityIdentityAugmentor {
         }
         // Even an unchanged-origin token must observe current stored grants.
         String applicationId = sessionApplication != null ? sessionApplication : claim(token, "azp");
-        return new SessionRoles(roleSet(identityRoleResolver.resolveEffectiveRoles(
-                foreign ? null : identity, cred, authorityRealm, realm, applicationId)), realm);
+        // Tenant-owned groups count for the tenant the request selected (X-Tenant-Id), as the policy
+        // principal counts them (PrincipalContextResolver.withSessionTenantGroups); else the home tenant.
+        String selectedTenant = header(routing, "X-Tenant-Id");
+        String[] resolved = selectedTenant == null || selectedTenant.isBlank()
+                ? identityRoleResolver.resolveEffectiveRoles(foreign ? null : identity, cred, authorityRealm, realm, applicationId)
+                : identityRoleResolver.resolveEffectiveRoles(foreign ? null : identity, cred, authorityRealm, realm,
+                        applicationId, selectedTenant.trim());
+        return new SessionRoles(roleSet(resolved), realm);
     }
 
     /**
