@@ -96,7 +96,7 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
             credential.setRefName(user); credential.setUserId(user); credential.setSubject(UUID.randomUUID().toString());
             credential.setDomainContext(domain(realm, tenant)); credential.setAccountType(AccountType.USER);
             credential.setCredentialType(CredentialType.PASSWORD); credential.setPassword(password);
-            credential.setRoles(new String[]{"user"}); credential.setRealmRegEx(realm);
+            credential.setRoles(new String[]{"user"});
             call(admin, "CREDENTIAL_USERID_PASSWORD", "CREATE", () -> credentialResource.save(headers, credential));
             UserRealmRole membership = UserRealmRole.builder().refName("membership-" + suffix).userId(user)
                 .realmRefName(realm).roles(List.of("user")).authorizedTenantIds(List.of(tenant))
@@ -118,6 +118,12 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
                 saved.setDisplayName("Updated identity");
                 return credentialResource.save(headers, saved);
             });
+            var forbiddenUpdate = new CredentialUserIdPassword();
+            forbiddenUpdate.setId(credential.getId()); forbiddenUpdate.setRealmRegEx(".*");
+            var refusal = assertThrows(jakarta.ws.rs.BadRequestException.class, () -> call(admin,
+                "CREDENTIAL_USERID_PASSWORD", "UPDATE", () -> credentialResource.save(headers, forbiddenUpdate)));
+            assertEquals(400, refusal.getResponse().getStatus());
+            assertTrue(refusal.getResponse().getEntity().toString().contains("CREDENTIAL_ACCESS_DEDICATED_ENDPOINT"));
             assertEquals("Updated identity", call(admin, "CREDENTIAL_USERID_PASSWORD", "VIEW",
                 () -> credentials.findByRefName(user, realm).orElseThrow()).getDisplayName());
             var login = providers.getAuthProvider().login(user, password);

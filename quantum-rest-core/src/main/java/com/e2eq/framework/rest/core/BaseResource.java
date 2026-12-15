@@ -374,6 +374,8 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
                     .header("X-Import-Message", message)
                     .build();
 
+        } catch (DedicatedSecurityInputs.Rejected e) {
+            throw e;
         } catch (Exception e) {
             RestError error = RestError.builder()
                     .status(Response.Status.BAD_REQUEST.getStatusCode())
@@ -439,6 +441,8 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
                     quotingStrategy
             );
             return Response.ok(preview).build();
+        } catch (DedicatedSecurityInputs.Rejected e) {
+            throw e;
         } catch (Exception e) {
             RestError error = RestError.builder()
                     .status(Response.Status.BAD_REQUEST.getStatusCode())
@@ -463,6 +467,8 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
         try {
             CSVImportHelper.CommitResult result = csvImportHelper.commitImport(sessionId, repo);
             return Response.ok(result).build();
+        } catch (DedicatedSecurityInputs.Rejected e) {
+            throw e;
         } catch (Exception e) {
             RestError error = RestError.builder()
                     .status(Response.Status.BAD_REQUEST.getStatusCode())
@@ -591,6 +597,8 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
                     .statusMessage(e.getMessage())
                     .build();
             return Response.status(Response.Status.BAD_REQUEST).entity(error).build();
+        } catch (DedicatedSecurityInputs.Rejected e) {
+            throw e;
         } catch (Exception e) {
             RestError error = RestError.builder()
                     .status(Response.Status.BAD_REQUEST.getStatusCode())
@@ -941,6 +949,7 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
    @Consumes(MediaType.APPLICATION_JSON)
    @SecurityRequirement(name = "bearerAuth")
    public T save(@Context HttpHeaders headers, T model) {
+       DedicatedSecurityInputs.validate(model);
        if (model == null) {
            throw new WebApplicationException( "Attempt to save null, check body of request, or the serialization of the body failed", Response.Status.BAD_REQUEST);
        }
@@ -1049,6 +1058,7 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
    @Consumes(MediaType.APPLICATION_JSON)
    @SecurityRequirement(name = "bearerAuth")
    public Response update(@Context HttpHeaders headers, @QueryParam("id") String id, @QueryParam("pairs") Pair<String,Object>... pairs) throws InvalidStateTransitionException {
+      DedicatedSecurityInputs.pairs(repo.getPersistentClass(), pairs);
       rejectDataDomainPairs(pairs);
 
       String realmId = headers.getHeaderString("X-Realm");
@@ -1087,6 +1097,7 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
                                      @QueryParam("filter") String filter,
                                      @QueryParam("ignoreRules") @DefaultValue("false") boolean ignoreRules,
                                      @QueryParam("pairs") Pair<String,Object>... pairs) {
+       DedicatedSecurityInputs.pairs(repo.getPersistentClass(), pairs);
        rejectDataDomainPairs(pairs);
        try {
            String realmId = headers.getHeaderString("X-Realm");
@@ -1140,6 +1151,7 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
    public Response updateManyByIds(@Context HttpHeaders headers,
                                    @RequestBody(description = "List of ids to update") List<String> ids,
                                    @QueryParam("pairs") Pair<String,Object>... pairs) {
+       DedicatedSecurityInputs.pairs(repo.getPersistentClass(), pairs);
        rejectDataDomainPairs(pairs);
        try {
            if (ids == null || ids.isEmpty()) {
@@ -1182,6 +1194,7 @@ public class BaseResource<T extends UnversionedBaseModel, R extends BaseMorphiaR
    public Response updateManyByRefAndDomain(@Context HttpHeaders headers,
                                             @RequestBody(description = "List of (refName, dataDomain) pairs") List<EntityRefDomainSelector> selectors,
                                             @QueryParam("pairs") Pair<String,Object>... pairs) {
+       DedicatedSecurityInputs.pairs(repo.getPersistentClass(), pairs);
        rejectDataDomainPairs(pairs);
        try {
            if (selectors == null || selectors.isEmpty()) {

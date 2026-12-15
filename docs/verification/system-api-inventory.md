@@ -901,3 +901,14 @@ java -cp "$HOME/.m2/repository/com/github/javaparser/javaparser-core/3.26.2/java
 | PUT `/user/usergroup/bulk/setByQuery` | no | Scoped data, self-service, protocol or metadata operation; existing policy/authentication contract retained. | `quantum-system-rest/src/main/java/com/e2eq/framework/rest/resources/security/UserGroupResource.java` / `updateManyByQuery` |
 | PUT `/user/usergroup/bulk/setByRefAndDomain` | no | Scoped data, self-service, protocol or metadata operation; existing policy/authentication contract retained. | `quantum-system-rest/src/main/java/com/e2eq/framework/rest/resources/security/UserGroupResource.java` / `updateManyByRefAndDomain` |
 | PUT `/user/usergroup/set` | no | Scoped data, self-service, protocol or metadata operation; existing policy/authentication contract retained. | `quantum-system-rest/src/main/java/com/e2eq/framework/rest/resources/security/UserGroupResource.java` / `update` |
+
+## Round 11-F addition
+
+| Method + path | System annotation | Reason |
+| --- | --- | --- |
+| PUT /security/credential-access | yes | Replaces credential-wide cross-realm and impersonation authority; exactly one userId/refName, seven access fields. |
+
+General role and credential REST writes retain their existing policy checks. The
+shared `DedicatedSecurityInputs` fixed-value validator rejects `system` role inputs
+and non-empty credential access fields even from a system principal. Internal seed,
+bootstrap and service issuance paths do not invoke it.

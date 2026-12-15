@@ -19,6 +19,9 @@ public class BadRequestExceptionMapper implements ExceptionMapper<BadRequestExce
         // Log at DEBUG level (bad request is a client error, not a server error)
         ExceptionLoggingUtils.logDebug(exception, "Bad request");
 
+        if (exception instanceof com.e2eq.framework.rest.core.DedicatedSecurityInputs.Rejected) {
+            return exception.getResponse();
+        }
         RestError error = RestError.builder().build();
         error.setStatusMessage(exception.getMessage());
         error.setStatus(Response.Status.BAD_REQUEST.getStatusCode());

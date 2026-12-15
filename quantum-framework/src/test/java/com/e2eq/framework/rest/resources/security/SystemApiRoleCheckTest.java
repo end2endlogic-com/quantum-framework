@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SystemApiRoleCheckTest {
     @TestFactory Stream<DynamicTest> platformMethodsAcceptSystemAndRefuseRealmRoles() {
         return List.of(BaseResource.class, RealmResource.class, ApplicationResource.class,
-                CredentialsResource.class, OrganizationResource.class, TenantProvisioningResource.class,
+                CredentialsResource.class, CredentialAccessResource.class, OrganizationResource.class, TenantProvisioningResource.class,
                 TenantProvisioningWorkflowResource.class, BootstrapPackAdminResource.class,
                 SeedAdminResource.class, MigrationResource.class).stream().flatMap(type ->
             Arrays.stream(type.getMethods()).filter(method -> {

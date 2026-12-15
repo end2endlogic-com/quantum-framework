@@ -566,3 +566,86 @@ No commit was created; the test and this report remain unstaged for the
 orchestrating session to commit. BRIEF.md is untouched.
 Stopped the retry with Ctrl-C (exit 130) after the socket denial and
 `MongoTimeoutException`, rather than leaving startup waiting on unavailable Mongo.
+
+## Round 11-F and addition — dedicated platform security inputs
+
+Implemented in Framework only; no Enterprise source change, Auth data change,
+Maven install, push, merge, deployment, BRIEF edit or planning-state mutation.
+
+- `DedicatedSecurityInputs` in REST core is the single fixed-value validator.
+  It rejects case-insensitive `system` in UserRealmRole, UserAppRole, UserGroup,
+  credential and invite grant inputs, including indexed field pairs and every
+  inherited bulk update alias. User/profile creation also uses it before invoking
+  the provider. Other roles continue through the existing policy/delegation checks.
+- `BaseResource` invokes the validator for saves and pairs. `CSVImportHelper`
+  checks parsed rows, previews (including profiles), batches and session commit,
+  so a session prepared before this change is rechecked. Validation follows profile
+  transformations as well as raw parsing. CSV may already have imported earlier
+  valid batches before a later invalid batch; this change does not make imports atomic.
+- General credential inputs reject non-empty values for the seven named access
+  fields. Both JSON `superUser` (existing spelling) and `superuser` are recognized.
+  The typed 400 response contains `code`, `statusMessage` and `message` naming
+  the dedicated endpoint. `BadRequestExceptionMapper` preserves this specific
+  envelope; its other error handling remains unchanged.
+- New `CredentialAccessResource`: `PUT /security/credential-access`, method-level
+  `@RolesAllowed("system")`, governed CredentialRepo read/save in the identity
+  store. Exactly one userId/refName selects the credential. Read the entire stored
+  row, replace the seven access fields, save it; omission/null clears a field.
+  Returns 204 without exposing credential data. OpenAPI and auth.adoc describe it;
+  system-api-inventory.md includes it.
+- Internal repositories, provider contracts, AddSystemUserCredential, seeds and
+  service/machine issuance are not subject to REST input validation. Bootstrap
+  tests retain system credential creation and internal system membership planning.
+
+Affected clients: all callers, including system principals, must use the Auth
+service's PUT /security/system-role for system role grants and this new endpoint
+for non-empty credential access values. Ordinary credential write payloads must
+omit those values. This is the requested intentional denial change, not a change
+to policy authority or provider method descriptors. No generated client was added.
+
+Verification:
+
+- The initial validator test failed compilation before the implementation existed.
+- Focused offline reactor test run compiles the changed modules and Framework's
+  Mongo/HTTP tests. Suites: DedicatedSecurityInputsTest (6),
+  DedicatedSecurityResourceTest (5), CSVImportDedicatedSecurityTest (4),
+  CSVImportHelperServerOnlyColumnsTest (4), SystemApiRoleCheckTest (50),
+  AddSystemUserCredentialTest (1), SystemApiAnnotationTest (3),
+  CreatedUserRealmAssignmentTest (10), BaselineIdentitySeedSystemOnlyTest (2).
+- Resource tests cover every generic pair/bulk alias, the dedicated read/save
+  behavior and preservation of other credential state, other roles reaching a
+  policy denial, JSON aliases, typed error mapping, direct CSV, preview/profile,
+  and revalidation of previously prepared import sessions.
+- Existing IdentityStoreLifecycleTest now creates its ordinary credential without
+  realmRegEx (the home realm remains in DomainContext), tests the T1 admin's
+  forbidden realmRegEx update and retains its ordinary metadata edit/login checks.
+  SystemApiBoundaryHttpTest adds real HTTP system-only access replacement/clearing,
+  admin/superuser denial and general-input refusal even for the system caller.
+  These Mongo-backed acceptance tests are compiled, not executed in this sandbox;
+  rerun them externally as in the earlier rounds. Non-Mongo role checks are not
+  claimed as HTTP or database evidence.
+- Policy lint, using the existing unchanged CLI runnable and unchanged Enterprise
+  realm-access pack: exit 0, 0 errors, 21 existing priority warnings.
+  Logs: `/tmp/r11f-focused.log`, `/tmp/r11f-policy-lint.log`.
+- Helixor Code workspace status was unavailable: tool approval required under an
+  approval-never policy. Source inspection/review used local files instead.
+
+Focused run:
+
+```sh
+mvn -q -o -Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r11s -Dmaven.repo.local.tail=$HOME/.m2/repository -pl quantum-framework,quantum-system-rest -am test -Dtest=DedicatedSecurityInputsTest,DedicatedSecurityResourceTest,CSVImportDedicatedSecurityTest,CSVImportHelperServerOnlyColumnsTest,SystemApiRoleCheckTest,AddSystemUserCredentialTest,SystemApiAnnotationTest,CreatedUserRealmAssignmentTest,BaselineIdentitySeedSystemOnlyTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+```
+
+Exact Mongo/HTTP acceptance rerun:
+
+```sh
+mvn -q -o -Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r11s -Dmaven.repo.local.tail=$HOME/.m2/repository -pl quantum-framework -am test -Dtest=IdentityStoreLifecycleTest,SystemApiBoundaryHttpTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+```
+
+Final result: **85 tests passed, 0 failures, 0 errors**; offline reactor exited 0.
+`git diff --check` passed. Staging the explicit 21-file change set failed with
+`Operation not permitted` creating
+`framework/.git/worktrees/access-policy-gates/index.lock`. Therefore no Round 11-F
+commit exists; changes remain unstaged for the orchestrating session, per the
+brief's commit-failure instruction. Remaining verification is the Mongo/HTTP
+acceptance rerun above. No running Maven process remains.

@@ -113,6 +113,7 @@ public class UserAppRoleResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = RestError.class)))
     })
     public Response put(UserAppRole binding) {
+        com.e2eq.framework.rest.core.DedicatedSecurityInputs.validate(binding);
         return Response.ok(accessService.putBinding(realm(), binding)).build();
     }
 

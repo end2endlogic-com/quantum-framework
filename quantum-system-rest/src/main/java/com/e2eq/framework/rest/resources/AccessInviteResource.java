@@ -113,6 +113,7 @@ public class AccessInviteResource {
     })
     @SecurityRequirement(name = "bearerAuth")
     public Response create(AccessInviteRequest request) {
+        com.e2eq.framework.rest.core.DedicatedSecurityInputs.roles(request == null ? null : request.getGrantedRoles());
         Optional<PrincipalContext> principal = SecurityContext.getPrincipalContext();
         String realm = getRealmId();
         if (realm == null || principal.isEmpty()) {

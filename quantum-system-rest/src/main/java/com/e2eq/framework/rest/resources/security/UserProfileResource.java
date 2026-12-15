@@ -96,6 +96,7 @@ public class UserProfileResource extends BaseResource<UserProfile, UserProfileRe
    @Produces(MediaType.APPLICATION_JSON)
    @Consumes(MediaType.APPLICATION_JSON)
    public Response create(CreateUserRequest createUserRequest) {
+        com.e2eq.framework.rest.core.DedicatedSecurityInputs.roles(createUserRequest == null ? null : createUserRequest.getRoles());
       // first see if a user already exists with this userId
       Optional<UserProfile> oup = repo.getByUserId(createUserRequest.getUserId());
       UserProfile up;

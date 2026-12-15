@@ -39,6 +39,13 @@ class CreatedUserRealmAssignmentTest {
     }
 
     @Test
+    void internalBootstrapCanStillPlanSystemMembership() {
+        var membership = CreatedUserRealmAssignment.plan(null, "system@system.test", "system-subject", "system-realm",
+                Set.of("system", "admin", "user"), creator("system-tenant"), null, true).orElseThrow();
+        assertTrue(membership.getRoles().contains("system"));
+    }
+
+    @Test
     void aTenantAdminCannotAssignTheNewUserToAnotherTenant() {
         Optional<UserRealmRole> assignment = CreatedUserRealmAssignment.plan(null, "new@x.test", "sub-1", "pooled",
                 Set.of("station-operator"), creator("tenant-a"), requested("tenant-b"), false);

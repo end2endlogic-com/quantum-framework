@@ -36,6 +36,9 @@ class AddSystemUserCredentialTest {
             when(session.getDatabase().getName()).thenReturn(seed.systemRealm);
             seed.execute(session, null, mock(MultiEmitter.class));
             assertEquals(AccountType.SYSTEM, credential.getAccountType());
+            assertEquals("*", credential.getRealmRegEx());
+            if (!existing) verify(manager).createUser(eq(seed.systemUserId), eq(seed.defaultSystemPassword), eq(false),
+                    eq(java.util.Set.of("system", "admin", "user")), any(DomainContext.class));
             verify(seed.credentialRepo).save(seed.systemRealm, credential);
             when(manager.userIdExists(seed.systemUserId)).thenReturn(true);
             clearInvocations(seed.credentialRepo);

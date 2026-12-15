@@ -1,0 +1,80 @@
+package com.e2eq.framework.rest.resources.security;
+
+import com.e2eq.framework.model.persistent.morphia.*;
+import com.e2eq.framework.model.security.*;
+import com.e2eq.framework.rest.core.BaseResource;
+import com.e2eq.framework.rest.resources.AccessInviteResource;
+import com.e2eq.framework.rest.requests.AccessInviteRequest;
+import jakarta.ws.rs.WebApplicationException;
+import org.apache.commons.lang3.tuple.Pair;
+import org.junit.jupiter.api.Test;
+import java.util.List;
+import java.util.Optional;
+import static org.junit.jupiter.api.Assertions.*;
+
+class DedicatedSecurityResourceTest {
+    @Test void generalResourcesRejectBeforeRepositoryOrPolicyExecution() throws Exception {
+        var membership = new UserRealmRole(); membership.setRoles(List.of("system"));
+        var credential = new CredentialUserIdPassword(); credential.setRoles(new String[]{"SYSTEM"});
+        var group = new UserGroup(); group.setRoles(List.of("System"));
+        refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> new UserRealmRoleResource(new UserRealmRoleRepo()).save(null, membership));
+        refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> new UserGroupResource(new UserGroupRepo()).save(null, group));
+        refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> new CredentialsResource(new CredentialRepo()).save(null, credential));
+        var binding = new UserAppRole(); binding.setRoles(List.of("system"));
+        refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> new UserAppRoleResource().put(binding));
+        var invite = new AccessInviteRequest(); invite.setGrantedRoles(List.of("system"));
+        refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> new AccessInviteResource().create(invite));
+        credential.setRoles(new String[]{"admin"}); credential.setRealmRegEx(".*");
+        refused("CREDENTIAL_ACCESS_DEDICATED_ENDPOINT", () -> new CredentialsResource(new CredentialRepo()).save(null, credential));
+    }
+    @Test void otherRolesReachExistingPolicyAndCannotOverrideItsDenial() {
+        var resource = new UserAppRoleResource() { @Override String realm() { return "selected"; } };
+        resource.accessService = new com.e2eq.framework.service.access.ApplicationAccessService() {
+            @Override public UserAppRole putBinding(String realm, UserAppRole binding) {
+                assertEquals("selected", realm); assertEquals(List.of("admin"), binding.getRoles());
+                throw new jakarta.ws.rs.ForbiddenException("fixture policy denial");
+            }
+        };
+        var binding = new UserAppRole(); binding.setRoles(List.of("admin"));
+        assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> resource.put(binding));
+    }
+    @Test void fieldAndEveryBulkAliasRejectReservedValues() {
+        for (BaseResource resource : List.of(new UserRealmRoleResource(new UserRealmRoleRepo()),
+                new UserGroupResource(new UserGroupRepo()), new CredentialsResource(new CredentialRepo()))) {
+            var pairs = new Pair[]{Pair.of("roles", "system")};
+            refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> resource.update(null, "id", pairs));
+            refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> resource.updateManyByQuery(null, "", false, pairs));
+            refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> resource.updateManyByIds(null, List.of(), pairs));
+            refused("SYSTEM_ROLE_DEDICATED_ENDPOINT", () -> resource.updateManyByRefAndDomain(null, List.of(), pairs));
+        }
+    }
+    @Test void dedicatedEndpointReadsThenSavesFullCredentialAndClearsOnlyAccessFields() {
+        var stored = new CredentialUserIdPassword();
+        stored.setUserId("target"); stored.setRefName("target-ref"); stored.setDescription("ordinary");
+        stored.setRoles(new String[]{"user"}); stored.setPasswordHash("server-secret-fixture");
+        var repo = new CredentialRepo() {
+            @Override public Optional<CredentialUserIdPassword> findByUserId(String id) { assertEquals("target", id); return Optional.of(stored); }
+            @Override public CredentialUserIdPassword save(CredentialUserIdPassword value) { assertSame(stored, value); return value; }
+        };
+        var resource = new CredentialAccessResource(); resource.repo = repo;
+        var request = new CredentialAccessResource.Request(); request.userId = "target"; request.realmRegEx = ".*"; request.superuser = true;
+        assertEquals(204, resource.put(request).getStatus());
+        assertEquals(".*", stored.getRealmRegEx()); assertTrue(stored.getSuperUser());
+        request.realmRegEx = null; request.superuser = null;
+        assertEquals(204, resource.put(request).getStatus());
+        assertNull(stored.getRealmRegEx()); assertNull(stored.getSuperUser());
+        assertEquals("ordinary", stored.getDescription()); assertEquals("server-secret-fixture", stored.getPasswordHash());
+        assertArrayEquals(new String[]{"user"}, stored.getRoles());
+    }
+    @Test void dedicatedEndpointRequiresExactlyOneIdentity() {
+        var resource = new CredentialAccessResource();
+        assertThrows(jakarta.ws.rs.BadRequestException.class, () -> resource.put(null));
+        var request = new CredentialAccessResource.Request(); request.userId = "a"; request.refName = "b";
+        assertThrows(jakarta.ws.rs.BadRequestException.class, () -> resource.put(request));
+    }
+    static void refused(String code, org.junit.jupiter.api.function.Executable call) {
+        var error = assertThrows(WebApplicationException.class, call);
+        assertEquals(400, error.getResponse().getStatus());
+        assertTrue(error.getResponse().getEntity().toString().contains(code));
+    }
+}

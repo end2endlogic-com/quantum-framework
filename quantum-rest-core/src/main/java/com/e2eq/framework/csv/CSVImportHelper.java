@@ -1,4 +1,6 @@
 package com.e2eq.framework.csv;
+
+import com.e2eq.framework.rest.core.DedicatedSecurityInputs;
 import com.e2eq.framework.model.persistent.morphia.RefNameContract;
 
 
@@ -571,6 +573,7 @@ public class CSVImportHelper {
             }
 
             if (bean == null) break; // EOF
+            DedicatedSecurityInputs.validate(bean);
 
             result.incrementTotalRows();
 
@@ -634,6 +637,7 @@ public class CSVImportHelper {
             List<T> batch,
             ImportResult<T> result) {
         if (batch.isEmpty()) return result;
+        batch.forEach(DedicatedSecurityInputs::validate);
 
         // gather a list of refNames from the batch
         List<String> refNames = batch.stream().map(T::getRefName).toList();
@@ -683,6 +687,7 @@ public class CSVImportHelper {
             Map<T, String> raws) {
 
         if (batch.isEmpty()) return result;
+        batch.forEach(DedicatedSecurityInputs::validate);
 
         // Determine intended INSERT vs UPDATE counts for this batch (used on success)
         List<String> refNames = batch.stream().map(T::getRefName).toList();
@@ -910,6 +915,7 @@ public class CSVImportHelper {
                 }
 
                 if (bean == null) break; // EOF
+                DedicatedSecurityInputs.validate(bean);
 
                 ImportRowResult<T> rr = new ImportRowResult<>();
                 rr.setRowNumber(rowNum);
@@ -1050,6 +1056,7 @@ public class CSVImportHelper {
             List<ImportRowResult<T>> outRows,
             ImportResult<T> aggregate) {
 
+        batchBeans.forEach(DedicatedSecurityInputs::validate);
         List<String> refNames = batchBeans.stream().map(T::getRefName).toList();
         List<T> found = repo.getListFromRefNames(refNames);
         java.util.Set<String> existing = found.stream()
@@ -1330,6 +1337,7 @@ public class CSVImportHelper {
                 }
 
                 if (bean == null) break; // EOF
+                DedicatedSecurityInputs.validate(bean);
 
                 // Apply field calculators and row value resolvers if profile is set
                 if (profile != null && bean instanceof BaseModel baseModel) {
@@ -1685,6 +1693,7 @@ public class CSVImportHelper {
             ImportResult<T> aggregate,
             ImportProfile profile) {
 
+        batchBeans.forEach(DedicatedSecurityInputs::validate);
         List<String> refNames = batchBeans.stream().map(T::getRefName).toList();
         List<T> found = repo.getListFromRefNames(refNames);
         java.util.Set<String> existing = found.stream()

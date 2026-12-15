@@ -117,6 +117,7 @@ public class CredentialUserIdPassword extends BaseModel {
    @ToString.Exclude
    protected Map<String, String> area2RealmOverrides;
 
+   @com.fasterxml.jackson.annotation.JsonAlias("superuser")
    protected Boolean superUser;
 
    // this is really a script.

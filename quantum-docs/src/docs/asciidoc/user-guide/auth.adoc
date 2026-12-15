@@ -190,6 +190,41 @@ Checklist:
 
 This section explains how user credentials are represented, how those records tie to tenancy and realms, and how the server chooses the database (“realm”) for REST calls.
 
+[[dedicated-security-inputs]]
+==== Dedicated platform security inputs
+
+General REST grant inputs reject the role `system` (case-insensitive) with HTTP 400,
+`SYSTEM_ROLE_DEDICATED_ENDPOINT`. This includes credential and user creation,
+realm memberships, application bindings, user groups and invites, including their
+field-pair, bulk and CSV import paths. The response names `PUT /security/system-role`
+(the dedicated role-management endpoint provided by the Auth service). This is an
+input restriction for every caller, including system principals; policy still decides
+whether other roles may be written. Internal seeds, bootstrap and issuance do not
+pass through REST input validation.
+
+`PUT /security/credential-access` requires `@RolesAllowed("system")`. It manages
+credential-wide cross-realm authority. Supply exactly one of `userId` or `refName`
+and the desired values of `realmRegEx`, `authorizedRealms`, `superuser`,
+`impersonateFilterScript`, `impersonateFilterScriptParams`, `authorizedImpersonateIds`
+and `area2RealmOverrides`. The request replaces those seven fields: omission or
+null clears a field, and `false` disables `superuser`. `superUser` is accepted as an
+alias for the model's existing spelling. Other persisted fields are retained.
+Success returns 204; an unknown credential returns 404; a caller without the system
+role receives 403.
+
+[source,json]
+----
+{"userId":"operator@example.test","realmRegEx":".*","superuser":false}
+----
+
+General credential create/save, field-pair and bulk/CSV inputs refuse non-empty
+values in these seven fields with HTTP 400, `CREDENTIAL_ACCESS_DEDICATED_ENDPOINT`,
+whose message names the dedicated endpoint. Clients must remove such values from
+ordinary write payloads and use the dedicated endpoint for access configuration.
+The existing `superUser` response field is unchanged. This is an intentional input
+contract change; no role data or stored access fields are migrated automatically.
+Internal system/service credential bootstrap and issuance continue to use repositories.
+
 What the credential model represents
 
 userId:: The human-friendly login handle that users type. Must be unique within the applicable tenancy/realm scope.
