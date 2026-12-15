@@ -204,8 +204,10 @@ public class UserRealmRoleRepo extends IdentityMorphiaRepo<UserRealmRole> {
         }
     }
 
-    /** Auth owns placement; a single concrete tenant is the row partition, never the issuer's tenant.
-     * Multi-tenant/pattern grants retain their existing (or creating principal's) partition.
+    private static final java.util.Set<String> missingTenantRealms = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Auth stamps a single concrete tenant when its directory partition is known.
+     * Missing directory entries and multi-tenant/pattern grants retain the supplied partition.
      */
     void stampAuthorizedTenant(Datastore datastore, UserRealmRole entity) {
         if (identityStoreRealm.filter(configured -> !configured.isBlank()).isEmpty()) return;
@@ -216,8 +218,11 @@ public class UserRealmRoleRepo extends IdentityMorphiaRepo<UserRealmRole> {
         String tenant = tenants.get(0);
         var membership = findTenantPartition(datastore, entity.getRealmRefName(), tenant);
         if (membership == null || membership.getOrganizationRefName() == null || membership.getAccountId() == null) {
-            throw new IllegalArgumentException("MEMBERSHIP_TENANT_UNAVAILABLE: no active tenant directory entry for "
-                    + entity.getRealmRefName() + "/" + tenant);
+            if (missingTenantRealms.add(String.valueOf(entity.getRealmRefName())))
+                org.jboss.logging.Logger.getLogger(UserRealmRoleRepo.class).infof(
+                        "No complete active tenant directory entry for realm %s; preserving membership tenant fields",
+                        entity.getRealmRefName());
+            return;
         }
         var domain = entity.getDataDomain();
         if (domain == null) {

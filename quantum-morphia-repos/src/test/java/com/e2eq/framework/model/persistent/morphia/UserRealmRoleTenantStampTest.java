@@ -38,10 +38,18 @@ class UserRealmRoleTenantStampTest {
         var before = row.getDataDomain(); new Repo().stampAuthorizedTenant(null, row);
         assertSame(before, row.getDataDomain());
     }
-    @Test void missingDirectoryEntryFailsClosed() {
+    @Test void missingDirectoryEntryPreservesEveryCallerField() {
         var repo = new Repo(); repo.tenant = null;
-        assertTrue(assertThrows(IllegalArgumentException.class, () -> repo.stampAuthorizedTenant(null, row("T1")))
-                .getMessage().startsWith("MEMBERSHIP_TENANT_UNAVAILABLE"));
+        var row = row("T1");
+        var domain = row.getDataDomain();
+        domain.setLocationId("location"); domain.setBusinessTransactionId("transaction");
+        var tenants = row.getAuthorizedTenantIds();
+        assertDoesNotThrow(() -> repo.stampAuthorizedTenant(null, row));
+        assertSame(domain, row.getDataDomain());
+        assertSame(tenants, row.getAuthorizedTenantIds());
+        row.setDataDomain(null);
+        assertDoesNotThrow(() -> repo.stampAuthorizedTenant(null, row));
+        assertNull(row.getDataDomain());
     }
     @Test void embeddedModeKeepsExistingPlacement() {
         var repo = new Repo(); repo.identityStoreRealm = Optional.empty(); var row = row("T1");

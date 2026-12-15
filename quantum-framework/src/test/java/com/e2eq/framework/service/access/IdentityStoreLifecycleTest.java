@@ -519,6 +519,50 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
         assertEquals(expected, ((SecurityCheckResponse) response.getEntity()).getFinalEffect());
     }
 
+    @Test
+    @TestSecurity(user = "fixture-authenticated", roles = {"system", "admin", "user"})
+    void protectedRoleRoundTripAndMissingTenantDirectoryPreserveMembership() {
+        String key = "r12-" + UUID.randomUUID();
+        HttpHeaders headers = (HttpHeaders) java.lang.reflect.Proxy.newProxyInstance(
+                HttpHeaders.class.getClassLoader(), new Class<?>[]{HttpHeaders.class},
+                (proxy, method, args) -> null);
+        try (var system = asSystem()) {
+            var ds = stores.getDataStore(env.getSystemRealm());
+            var row = UserRealmRole.builder().refName(key).userId(key).realmRefName(key)
+                    .roles(List.of("user", "admin")).authorizedTenantIds(List.of(key))
+                    .status(UserRealmRole.STATUS_ACTIVE).dataDomain(security.getSystemDataDomain()).build();
+            try {
+                var expected = row.getDataDomain();
+                memberships.save(row);
+                var stored = memberships.findById(row.getId()).orElseThrow();
+                assertEquals(expected, stored.getDataDomain());
+                assertEquals(List.of(key), stored.getAuthorizedTenantIds());
+                stored.setRoles(List.of("user", "admin", "viewer"));
+                membershipResource.save(headers, stored);
+                var updated = memberships.findById(row.getId()).orElseThrow();
+                assertEquals(List.of("user", "admin", "viewer"), updated.getRoles());
+                updated.setRoles(List.of("user"));
+                var refused = assertThrows(jakarta.ws.rs.BadRequestException.class,
+                        () -> membershipResource.save(headers, updated));
+                assertTrue(refused.getMessage().contains("/security/admin-role"));
+                ds.save(RealmTenantMembership.builder().refName(key).realmRefName(key).tenantId(key)
+                        .organizationRefName("org-" + key).accountId("account-" + key)
+                        .participationStatus(RealmTenantMembership.PARTICIPATION_STATUS_ACTIVE).build());
+                var known = memberships.findById(row.getId()).orElseThrow();
+                memberships.save(known);
+                var stamped = ds.find(UserRealmRole.class).filter(Filters.eq("_id", row.getId())).first();
+                assertNotNull(stamped);
+                assertEquals(key, stamped.getDataDomain().getTenantId());
+                assertEquals("org-" + key, stamped.getDataDomain().getOrgRefName());
+                assertEquals("account-" + key, stamped.getDataDomain().getAccountNum());
+                assertEquals(expected.getOwnerId(), stamped.getDataDomain().getOwnerId());
+            } finally {
+                ds.find(UserRealmRole.class).filter(Filters.eq("refName", key)).delete();
+                ds.find(RealmTenantMembership.class).filter(Filters.eq("refName", key)).delete();
+            }
+        }
+    }
+
     private static DomainContext domain(String realm, String tenant) {
         return DomainContext.builder().defaultRealm(realm).tenantId(tenant).orgRefName(tenant).accountId(tenant).build();
     }
