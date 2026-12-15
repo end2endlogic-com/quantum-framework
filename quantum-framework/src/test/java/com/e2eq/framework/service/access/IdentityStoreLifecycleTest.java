@@ -274,6 +274,88 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
         }
     }
 
+    @Inject UserGroupRepo groups;
+    @Inject UserGroupResource groupResource;
+
+    @Test
+    @TestSecurity(user = "fixture-system", roles = {"system", "admin", "user"})
+    void systemListsAndDeletesApplicationPoliciesWithOrWithoutRealmWhileTenantScopeStaysBounded() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String app = "policy-app-" + suffix;
+        String realm = "policy-realm-" + suffix;
+        String tenant = "policy-tenant-" + suffix;
+        PrincipalContext platform = RealmPolicyApplicationResolver.forPolicy(security.getSystemPrincipalContext(), "quantum-system");
+        PrincipalContext tenantAdmin = new PrincipalContext.Builder().withUserId("other-admin-" + suffix)
+            .withDefaultRealm(env.getSystemRealm()).withApplicationId("other-app-" + suffix)
+            .withRoles(new String[]{"admin", "user"}).withScope("AUTHENTICATED")
+            .withDataDomain(domain(env.getSystemRealm(), "other-tenant-" + suffix).toDataDomain("other-admin")).build();
+        var resource = new ResourceContext.Builder().withApplicationId("quantum-system")
+            .withArea("SECURITY").withFunctionalDomain("POLICY").withAction("LIST").build();
+        // Exercise strict application scope after fixture bootstrap (BaseRepoTest migrates legacy contexts).
+        var actualRules = io.quarkus.arc.ClientProxy.unwrap(ruleContext);
+        var required = com.e2eq.framework.security.runtime.RuleContext.class.getDeclaredField("requireApplicationScope");
+        required.setAccessible(true);
+        boolean previous = required.getBoolean(actualRules);
+        List<Policy> created = new ArrayList<>();
+        List<UserGroup> createdGroups = new ArrayList<>();
+        try (var system = SecurityCallScope.open(platform, resource)) {
+            for (boolean realmHeader : List.of(false, true)) {
+                HttpHeaders headers = (HttpHeaders) java.lang.reflect.Proxy.newProxyInstance(
+                    HttpHeaders.class.getClassLoader(), new Class<?>[]{HttpHeaders.class}, (proxy, method, args) -> {
+                        if (method.getName().equals("getHeaderString")) return switch ((String) args[0]) {
+                            case "X-Application-Id" -> app;
+                            case "X-Realm" -> realmHeader ? realm : null;
+                            case "X-Tenant-Id" -> realmHeader ? tenant : null;
+                            default -> null;
+                        };
+                        throw new UnsupportedOperationException(method.getName());
+                    });
+                Policy row = new Policy(); row.setRefName("SYSTEM_LIST_" + suffix + "_" + realmHeader);
+                row.setApplicationId(app); row.setRealmRefName(realm); row.setPrincipalId("unused-fixture-role");
+                row.setPrincipalType(Policy.PrincipalType.ROLE); row.setRules(List.of());
+                row.setDataDomain(domain(realm, tenant).toDataDomain(platform.getUserId()));
+                policyRepo.save(row); created.add(row);
+                UserGroup group = new UserGroup(); group.setRefName("group-" + suffix + "-" + realmHeader);
+                group.setApplicationId(app); group.setRoles(List.of("user"));
+                group.setDataDomain(row.getDataDomain()); groups.save(group); createdGroups.add(group);
+                required.setBoolean(actualRules, true);
+                PrincipalContext selected = realmHeader ? new PrincipalContext.Builder()
+                    .withUserId(platform.getUserId()).withRoles(platform.getRoles()).withScope(platform.getScope())
+                    .withApplicationId(platform.getApplicationId()).withDefaultRealm(realm)
+                    .withDataDomain(domain(realm, tenant).toDataDomain(platform.getUserId())).build() : platform;
+                try (var selectedScope = SecurityCallScope.open(selected, resource)) {
+                    var listed = policyResource.getList(headers, 0, 100, "applicationId:" + app, null, null, null);
+                    assertTrue(listed.getRows().stream().anyMatch(p -> row.getId().equals(p.getId())));
+                    assertTrue(listed.getRows().stream().allMatch(p -> app.equals(p.getApplicationId())));
+                    assertTrue(groupResource.getList(headers, 0, 100, "applicationId:" + app, null, null, null)
+                        .getRows().stream().anyMatch(g -> group.getId().equals(g.getId())));
+                }
+                // A header/filter naming the target application cannot replace a tenant caller's scope.
+                var tenantResource = new ResourceContext.Builder().withApplicationId(tenantAdmin.getApplicationId())
+                    .withArea("SECURITY").withFunctionalDomain("POLICY").withAction("LIST").build();
+                try (var scopedTenant = SecurityCallScope.open(tenantAdmin, tenantResource)) {
+                    assertTrue(policyResource.getList(headers, 0, 100, "applicationId:" + app, null, null, null)
+                        .getRows().stream().noneMatch(p -> row.getId().equals(p.getId())));
+                    assertEquals(404, policyResource.delete(headers, row.getId().toHexString()).getStatus());
+                    assertTrue(groupResource.getList(headers, 0, 100, "applicationId:" + app, null, null, null)
+                        .getRows().stream().noneMatch(g -> group.getId().equals(g.getId())));
+                }
+                try (var selectedScope = SecurityCallScope.open(selected, resource)) {
+                    assertEquals(200, policyResource.delete(headers, row.getId().toHexString()).getStatus());
+                    assertTrue(policyRepo.findById(row.getId()).isEmpty());
+                    assertEquals(200, groupResource.delete(headers, group.getId().toHexString()).getStatus());
+                }
+                required.setBoolean(actualRules, previous);
+            }
+        } finally {
+            required.setBoolean(actualRules, previous);
+            try (var system = SecurityCallScope.open(platform, resource)) {
+                for (Policy row : created) policyRepo.delete(row.getId());
+                for (UserGroup group : createdGroups) groups.delete(group.getId());
+            }
+        }
+    }
+
     private static DomainContext domain(String realm, String tenant) {
         return DomainContext.builder().defaultRealm(realm).tenantId(tenant).orgRefName(tenant).accountId(tenant).build();
     }

@@ -2163,8 +2163,15 @@ public  abstract class MorphiaRepo<T extends UnversionedBaseModel> implements Ba
             alist.forEach((UIAction action) -> {
                 String actionString = action.getLabel().toUpperCase().replace(" ", "_");
 
+                // Preserve the admitted resource application just as the row query does. A
+                // bounded SYSTEM scope may name it only on the resource, not the principal.
+                // Keeping both values also lets RuleContext reject an application mismatch.
+                String applicationId = SecurityContext.getResourceContext()
+                        .map(ResourceContext::getApplicationId)
+                        .filter(value -> !value.isBlank())
+                        .orElse(pcontext.getApplicationId());
                 ResourceContext rcontext = new ResourceContext.Builder()
-                        .withApplicationId(pcontext.getApplicationId())
+                        .withApplicationId(applicationId)
                         .withFunctionalDomain(domain)
                         .withArea(area)
                         .withAction(actionString)

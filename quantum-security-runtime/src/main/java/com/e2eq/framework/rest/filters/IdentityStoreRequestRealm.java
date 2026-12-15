@@ -25,7 +25,8 @@ public class IdentityStoreRequestRealm {
         Class<?> type = resource.getResourceClass();
         Class<?> model = ModelMappingExtractor.findModelClass(type);
         boolean identityModel = model == CredentialUserIdPassword.class || model == UserRealmRole.class
-                || model == com.e2eq.framework.model.security.Application.class || model == UserProfile.class || model == AccessInvite.class || model == Policy.class;
+                || model == com.e2eq.framework.model.security.Application.class || model == UserProfile.class
+                || model == com.e2eq.framework.model.security.UserGroup.class || model == AccessInvite.class || model == Policy.class;
         if (model == Policy.class && policyStoreRealm.filter(value -> !value.isBlank()).isPresent()) {
             return policyStoreRealm.map(String::trim);
         }

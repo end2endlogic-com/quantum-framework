@@ -417,3 +417,101 @@ Commit blocked: `git add` of the explicit 15-file set (excluding BRIEF.md) was
 refused at `framework/.git/worktrees/access-policy-gates/index.lock` with
 `Operation not permitted`. No commit was created; changes remain unstaged for
 Claude to commit. Nothing was pushed.
+
+## Round 11 — system application-policy list and teardown
+
+The reproduced `APPLICATION_SCOPE_REQUIRED` is downstream of admission:
+`PolicyResource.getList` calls `AccessInviteService.openPolicyScope`, which uses
+an application-less framework SYSTEM principal and a resource carrying
+`quantum-system`. The governed row query accepts that pair. The default
+`uiActions` pass in `MorphiaRepo.fillUIActions` then discarded the resource's
+application and constructed its action context from the application-less
+principal. `RuleContext.resolveApplicationId` correctly refused that new pair.
+The new unit test reproduced the exact exception before the production edit.
+It also exposed that the old action projection silently discarded mismatched
+resource applications.
+
+`MorphiaRepo.fillUIActions` now retains the current resource application, using
+the principal's application only when the resource names none, exactly as the
+existing RuleContext scope resolution does. It does not rewrite the principal,
+change admission, interpret `X-Application-Id` as a grant, or weaken the required
+scope check. Policy row queries and DELETE still use the existing authorization
+and filters. No SecurityFilter or RuleContext changes were needed.
+
+The requested group-list path had a second reproducible defect: `UserGroupRepo`
+pinned default CRUD to Auth's identity store but an explicit `X-Realm` overload
+opened the app database. `UserGroupStorageRoutingTest` failed on that boundary
+before the fix. UserGroupRepo now inherits `IdentityMorphiaRepo`, and
+`IdentityStoreRequestRealm` includes UserGroup for migration/setup routing.
+Unset identity-store configuration preserves embedded placement. No stored data,
+policy records, token contracts, public endpoint signatures or role grants change.
+The explicit-realm placement correction applies to identity-store deployments;
+existing app-local groups are not moved. Enterprise is unchanged.
+
+Changed production files: MorphiaRepo.java, UserGroupRepo.java and
+IdentityStoreRequestRealm.java. Guidance: permissions.adoc, auth.adoc and the
+security-runtime README. Tests:
+
+- `MorphiaRepoUIActionScopeTest`: real RuleContext with required application scope;
+  SYSTEM policy/group action calculation, mismatch refusal and principal-only scope.
+  Before: 3 tests, 2 failures. After: 3 passed.
+- `UserGroupStorageRoutingTest`: explicit realm routes to Auth; embedded realm is
+  retained. Before: 2 tests, 1 failure. After: 2 passed.
+- `IdentityRepositoryRoutingTest` and `MigrationCheckRequestFilterTest`: extended
+  their existing matrices to groups; no old expected behavior was relaxed.
+- `IdentityStoreLifecycleTest`: added a Mongo-backed resource test, with required
+  application scope enabled after fixture bootstrap, for SYSTEM filtered policy
+  and group lists with and without X-Realm, policy DELETE by id, and a different
+  application's tenant admin unable to read/delete those tenant rows despite
+  naming the target app in the header/filter. It retains default UI actions.
+  This exercises resources and repositories, not the HTTP authentication filter.
+  Its Mongo execution and the external HTTP battery remain acceptance gates.
+
+Focused verification: **52 tests passed in 11 classes**, with successful reactor
+compilation including the new Mongo fixture. Log: `/tmp/r11-focused.log`.
+
+```sh
+mvn -q -o -Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r11 -Dmaven.repo.local.tail=$HOME/.m2/repository -pl quantum-framework,quantum-system-rest -am test -Dtest=MorphiaRepoUIActionScopeTest,UserGroupStorageRoutingTest,IdentityRepositoryRoutingTest,PolicyStoreRoutingTest,MigrationCheckRequestFilterTest,RealmSetupRequestFilterTest,AccessMemberPolicyTest,SecurityFilterAuthorityAdmissionTest,PolicyResourceListMergeTest,PolicyResourceBaselineTest,TokenClaimReaderGuardTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+```
+
+Exact Mongo regression list to rerun (new lifecycle coverage plus existing
+membership/binding/catalog compatibility):
+
+```sh
+mvn -q -o -Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r11 -Dmaven.repo.local.tail=$HOME/.m2/repository -pl quantum-framework,quantum-system-rest -am test '-Dtest=IdentityStoreLifecycleTest,AccessInviteMembershipAdminTest,ApplicationAccessAuthorityTest,ApplicationRegistrySystemDomainTest' -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+```
+
+Policy lint used the existing unchanged quantum-cli runnable and unchanged
+Enterprise realm-access-policies pack: exit 0, **0 errors, 21 existing priority-band
+warnings** (`/tmp/r11-policy-lint.log`). No CLI/policy source changed.
+
+The code-index status request was refused (`MCP tool call requires approval, but
+approval policy is never`); search reported no indexed source modules. Review used
+local source and `git diff --check`, not an index-backed approval. No planning
+calls, install, push, deployment or Auth data changes were made. BRIEF.md was not
+edited or staged.
+
+HTTP compatibility: `AuthorizationLifecycleHttpTest`, `CrossApplicationAHttpTest`
+and `CrossApplicationBHttpTest` were attempted. After removing the stale generated
+runtime test-app-model (which referenced deleted m2-r10 artifacts) and copying the
+custom Morphia JAR/POM from the read-only Maven tail into m2-r11, Quarkus failed
+at HTTP startup with `java.net.SocketException: Operation not permitted`.
+**16 reported, 3 startup errors, 13 skipped; no passed HTTP tests.**
+Log: `/tmp/r11-http-retry.log`. No write to ~/.m2 or `mvn install` was used.
+
+External HTTP rerun:
+
+```sh
+mvn -q -o -Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r11 -Dmaven.repo.local.tail=$HOME/.m2/repository -pl quantum-security-runtime -am test -Dtest=AuthorizationLifecycleHttpTest,CrossApplicationAHttpTest,CrossApplicationBHttpTest -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+```
+
+Additional runtime verification: **167 tests passed in 18 classes** using
+`-pl quantum-security-runtime -am test '-Dtest=SecurityFilter*Test,MigrationCheckRequestFilterTest,RealmSetupRequestFilterTest'`
+with the same Maven repository and Mockito flags (`/tmp/r11-runtime.log`).
+Together with the focused run this is **191 distinct passing non-Mongo tests**;
+the 28 overlapping tests are counted once. Final `git diff --check` passed.
+
+Commit blocked: staging the explicit 12-file change set (excluding BRIEF.md)
+failed at `framework/.git/worktrees/access-policy-gates/index.lock` with
+`Operation not permitted`. No commit was created; all changes remain unstaged
+for the orchestrating session. Nothing was pushed. Enterprise remains clean.

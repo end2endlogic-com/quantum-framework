@@ -42,7 +42,7 @@ class MigrationCheckRequestFilterTest {
     @Test
     void identityCrudChecksItsStoreInsteadOfTheUnmigratedHomeRealm() throws Exception {
         for (Class<?> resource : List.of(CredentialResource.class, MembershipResource.class, ProfileResource.class,
-                MembersResource.class, InvitesResource.class, PolicyResource.class, PermissionsResource.class, ApplicationResource.class)) {
+                MembersResource.class, InvitesResource.class, PolicyResource.class, PermissionsResource.class, ApplicationResource.class, GroupResource.class)) {
             TestMigrationService service = new TestMigrationService();
             service.failedRealm = "tenant-home-realm";
             var filter = buildFilter(identity("admin"), testEnvConfig(),
@@ -84,6 +84,10 @@ class MigrationCheckRequestFilterTest {
                 () -> filter.filter(new StubRequestContext("/api/orders", "GET"))), "tenant-home-realm");
     }
 
+    static class GroupResource extends com.e2eq.framework.rest.core.BaseResource<com.e2eq.framework.model.security.UserGroup,
+            com.e2eq.framework.model.persistent.morphia.UserGroupRepo> {
+        GroupResource() { super(null); }
+    }
     static class ApplicationResource extends com.e2eq.framework.rest.core.BaseResource<com.e2eq.framework.model.security.Application,
             com.e2eq.framework.model.persistent.morphia.ApplicationRepo> {
         ApplicationResource() { super(null); }

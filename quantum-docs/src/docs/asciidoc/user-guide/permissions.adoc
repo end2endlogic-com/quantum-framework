@@ -1210,6 +1210,13 @@ This is the mechanism that turns "settings map to capabilities" into something c
 
 === Relationship to policies, feature flags, and UI actions
 
+Row UI-action checks preserve the current resource's application scope, falling
+back to the principal's application only when the resource names none. A bounded
+SYSTEM operation may carry its application on the resource alone. Both contexts
+still reach `RuleContext`, so mismatched applications remain refused. This does
+not make `X-Application-Id` an authorization grant or change tenant row filters.
+
+
 Think of the layers this way:
 
 1. `@FunctionalMapping` and `@FunctionalAction` define the canonical scoped action tuple in code.

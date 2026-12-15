@@ -1154,7 +1154,7 @@ freshness or admission is an explicit behavioral change, not a transparent refac
 === Identity store placement in an Auth deployment
 
 When `quantum.security.identity-store-realm` is configured, credentials,
-`UserRealmRole` memberships, user profiles and access invites use that store for repository
+`UserRealmRole` memberships, user profiles, user groups and access invites use that store for repository
 CRUD, including explicit-realm overloads. Configure it to the system realm
 used by sign-in. The caller's selected realm and tenant remain the authorization
 context: storage routing does not change policy application selection, row
