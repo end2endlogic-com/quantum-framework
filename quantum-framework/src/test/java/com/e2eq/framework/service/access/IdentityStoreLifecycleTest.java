@@ -2,6 +2,7 @@ package com.e2eq.framework.service.access;
 
 import com.e2eq.framework.api.system.SystemDirectory;
 import com.e2eq.framework.model.auth.AuthProviderFactory;
+import com.e2eq.framework.model.auth.RoleSource;
 import com.e2eq.framework.model.persistent.base.*;
 import com.e2eq.framework.model.persistent.morphia.*;
 import com.e2eq.framework.model.security.*;
@@ -354,6 +355,119 @@ class IdentityStoreLifecycleTest extends BaseRepoTest {
                 for (UserGroup group : createdGroups) groups.delete(group.getId());
             }
         }
+    }
+
+    @Inject IdentityRoleResolver roleResolver;
+
+    @Test
+    @TestSecurity(user = "fixture-authenticated", roles = {"admin", "user"})
+    void tenantAdminGroupGrantsMembersAndPermissionUntilMembershipIsRemoved() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String realm = "test-quantum-group-" + suffix;
+        String tenant = "t1-" + suffix;
+        String other = "t2-" + suffix;
+        String user = "group-member-" + suffix + "@identity.test";
+        String otherUser = "other-member-" + suffix + "@identity.test";
+        String groupRef = "admin-group-" + suffix;
+        HttpHeaders headers = (HttpHeaders) java.lang.reflect.Proxy.newProxyInstance(
+            HttpHeaders.class.getClassLoader(), new Class<?>[]{HttpHeaders.class}, (proxy, method, args) -> {
+                if (method.getName().equals("getHeaderString")) return null;
+                throw new UnsupportedOperationException(method.getName());
+            });
+        CredentialUserIdPassword credential = new CredentialUserIdPassword();
+        credential.setRefName(user); credential.setUserId(user); credential.setSubject(UUID.randomUUID().toString());
+        credential.setDomainContext(domain(realm, tenant)); credential.setAccountType(AccountType.USER);
+        credential.setCredentialType(CredentialType.PASSWORD); credential.setPassword("Fixture-Group-123!");
+        credential.setRoles(new String[]{"user"}); credential.setRealmRegEx(realm);
+        UserProfile profile = new UserProfile();
+        profile.setRefName(user + "-profile"); profile.setUserId(user); profile.setEmail(user);
+        try (var policies = new RealmAccessPolicyFixture(ruleContext)) {
+            try (var system = asSystem()) {
+                directory.registerRealm(Realm.builder().refName(realm).displayName(realm).databaseName(realm)
+                    .emailDomain(suffix + ".identity.test").tenancyMode(RealmTenancyMode.MULTI_TENANT)
+                    .applicationRef(EntityReference.builder().entityRefName("access-test-app")
+                        .entityDisplayName("Access test").build())
+                    .domainContext(domain(realm, tenant)).build());
+                for (String t : List.of(tenant, other)) {
+                    directoryMemberships.upsertMembership(RealmTenantMembership.builder().refName(realm + "-" + t)
+                        .realmRefName(realm).tenantId(t).organizationRefName(t).accountId(t)
+                        .membershipRole(RealmTenantMembership.MEMBERSHIP_ROLE_OWNER)
+                        .participationStatus(RealmTenantMembership.PARTICIPATION_STATUS_ACTIVE).build());
+                    membershipResource.save(headers, UserRealmRole.builder().refName("membership-" + t)
+                        .userId(t.equals(tenant) ? user : otherUser).realmRefName(realm).roles(List.of("user"))
+                        .authorizedTenantIds(List.of(t)).authorizedApplications(List.of("access-test-app"))
+                        .status(UserRealmRole.STATUS_ACTIVE).build());
+                }
+                credentials.save(credential);
+                profile.setCredentialUserIdPasswordRef(credential.createEntityReference(env.getSystemRealm()));
+                profileResource.save(headers, profile);
+            }
+            // Every decision uses fresh authoritative resolution, never the test identity's admin role.
+            PrincipalContext before = resolveGroupMember(credential, realm, tenant);
+            assertEquals(Set.of("user"), Set.of(before.getRoles()));
+            assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> call(before, "USER_REALM_ROLE", "VIEW",
+                () -> access.listTenantMembers(realm, tenant)));
+            assertMemberPermission(before, realm, tenant, RuleEffect.DENY);
+
+            PrincipalContext admin = principal(realm, tenant, "group-admin-" + suffix);
+            UserGroup group = new UserGroup(); group.setRefName(groupRef);
+            group.setApplicationId("access-test-app"); group.setOwnerTenantId(tenant);
+            group.setRoles(List.of("admin")); group.setUserProfiles(List.of(profile.createEntityReference()));
+            call(admin, "USER_GROUP", "CREATE", () -> groupResource.save(headers, group));
+            UserGroup stored = stores.getDataStore(env.getSystemRealm()).find(UserGroup.class)
+                .filter(Filters.eq("refName", groupRef)).first();
+            assertNotNull(stored);
+            assertEquals(tenant, stored.getOwnerTenantId());
+            assertEquals("access-test-app", stored.getApplicationId());
+            assertNull(stores.getDataStore(realm).find(UserGroup.class).filter(Filters.eq("refName", groupRef)).first());
+            assertEquals(EnumSet.of(RoleSource.USERGROUP), roleResolver.resolveRoleSources(
+                user, realm, "access-test-app", null).get("admin"));
+            PrincipalContext granted = resolveGroupMember(credential, realm, tenant);
+            assertEquals(Set.of("user", "admin"), Set.of(granted.getRoles()));
+            var visible = call(granted, "USER_REALM_ROLE", "VIEW", () -> access.listTenantMembers(realm, tenant));
+            assertEquals(Set.of(user), visible.stream().map(row -> row.getUserId())
+                .collect(java.util.stream.Collectors.toSet()));
+            assertTrue(call(granted, "USER_REALM_ROLE", "VIEW", () -> access.listTenantMembers(realm, other)).isEmpty());
+            assertMemberPermission(granted, realm, tenant, RuleEffect.ALLOW);
+            assertMemberPermission(granted, realm, other, RuleEffect.DENY);
+
+            // Read/modify/save the full persisted group; no resolver or policy cache reset.
+            call(admin, "USER_GROUP", "UPDATE", () -> {
+                UserGroup existing = groups.findByRefName(groupRef, realm).orElseThrow();
+                existing.setUserProfiles(List.of());
+                return groupResource.save(headers, existing);
+            });
+            PrincipalContext revoked = resolveGroupMember(credential, realm, tenant);
+            assertEquals(Set.of("user"), Set.of(revoked.getRoles()));
+            assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> call(revoked, "USER_REALM_ROLE", "VIEW",
+                () -> access.listTenantMembers(realm, tenant)));
+            assertMemberPermission(revoked, realm, tenant, RuleEffect.DENY);
+        } finally {
+            // Remove only this test's uniquely named fixture rows.
+            stores.getDataStore(env.getSystemRealm()).find(UserGroup.class).filter(Filters.eq("refName", groupRef)).delete();
+            stores.getDataStore(env.getSystemRealm()).find(UserProfile.class).filter(Filters.eq("userId", user)).delete();
+            stores.getDataStore(env.getSystemRealm()).find(CredentialUserIdPassword.class).filter(Filters.eq("userId", user)).delete();
+            stores.getDataStore(env.getSystemRealm()).find(UserRealmRole.class).filter(Filters.eq("realmRefName", realm)).delete();
+        }
+    }
+
+    private PrincipalContext resolveGroupMember(CredentialUserIdPassword credential, String realm, String tenant) {
+        String[] resolved = roleResolver.resolveEffectiveRoles(null, credential, null, realm, "access-test-app", tenant);
+        return new PrincipalContext.Builder().withUserId(credential.getUserId()).withDefaultRealm(realm)
+            .withApplicationId("access-test-app").withDomainContext(domain(realm, tenant))
+            .withDataDomain(domain(realm, tenant).toDataDomain(credential.getUserId()))
+            .withRoles(resolved).withScope("AUTHENTICATED").build();
+    }
+
+    private void assertMemberPermission(PrincipalContext actor, String realm, String tenant, RuleEffect expected) {
+        var request = new PermissionResource.CheckRequest();
+        request.identity = actor.getUserId(); request.realm = realm; request.applicationId = "access-test-app";
+        request.area = "SECURITY"; request.functionalDomain = "USER_REALM_ROLE"; request.action = "VIEW";
+        request.resource = Map.of("realmRefName", realm, "authorizedTenantIds", List.of(tenant),
+            "dataDomain", Map.of("tenantId", tenant));
+        var response = call(actor, "permission", "check", () -> permissions.check(request));
+        assertEquals(200, response.getStatus());
+        assertEquals(expected, ((SecurityCheckResponse) response.getEntity()).getFinalEffect());
     }
 
     private static DomainContext domain(String realm, String tenant) {

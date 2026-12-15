@@ -515,3 +515,54 @@ Commit blocked: staging the explicit 12-file change set (excluding BRIEF.md)
 failed at `framework/.git/worktrees/access-policy-gates/index.lock` with
 `Operation not permitted`. No commit was created; all changes remain unstaged
 for the orchestrating session. Nothing was pushed. Enterprise remains clean.
+
+## Round 11-G — tenant admin supplied only by a user group
+
+Added `IdentityStoreLifecycleTest#tenantAdminGroupGrantsMembersAndPermissionUntilMembershipIsRemoved`.
+The existing profile configures both identity and policy stores to the system realm,
+as Auth does. The Mongo fixture gives the user only `user` on the credential and
+realm membership, creates a separate T2 membership, and has a T1 admin save an
+application-scoped, T1-owned group through `UserGroupResource`. It checks central
+storage, `USERGROUP` as the only source of `admin`, fresh `IdentityRoleResolver`
+resolution, the real member-list service's exact T1 result and empty T2 result,
+and agreement with `PermissionResource.check`. Reading and saving the full group
+without the member must make the next resolution and both decisions deny again;
+no test-side cache invalidation occurs between grant and removal.
+
+This is resource/service and Mongo integration coverage, not HTTP authentication
+or browser coverage. No production resolver, public interface, existing expectation,
+or policy was changed.
+
+Offline reactor compilation (including the new test) succeeded as part of the
+focused test command. All 18 tests in `IdentityRoleResolverDirectoryModeTest`,
+`IdentityRoleResolverPlatformGroupTest`, `IdentityRoleResolverApplicationScopeTest`,
+`IdentityRoleResolverRolesRealmTest`, and `UserGroupStorageRoutingTest` passed.
+Log: `/tmp/r11g-focused.log`. Policy lint of the unchanged Enterprise realm pack
+using the existing CLI succeeded with 0 errors and 21 existing priority warnings
+(`/tmp/r11g-policy-lint.log`).
+
+Exact Mongo regression command:
+
+```sh
+mvn -q -o -Dmaven.repo.local=/private/tmp/claude-501/s/757144897756/scratchpad/m2-r11s -Dmaven.repo.local.tail=$HOME/.m2/repository -pl quantum-framework -am test '-Dtest=IdentityStoreLifecycleTest#tenantAdminGroupGrantsMembersAndPermissionUntilMembershipIsRemoved' -Dsurefire.failIfNoSpecifiedTests=false -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.21.0/mockito-core-5.21.0.jar
+```
+
+No Maven install, push, planning calls, deployment, or BRIEF.md edits.
+
+The first Mongo attempt stopped during Quarkus augmentation: the custom Morphia
+indexer tried to write `morphia-core-3.0.2-jar.idx` into the read-only Maven tail.
+Copied only its JAR/POM into m2-r11s and removed this module's generated
+`target/quarkus/bootstrap/test-app-model.dat` before retrying. No successful
+write to ~/.m2 occurred. Initial log: `/tmp/r11g-mongo.log`.
+
+The retry reached startup but hit `java.net.SocketException: Operation not permitted`
+(`/tmp/r11g-mongo-retry.log`): sandbox networking blocks Mongo-backed acceptance.
+No passing Mongo result is claimed. Run the exact command above outside this
+sandbox. Compile and the 18 non-Mongo results remain successful.
+
+`git diff --check` passed. Staging the two explicit changed files failed with
+`Operation not permitted` at `.git/worktrees/access-policy-gates/index.lock`.
+No commit was created; the test and this report remain unstaged for the
+orchestrating session to commit. BRIEF.md is untouched.
+Stopped the retry with Ctrl-C (exit 130) after the socket denial and
+`MongoTimeoutException`, rather than leaving startup waiting on unavailable Mongo.
