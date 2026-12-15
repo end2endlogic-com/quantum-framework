@@ -103,6 +103,9 @@ class ApplicationRoleUseTest {
     @Vetoed
     static class NoPlatformRoles extends AccessInviteService {
         @Override
+        public boolean callerIsSystemPrincipal() { return false; }
+
+        @Override
         public Set<String> platformRoles(PrincipalContext caller) {
             return Set.of();
         }

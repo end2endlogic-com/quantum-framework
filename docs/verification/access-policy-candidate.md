@@ -769,3 +769,9 @@ creating `framework/.git/worktrees/access-policy-gates/index.lock` with
 `Operation not permitted`. No Round 11-A commit was created; changes remain
 unstaged for the orchestrating session, as directed by the brief. BRIEF.md remains
 ignored and untouched. The remaining gate is the external Mongo/HTTP rerun.
+
+## Round 11-T follow-up
+
+See [Round 11-T verification](round-11-t.md) for the anonymous 401 fix, corrected
+system/permission test fixtures, test Mongo environment configuration, local
+verification and the exact HTTP/Mongo rerun command.

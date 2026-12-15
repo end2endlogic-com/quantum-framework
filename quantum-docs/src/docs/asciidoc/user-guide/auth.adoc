@@ -1062,6 +1062,12 @@ xref:{doc-root}/user-guide/permissions.adoc#endpoint-authentication-and-policy-d
 authentication and policy defaults] for the full rules, including
 `bypassDataScoping`.
 
+Anonymous requests to policy-protected endpoints return 401 before policy evaluation.
+This includes inherited CRUD routes on `BaseResource`; it does not change their
+unmatched-policy DENY default for authenticated callers. `@PermitAll` login and
+registration routes remain public. An authenticated caller denied by policy still
+receives 403.
+
 === Release note: 1.4.3-SNAPSHOT: @Authenticated enforces matching policies
 
 Since 2025-12-17, `@Authenticated` endpoints skipped policy pre-authorization.

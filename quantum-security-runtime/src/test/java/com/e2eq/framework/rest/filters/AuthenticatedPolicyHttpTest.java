@@ -150,6 +150,19 @@ class AuthenticatedPolicyHttpTest {
     }
 
     @Test
+    void unannotatedWithoutIdentityIsUnauthorizedBeforePolicy() throws Exception {
+        assertStatus("unannotated", false, 401);
+        verify(rules, never()).checkRules(any(), any(), any(RuleEffect.class));
+    }
+
+    @Test
+    void permitAllWithoutIdentityRemainsPublic() throws Exception {
+        seed("*", RuleEffect.DENY, null);
+        assertStatus("public", false, 200);
+        verify(rules, never()).checkRules(any(), any(), any(RuleEffect.class));
+    }
+
+    @Test
     void authenticatedWithoutIdentityIsUnauthorized() throws Exception {
         assertStatus("authenticated", false, 401);
     }

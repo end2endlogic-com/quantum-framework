@@ -28,7 +28,16 @@ public class SecurityAPITests {
 
     @Test
     public void testAuthentication() {
+        // Conflicting realm selectors reach the login handler without credentials.
+        given().contentType("application/json").header("X-Realm", "realm-a")
+                .body("{\"userId\":\"anonymous-probe\",\"realm\":\"realm-b\"}")
+                .post("/security/login").then().statusCode(400);
+    }
 
+    @Test
+    public void registrationRemainsAnonymous() {
+        given().queryParam("refName", "missing-" + java.util.UUID.randomUUID())
+                .get("/security/register").then().statusCode(404);
     }
 
 

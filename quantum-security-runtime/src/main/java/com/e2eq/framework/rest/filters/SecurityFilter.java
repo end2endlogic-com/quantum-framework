@@ -211,6 +211,13 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
                 requestContext.getUriInfo().getPath());
         }
 
+        // Policy answers authorization questions only after identity is established.
+        // Keep public login/registration handlers exempt and preserve the DENY default
+        // for unannotated resources (adding @Authenticated would change that default).
+        if (!isPermitAllEndPoint && !authenticatedRequest()) {
+            throw new io.quarkus.security.UnauthorizedException();
+        }
+
         boolean isAuthenticatedEndPoint = isAuthenticatedEndpoint();
         if (isAuthenticatedEndPoint && Log.isDebugEnabled()) {
             Log.debugf("@Authenticated endpoint detected: %s - requiring sign-in; unmatched policy defaults to ALLOW",

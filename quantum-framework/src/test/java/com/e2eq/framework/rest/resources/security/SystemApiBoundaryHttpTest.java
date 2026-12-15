@@ -14,7 +14,11 @@ class SystemApiBoundaryHttpTest extends BaseRepoTest {
 
     @org.junit.jupiter.api.BeforeEach void seedIdentities() {
         try (var ignored = asSystem()) {
-            for (String[] entry : new String[][]{{"platform-operator", "system"}, {"tenant-admin", "admin"}, {"realm-superuser", "superuser"}}) {
+            var system = credentials.findByUserId(testUtils.getSystemUserId(), testUtils.getSystemRealm()).orElseThrow();
+            org.junit.jupiter.api.Assertions.assertEquals(testUtils.getSystemRealm(), system.getDomainContext().getDefaultRealm());
+            org.junit.jupiter.api.Assertions.assertEquals(testUtils.getSystemDataDomain().getTenantId(),
+                    system.getDomainContext().getTenantId());
+            for (String[] entry : new String[][]{{"tenant-admin", "admin"}, {"realm-superuser", "superuser"}}) {
                 var credential = new com.e2eq.framework.model.security.CredentialUserIdPassword();
                 credential.setRefName(entry[0]);
                 credential.setUserId(entry[0]);
@@ -30,8 +34,14 @@ class SystemApiBoundaryHttpTest extends BaseRepoTest {
     @org.junit.jupiter.api.AfterEach void cleanupIdentities() {
         stores.getDataStore(testUtils.getSystemRealm())
             .find(com.e2eq.framework.model.security.CredentialUserIdPassword.class)
-            .filter(dev.morphia.query.filters.Filters.in("userId", java.util.List.of("platform-operator", "tenant-admin", "realm-superuser")))
+            .filter(dev.morphia.query.filters.Filters.in("userId", java.util.List.of("tenant-admin", "realm-superuser")))
             .delete(new dev.morphia.DeleteOptions().multi(true));
+    }
+
+    // Use the configured system credential (created by startup), not a system-role
+    // credential whose DomainContext still selects a tenant realm.
+    private io.restassured.specification.RequestSpecification systemRequest() {
+        return given().header("X-Application-Id", "quantum-system");
     }
 
     private void denied() {
@@ -45,37 +55,37 @@ class SystemApiBoundaryHttpTest extends BaseRepoTest {
                 .post("/admin/tenants").then().statusCode(403);
     }
 
-    @Test @TestSecurity(user = "platform-operator", roles = "system")
+    @Test @TestSecurity(user = "system@system.com", roles = "system")
     void systemReachesValidationBeforeAnyMutation() {
-        given().get("/security/realm/accessible").then().statusCode(400);
-        given().put("/user/credentials/accountType/not-an-id").then().statusCode(400);
+        systemRequest().get("/security/realm/accessible").then().statusCode(400);
+        systemRequest().put("/user/credentials/accountType/not-an-id").then().statusCode(400);
     }
 
-    @Test @TestSecurity(user = "platform-operator", roles = "system")
+    @Test @TestSecurity(user = "system@system.com", roles = "system")
     void systemChangesCredentialAccessOnlyThroughDedicatedEndpoint() {
-        given().contentType("application/json").body("{\"userId\":\"tenant-admin\",\"realmRegEx\":\".*\"}")
+        systemRequest().contentType("application/json").body("{\"userId\":\"tenant-admin\",\"realmRegEx\":\".*\"}")
                 .put("/security/credential-access").then().statusCode(204);
         try (var ignored = asSystem()) {
             org.junit.jupiter.api.Assertions.assertEquals(".*", credentials.findByUserId("tenant-admin").orElseThrow().getRealmRegEx());
         }
-        given().contentType("application/json").body("{\"userId\":\"tenant-admin\"}")
+        systemRequest().contentType("application/json").body("{\"userId\":\"tenant-admin\"}")
                 .put("/security/credential-access").then().statusCode(204);
         try (var ignored = asSystem()) {
             org.junit.jupiter.api.Assertions.assertNull(credentials.findByUserId("tenant-admin").orElseThrow().getRealmRegEx());
         }
     }
 
-    @Test @TestSecurity(user = "platform-operator", roles = "system")
+    @Test @TestSecurity(user = "system@system.com", roles = "system")
     void generalGrantInputsRefuseEvenSystemCaller() {
         for (String path : java.util.List.of("/security/user-realm-roles", "/user/usergroup", "/user/credentials")) {
-            given().contentType("application/json").body("{\"roles\":[\"system\"]}")
+            systemRequest().contentType("application/json").body("{\"roles\":[\"system\"]}")
                     .post(path).then().statusCode(400).body("code", org.hamcrest.Matchers.equalTo("PROTECTED_ROLE_DEDICATED_ENDPOINT"));
         }
-        given().contentType("application/json").body("{\"roles\":[\"SYSTEM\"]}")
+        systemRequest().contentType("application/json").body("{\"roles\":[\"SYSTEM\"]}")
                 .put("/api/security/userAppRole").then().statusCode(400).body("code", org.hamcrest.Matchers.equalTo("PROTECTED_ROLE_DEDICATED_ENDPOINT"));
-        given().contentType("application/json").body("{\"grantedRoles\":[\"system\"]}")
+        systemRequest().contentType("application/json").body("{\"grantedRoles\":[\"system\"]}")
                 .post("/access/invites").then().statusCode(400).body("code", org.hamcrest.Matchers.equalTo("PROTECTED_ROLE_DEDICATED_ENDPOINT"));
-        given().contentType("application/json").body("{\"realmRegEx\":\".*\"}")
+        systemRequest().contentType("application/json").body("{\"realmRegEx\":\".*\"}")
                 .post("/user/credentials").then().statusCode(400).body("code", org.hamcrest.Matchers.equalTo("CREDENTIAL_ACCESS_DEDICATED_ENDPOINT"));
     }
 
