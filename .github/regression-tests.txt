@@ -1,0 +1,16 @@
+com.e2eq.framework.cli.PolicyCLITest
+com.e2eq.framework.realmsetup.RealmSetupOnFirstRequestTest
+com.e2eq.framework.service.access.AccessInviteDedicatedRealmTest
+com.e2eq.framework.service.access.AccessInviteMembershipAdminTest
+com.e2eq.framework.service.access.AccessInvitePooledRealmTest
+com.e2eq.framework.service.access.AccessInviteRequireApplicationTest
+com.e2eq.framework.service.access.AccessInviteServiceTest
+com.e2eq.framework.service.access.ApplicationServiceSelfInstallTest
+com.e2eq.framework.service.access.IdentityStoreLifecycleTest
+com.e2eq.framework.service.seed.SeedLoaderInsertOnlyDefaultIntegrationTest
+com.e2eq.framework.system.RemoteDirectoryCookieAuthRequestTest
+com.e2eq.framework.system.RemoteDirectoryDelegatedSessionRequestTest
+com.e2eq.framework.system.RemoteDirectoryEarlyAugmentorRequestTest
+com.e2eq.framework.system.RemoteDirectoryXRealmRequestTest
+com.e2eq.framework.system.TestRemoteMode
+com.e2eq.framework.system.TestSystemRestDisabled

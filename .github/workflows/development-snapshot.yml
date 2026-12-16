@@ -1,0 +1,161 @@
+name: Verify and publish development snapshot
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        category: [ci, regression]
+    # This repository is public, so it runs on a GitHub-hosted runner only:
+    # self-hosted runners must not take public-repository jobs.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      MONGO_CONTAINER: quantum-ci-${{ github.repository_id }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Checkout pushed commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up pinned GraalVM Community JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: graalvm-community
+          # Match the locally verified GraalVM Community JDK 21 runtime.
+          java-version: '21.0.2'
+
+      - name: Install the verified Maven runtime
+        shell: bash
+        run: |
+          bash scripts/install_ci_maven.sh
+
+      - name: Verify Maven HTTP retry behavior
+        run: |
+          mvn --version
+          python3 scripts/check_maven_retries.py
+
+      - name: Start disposable Mongo replica set
+        run: |
+          docker run --detach --name "$MONGO_CONTAINER" --publish 127.0.0.1::27017 \
+            --ulimit nofile=64000:64000 --entrypoint sleep mongo:7.0 infinity
+          # --fork returns only after mongod is listening; no readiness loop.
+          docker exec "$MONGO_CONTAINER" mongod --fork --logpath /tmp/mongod.log \
+            --bind_ip_all --replSet quantumTests
+          docker exec "$MONGO_CONTAINER" mongosh --quiet --eval \
+            'rs.initiate({_id:"quantumTests",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          # Replica-set server selection waits for the elected primary.
+          docker exec "$MONGO_CONTAINER" mongosh "mongodb://127.0.0.1:27017/?replicaSet=quantumTests" \
+            --quiet --eval 'db.runCommand({ping:1})'
+          # Each run owns its container and an ephemeral loopback port. Direct
+          # connection keeps replica-set discovery inside this one-node fixture.
+          mongo_port="$(docker port "$MONGO_CONTAINER" 27017/tcp | sed 's/^127.0.0.1://')"
+          [[ "$mongo_port" =~ ^[0-9]+$ ]] || { echo 'Invalid Mongo port mapping' >&2; exit 1; }
+          echo "MONGODB_CONNECTION_STRING=mongodb://127.0.0.1:${mongo_port}/?replicaSet=quantumTests&directConnection=true" >> "$GITHUB_ENV"
+
+      - name: Run ${{ matrix.category }} tests
+        run: bash scripts/verify_snapshot.sh "${{ matrix.category }}"
+
+      - name: Retain test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ matrix.category }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            **/target/surefire-reports/**
+            **/target/failsafe-reports/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Remove disposable Mongo
+        if: always()
+        run: docker rm --force "$MONGO_CONTAINER"
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SNAPSHOT_REPOSITORY_URL: ${{ vars.SNAPSHOT_REPOSITORY_URL }}
+    steps:
+      - name: Checkout pushed commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up pinned GraalVM Community JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: graalvm-community
+          # Match the locally verified GraalVM Community JDK 21 runtime.
+          java-version: '21.0.2'
+
+      - name: Install the verified Maven runtime
+        shell: bash
+        run: |
+          bash scripts/install_ci_maven.sh
+
+      - name: Require the expected snapshot version
+        run: |
+          [[ "$SNAPSHOT_REPOSITORY_URL" == artifactregistry://* ]] || { echo "Missing Artifact Registry destination" >&2; exit 1; }
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          ns = {'m': 'http://maven.apache.org/POM/4.0.0'}
+          root = ET.parse('pom.xml').getroot()
+          expected = '1.4.3-SNAPSHOT'
+          assert root.findtext('m:version', namespaces=ns) == expected, 'Unexpected parent version'
+          for module in root.findall('m:modules/m:module', ns):
+              path = Path(module.text) / 'pom.xml'
+              pom = ET.parse(path).getroot()
+              version = pom.findtext('m:version', namespaces=ns) or pom.findtext('m:parent/m:version', namespaces=ns)
+              assert version == expected, f'{path}: refusing to publish {version}'
+          PY
+
+      - name: Authenticate development publisher
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PUBLISHER_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+
+      - name: Publish tested development snapshots
+        run: |
+          cp .github/registry-extensions.xml .mvn/extensions.xml
+          mvn -B -ntp -Pprivate-snapshot -pl '!quantum-docs' deploy -DskipTests
+
+      - name: Record development artifact checksums
+        run: |
+          sha256sum pom.xml > snapshot.sha256
+          python3 - <<'PYTHON'
+          import hashlib
+          from pathlib import Path
+          from xml.etree import ElementTree
+          with open('snapshot.sha256', 'a') as manifest:
+              for module in ElementTree.parse('pom.xml').findall('{*}modules/{*}module'):
+                  if module.text == 'quantum-docs':
+                      continue
+                  pom = Path(module.text) / 'pom.xml'
+                  artifact = ElementTree.parse(pom).findtext('{*}artifactId')
+                  paths = [pom, pom.parent / 'target' / f'{artifact}-1.4.3-SNAPSHOT.jar']
+                  if artifact == 'quantum-seed-core':
+                      paths.append(pom.parent / 'target' / f'{artifact}-1.4.3-SNAPSHOT-tests.jar')
+                  for path in paths:
+                      print(hashlib.sha256(path.read_bytes()).hexdigest(), path, sep='  ', file=manifest)
+          PYTHON
+
+      - name: Retain development checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshot-checksums-${{ github.run_id }}-${{ github.run_attempt }}
+          path: snapshot.sha256
+          if-no-files-found: error
+          retention-days: 14
