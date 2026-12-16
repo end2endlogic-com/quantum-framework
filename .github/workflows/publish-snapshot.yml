@@ -8,20 +8,22 @@ on:
 permissions:
   contents: read
 
-# Keep queued pushes instead of replacing the previous pending publication.
-concurrency:
-  group: framework-snapshot-1.4.3-hosted
-  cancel-in-progress: false
-  queue: max
-
 jobs:
   snapshot:
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: framework-snapshot-1.4.3-hosted
+      cancel-in-progress: false
+      queue: max
     if: github.ref == 'refs/heads/1.4.3-SNAPSHOT'
     # This repository is public, so it runs on a GitHub-hosted runner only:
     # self-hosted runners must not take public-repository jobs.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
+      SNAPSHOT_REPOSITORY_URL: ${{ vars.SNAPSHOT_REPOSITORY_URL }}
       MONGO_CONTAINER: quantum-ci-${{ github.repository_id }}-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Checkout pushed commit
@@ -29,18 +31,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up pinned GraalVM Community JDK 21 and Maven authentication
+      - name: Set up pinned GraalVM Community JDK 21
         uses: actions/setup-java@v6
         with:
           distribution: graalvm-community
           # Match the locally verified GraalVM Community JDK 21 runtime.
           java-version: '21.0.2'
-          # Not "central": Maven 3.10+ reserves that id for Maven Central
-          # (repo.maven.apache.org) and withholds its credentials from
-          # central.sonatype.com, so every upload got HTTP 401.
-          server-id: central-portal
-          server-username: CENTRAL_USERNAME
-          server-password: CENTRAL_PASSWORD
 
       - name: Install the verified Maven runtime
         shell: bash
@@ -62,6 +58,7 @@ jobs:
 
       - name: Require the expected snapshot version
         run: |
+          [[ "$SNAPSHOT_REPOSITORY_URL" == artifactregistry://* ]] || { echo "Missing Artifact Registry destination" >&2; exit 1; }
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           from pathlib import Path
@@ -96,13 +93,103 @@ jobs:
 
       - name: Build and test snapshot artifacts
         run: |
-          mvn -B -ntp -Poss-release -pl '!quantum-docs' clean verify \
+          mvn -B -ntp -Pprivate-snapshot -pl '!quantum-docs' clean verify \
             -Dgpg.skip=true \
             -Dquarkus.mongodb.devservices.enabled=false \
             -Dquarkus.http.test-port=0 -Dquarkus.http.test-ssl-port=0 \
             -Dquarkus.mongodb.connection-string="$MONGODB_CONNECTION_STRING" \
             -Dquantum.test.mongo-uri="$MONGODB_CONNECTION_STRING" \
             -Dquantum.review.mongo-uri="$MONGODB_CONNECTION_STRING"
+
+      - name: Authenticate development publisher
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PUBLISHER_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+
+      - name: Publish tested development snapshots
+        run: |
+          cp .github/registry-extensions.xml .mvn/extensions.xml
+          mvn -B -ntp -Pprivate-snapshot -pl '!quantum-docs' deploy -DskipTests
+
+      - name: Record development artifact checksums
+        run: |
+          sha256sum pom.xml > snapshot.sha256
+          python3 - <<'PYTHON'
+          import hashlib
+          from pathlib import Path
+          from xml.etree import ElementTree
+          with open('snapshot.sha256', 'a') as manifest:
+              for module in ElementTree.parse('pom.xml').findall('{*}modules/{*}module'):
+                  if module.text == 'quantum-docs':
+                      continue
+                  pom = Path(module.text) / 'pom.xml'
+                  artifact = ElementTree.parse(pom).findtext('{*}artifactId')
+                  paths = [pom, pom.parent / 'target' / f'{artifact}-1.4.3-SNAPSHOT.jar']
+                  if artifact == 'quantum-seed-core':
+                      paths.append(pom.parent / 'target' / f'{artifact}-1.4.3-SNAPSHOT-tests.jar')
+                  for path in paths:
+                      print(hashlib.sha256(path.read_bytes()).hexdigest(), path, sep='  ', file=manifest)
+          PYTHON
+
+      - name: Retain test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            snapshot.sha256
+            **/target/surefire-reports/**
+            **/target/failsafe-reports/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Remove disposable Mongo
+        if: always()
+        run: docker rm --force "$MONGO_CONTAINER"
+
+
+  # Independent queue so Central latency never delays the next development build.
+  central:
+    needs: snapshot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    concurrency:
+      group: framework-central-1.4.3
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - name: Checkout pushed commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up pinned GraalVM Community JDK 21 and Maven authentication
+        uses: actions/setup-java@v6
+        with:
+          distribution: graalvm-community
+          # Match the locally verified GraalVM Community JDK 21 runtime.
+          java-version: '21.0.2'
+          # Not "central": Maven 3.10+ reserves that id for Maven Central
+          # (repo.maven.apache.org) and withholds its credentials from
+          # central.sonatype.com, so every upload got HTTP 401.
+          server-id: central-portal
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
+
+      - name: Install the verified Maven runtime
+        shell: bash
+        run: |
+          # Resolver 1.9 reads the retry properties in .mvn/maven.config.
+          # A runner image upgrade must not silently change that transport.
+          archive="$RUNNER_TEMP/apache-maven-3.9.16-bin.tar.gz"
+          curl --fail --silent --show-error --location \
+            https://archive.apache.org/dist/maven/maven-3/3.9.16/binaries/apache-maven-3.9.16-bin.tar.gz \
+            --output "$archive"
+          echo "831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6  $archive" | sha512sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/apache-maven-3.9.16/bin" >> "$GITHUB_PATH"
 
       - name: Publish verified snapshot to Central Portal
         env:
@@ -113,18 +200,3 @@ jobs:
           : "${CENTRAL_PASSWORD:?Set the CENTRAL_PASSWORD repository secret to the Central token password}"
           mvn -B -ntp -Poss-release -pl '!quantum-docs' deploy \
             -DskipTests -Dgpg.skip=true
-
-      - name: Retain test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-reports-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            **/target/surefire-reports/**
-            **/target/failsafe-reports/**
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Remove disposable Mongo
-        if: always()
-        run: docker rm --force "$MONGO_CONTAINER"
