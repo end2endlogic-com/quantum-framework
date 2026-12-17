@@ -76,7 +76,7 @@ public class OntologyRelationExpansion implements RelationExpansion {
     @Override
     public void hydrate(String realmId, Class<? extends UnversionedBaseModel> rootType, List<Document> rows,
                         List<String> relations) {
-        if (relations == null || relations.isEmpty() || rows == null || rows.isEmpty()) return;
+        if (relations == null || relations.isEmpty()) return;
         OntologyRegistry registry;
         try {
             registry = registryProvider.getRegistryForRealm(realmId);
@@ -89,6 +89,7 @@ public class OntologyRelationExpansion implements RelationExpansion {
         for (String relation : relations) {
             defs.put(relation, requireExpandable(registry, relation));
         }
+        if (rows == null || rows.isEmpty()) return;
 
         // Row ids grouped by the DataDomain their edges were written under
         Map<DataDomain, List<String>> idsByDomain = new LinkedHashMap<>();
