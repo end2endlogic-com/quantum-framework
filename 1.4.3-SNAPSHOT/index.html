@@ -529,7 +529,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h1>Quantum Framework Documentation</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-12-18T20:41:27Z</span>
+<span id="revdate">2026-12-18T21:13:10Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -779,7 +779,6 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_stable_core_and_application_extension_ownership">21.14.3. Stable core and application extension ownership</a></li>
 <li><a href="#_identity_store_placement_in_an_auth_deployment">21.14.4. Identity store placement in an Auth deployment</a></li>
 <li><a href="#_local_role_revocation_compatibility">21.14.5. Local role revocation compatibility</a></li>
-<li><a href="#_single_user_service_delegation">21.14.6. Single-user service delegation</a></li>
 </ul>
 </li>
 </ul>
@@ -13168,23 +13167,6 @@ Clients that relied on signed-only grants must provision the stored grant throug
 the supported membership or group APIs. No token wire shape or provider interface
 changes. Delegated trusted-claims and service-token paths retain their separate
 contracts; this correction does not establish their revocation behavior.</p>
-</div>
-</div>
-<div class="sect3">
-<h4 id="_single_user_service_delegation">21.14.6. Single-user service delegation</h4>
-<div class="paragraph">
-<p>An identity authority may store a server-managed <code>caseDelegation</code> on a delegating service.
-It pins the acted-for credential subject, receiving application, realm and effective tenant.
-The explicit application grant and the user&#8217;s normal membership checks still apply.
-Omitted selections must resolve to exactly the pinned scope. A case service cannot act
-as itself, impersonate, or combine this binding with a script or a legacy identity list.
-Only the authority&#8217;s annotated principal lookup authenticates its outer bearer before
-resolving the delegated request body. Unscoped service identities retain their current rules.</p>
-</div>
-<div class="paragraph">
-<p>Upgrade all identity authorities before provisioning. An older resolver sees no script or
-list and refuses delegated use, but cannot enforce the new direct-use restriction.
-Revoke case credentials before reverting to a version without this enforcement.</p>
 </div>
 </div>
 </div>
@@ -30039,7 +30021,7 @@ coarse-gate exclusions and rollout verification requirements.</p>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-18 20:41:19 UTC
+Last updated 2026-12-18 21:13:01 UTC
 </div>
 </div>
 </body>
