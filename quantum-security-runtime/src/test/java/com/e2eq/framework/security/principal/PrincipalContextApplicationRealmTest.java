@@ -117,6 +117,34 @@ class PrincipalContextApplicationRealmTest {
     }
 
     @Test
+    void caseDelegationPinsEffectiveUserTenantRealmAndApplication() {
+        var svc = world.credential("svc-deleg@acme");
+        svc.setRealmRegEx("acme-*|pooled|di-shared");
+        svc.setAuthorizedImpersonateIds(null);
+        svc.setImpersonateFilterScript(null);
+        var scope = new CredentialUserIdPassword.CaseDelegation("sub-alice", DI, "di-shared", "airfreight");
+        svc.setCaseDelegation(scope);
+        var resolver = world.resolver();
+        var allowed = world.identity("svc-deleg@acme").applicationId(DI).actingOnBehalfOf(null, "alice@acme");
+        assertEquals("alice@acme", resolver.resolve(allowed.build()).context().getUserId());
+        refused(PrincipalResolutionError.DELEGATION_NOT_ALLOWED,
+                () -> resolver.resolve(world.identity("svc-deleg@acme").applicationId(DI).build()));
+        refused(PrincipalResolutionError.DELEGATION_NOT_ALLOWED,
+                () -> resolver.resolve(world.identity("svc-deleg@acme").applicationId(DI)
+                        .actingOnBehalfOf(null, "admin@acme").build()));
+        refused(PrincipalResolutionError.DELEGATION_NOT_ALLOWED,
+                () -> resolver.resolve(allowed.realm("acme-D1").build()));
+        refused(PrincipalResolutionError.DELEGATION_NOT_ALLOWED,
+                () -> resolver.resolve(allowed.realm("di-shared").tenantId("another").build()));
+        refused(PrincipalResolutionError.DELEGATION_NOT_ALLOWED,
+                () -> resolver.resolve(allowed.tenantId("airfreight").applicationId(PrincipalFixture.APP).build()));
+        scope.setTenant("another");
+        refused(PrincipalResolutionError.DELEGATION_NOT_ALLOWED,
+                () -> resolver.resolve(world.identity("svc-deleg@acme").applicationId(DI)
+                        .actingOnBehalfOf(null, "alice@acme").build()));
+    }
+
+    @Test
     void aDelegatingServiceMustBeScopedToTheRealmTheApplicationResolvesTo() {
         PrincipalContextRequest.Builder delegated = world.identity("svc-deleg@acme")
                 .applicationId(DI)

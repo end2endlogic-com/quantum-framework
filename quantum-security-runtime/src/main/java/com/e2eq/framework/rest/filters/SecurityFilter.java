@@ -609,7 +609,12 @@ public class SecurityFilter implements ContainerRequestFilter, jakarta.ws.rs.con
                 resolution = resolveIdentityOnlyAccessToken(requestContext, realm, tenantId);
             } else {
                 try {
-                    resolution = resolver().resolve(localCredentialRequest(requestContext, realm, tenantId, identityOnlyService));
+                    var localRequest = localCredentialRequest(requestContext, realm, tenantId, identityOnlyService);
+                    var method = resourceInfo == null ? null : resourceInfo.getResourceMethod();
+                    resolution = identityAuthority && identityOnlyService && method != null
+                            && method.isAnnotationPresent(com.e2eq.framework.annotations.PrincipalLookupOperation.class)
+                            ? resolver().authenticateLookup(localRequest, method)
+                            : resolver().resolve(localRequest);
                 } catch (com.e2eq.framework.security.principal.PrincipalResolutionException refused) {
                     throw com.e2eq.framework.security.principal.RemotePrincipalResolutionException.of(
                             refused.error(), refused.getMessage());
