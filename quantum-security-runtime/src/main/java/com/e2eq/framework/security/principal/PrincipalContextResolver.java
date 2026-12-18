@@ -154,7 +154,7 @@ public class PrincipalContextResolver {
     public PrincipalContextResolution resolve(PrincipalContextRequest request) {
         Objects.requireNonNull(request, "request");
         if (!request.identityOnly()) {
-            return resolveChecked(request, false);
+            return resolveChecked(request);
         }
         if (request.delegationRequested() && blank(request.applicationId())) {
             // Delegation always names the application it acts in.
@@ -162,19 +162,10 @@ public class PrincipalContextResolver {
                     "A delegated resolution must name the application it acts in (applicationId)");
         }
         requireIdentityInputs(request);
-        return resolveChecked(withRegisteredRealm(request), false);
+        return resolveChecked(withRegisteredRealm(request));
     }
 
-    /** Authentication of the envelope only. The annotated resource must resolve the delegated body. */
-    public PrincipalContextResolution authenticateLookup(PrincipalContextRequest request, java.lang.reflect.Method operation) {
-        if (operation == null || !operation.isAnnotationPresent(com.e2eq.framework.annotations.PrincipalLookupOperation.class)
-                || request.identityOnly() || request.impersonationRequested() || request.delegationRequested()) {
-            throw refusal(PrincipalResolutionError.DELEGATION_NOT_ALLOWED, "Expected principal lookup transport");
-        }
-        return resolveChecked(request, true);
-    }
-
-    private PrincipalContextResolution resolveChecked(PrincipalContextRequest request, boolean lookup) {
+    private PrincipalContextResolution resolveChecked(PrincipalContextRequest request) {
         boolean identity = request.identityOnly();
 
         CredentialUserIdPassword caller = findCredential(request);
@@ -187,11 +178,6 @@ public class PrincipalContextResolver {
                     "Credential for '" + caller.getUserId() + "' is " + caller.getActiveStatus());
         }
 
-        if (!lookup && caller.getCaseDelegation() != null && (!identity || !request.delegationRequested()
-                || request.impersonationRequested())) {
-            throw refusal(PrincipalResolutionError.DELEGATION_NOT_ALLOWED,
-                    "A case credential requires a delegated identity request");
-        }
         if (identity && request.delegationRequested()) {
             return resolveDelegated(request, caller);
         }
@@ -695,17 +681,7 @@ public class PrincipalContextResolver {
         boolean listed = service.getAuthorizedImpersonateIds() != null
                 && !service.getAuthorizedImpersonateIds().isEmpty();
         boolean scripted = service.getImpersonateFilterScript() != null;
-        // No legacy list or script is stored for case delegation. Earlier resolvers
-        // therefore see an empty scope and refuse to delegate.
-        var scope = service.getCaseDelegation();
-        if (scope != null && (listed || scripted || blank(scope.getSubject())
-                || blank(scope.getApplication()) || blank(scope.getRealm()) || blank(scope.getTenant())
-                || !scope.getApplication().equals(request.applicationId())
-                || (request.realm() != null && !scope.getRealm().equals(request.realm()))
-                || (request.tenantId() != null && !scope.getTenant().equals(request.tenantId())))) {
-            throw refusal(PrincipalResolutionError.DELEGATION_NOT_ALLOWED, "Outside case scope");
-        }
-        if (scope == null && !listed && !scripted) {
+        if (!listed && !scripted) {
             throw refusal(PrincipalResolutionError.DELEGATION_NOT_ALLOWED,
                     "Service credential '" + service.getUserId() + "' has no delegation scope");
         }
@@ -727,9 +703,6 @@ public class PrincipalContextResolver {
         if (credentialDisabled(target)) {
             throw refusal(PrincipalResolutionError.DELEGATION_NOT_ALLOWED,
                     "The acted-for identity is " + target.getActiveStatus());
-        }
-        if (scope != null && (serviceCredential(target) || !scope.getSubject().equals(target.getSubject()))) {
-            throw refusal(PrincipalResolutionError.DELEGATION_NOT_ALLOWED, "Outside case scope");
         }
         if (listed && !listedTarget(service, target)) {
             throw refusal(PrincipalResolutionError.DELEGATION_NOT_ALLOWED,
@@ -757,14 +730,6 @@ public class PrincipalContextResolver {
                 .tenantSelectionOptional(request.tenantSelectionOptional())
                 .build();
         PrincipalContextResolution resolved = resolve(asTarget);
-        if (scope != null && (!scope.getRealm().equals(targetRealm)
-                || !scope.getRealm().equals(resolved.context().getDefaultRealm())
-                || !scope.getSubject().equals(resolved.credential().getSubject())
-                || !scope.getApplication().equals(resolved.context().getApplicationId())
-                || resolved.context().getDataDomain() == null
-                || !scope.getTenant().equals(resolved.context().getDataDomain().getTenantId()))) {
-            throw refusal(PrincipalResolutionError.DELEGATION_NOT_ALLOWED, "Resolved identity outside case scope");
-        }
         return new PrincipalContextResolution(resolved.context(), resolved.credential(), service, null,
                 new PrincipalRef(service.getUserId(), service.getSubject()));
     }
