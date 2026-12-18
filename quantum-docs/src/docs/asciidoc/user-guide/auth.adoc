@@ -1293,17 +1293,3 @@ Clients that relied on signed-only grants must provision the stored grant throug
 the supported membership or group APIs. No token wire shape or provider interface
 changes. Delegated trusted-claims and service-token paths retain their separate
 contracts; this correction does not establish their revocation behavior.
-
-=== Single-user service delegation
-
-An identity authority may store a server-managed `caseDelegation` on a delegating service.
-It pins the acted-for credential subject, receiving application, realm and effective tenant.
-The explicit application grant and the user's normal membership checks still apply.
-Omitted selections must resolve to exactly the pinned scope. A case service cannot act
-as itself, impersonate, or combine this binding with a script or a legacy identity list.
-Only the authority's annotated principal lookup authenticates its outer bearer before
-resolving the delegated request body. Unscoped service identities retain their current rules.
-
-Upgrade all identity authorities before provisioning. An older resolver sees no script or
-list and refuses delegated use, but cannot enforce the new direct-use restriction.
-Revoke case credentials before reverting to a version without this enforcement.

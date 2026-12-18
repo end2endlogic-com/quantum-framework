@@ -194,22 +194,6 @@ public class CredentialUserIdPassword extends BaseModel {
     */
    protected ServiceKind serviceKind;
 
-   /** Server-side, exact delegation boundary. No client-writable wire representation. */
-   @JsonIgnore
-   protected CaseDelegation caseDelegation;
-
-   @Entity
-   @Data
-   @NoArgsConstructor
-   @AllArgsConstructor
-   @RegisterForReflection
-   public static class CaseDelegation {
-      private String subject;
-      private String application;
-      private String realm;
-      private String tenant;
-   }
-
    @Override
    public void validate () {
       super.validate();
