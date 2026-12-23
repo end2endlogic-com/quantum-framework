@@ -21,7 +21,7 @@ public interface RelationExpansion {
 
     /**
      * Add the targets of each relation to every row of {@code rows} (documents with an {@code _id}),
-     * in place.
+     * in place. Validate requested bindings even when the result page is empty.
      *
      * @throws RelationExpansionException when a relation cannot be expanded; no row is changed
      */
@@ -46,7 +46,7 @@ public interface RelationExpansion {
                 "expand(@relation) needs the ontology module (quantum-ontology-mongo), which is not installed");
     }
 
-    /** Hydrates {@code relations} on {@code rows} when there are any; a no-op otherwise. */
+    /** Validates requested relations and hydrates their targets on the result rows. */
     static void hydrateIfRequested(String realmId, Class<? extends UnversionedBaseModel> rootType,
                                    List<Document> rows, List<String> relations) {
         if (relations == null || relations.isEmpty()) return;

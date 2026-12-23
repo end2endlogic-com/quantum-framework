@@ -1,6 +1,10 @@
 package com.e2eq.framework.api.query;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import com.e2eq.framework.model.persistent.base.UnversionedBaseModel;
+import jakarta.ws.rs.WebApplicationException;
 
 import jakarta.ws.rs.HttpMethod;
 import jakarta.ws.rs.Path;
@@ -28,6 +32,18 @@ class QueryGatewayEndpointContractTest {
                 "POST /api/query/import/cancel",
                 "POST /api/query/export"),
                 endpoints(QueryGatewayResource.class));
+    }
+
+    @Test
+    void planRefusesRelationBindingWhenOntologyIsUnavailable() {
+        QueryGatewayResource resource = new QueryGatewayResource();
+        resource.defaultRealm = "test";
+        var request = new QueryGatewayResource.PlanRequest();
+        request.rootType = UnversionedBaseModel.class.getName();
+        request.query = "expand(@hasShipment)";
+
+        var refusal = assertThrows(WebApplicationException.class, () -> resource.plan(request));
+        assertEquals(501, refusal.getResponse().getStatus());
     }
 
     private static Set<String> endpoints(Class<?> resourceClass) {
