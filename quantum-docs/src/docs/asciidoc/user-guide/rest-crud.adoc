@@ -110,6 +110,112 @@ The code is returned in the `statusMessage` of the `RestError` body. To update a
 - An unquoted value runs to the next comma and may contain colons and apostrophes (`description:O'Reilly`). Use single quotes for a value that contains a comma.
 - The whole parameter must parse. Any entry that does not fit answers 400 (`Malformed pairs entry '...'`) and nothing is applied; entries are never skipped or truncated.
 
+[[code-lists]]
+=== Code lists for shared dropdowns
+
+Use a `CodeList` when several screens need the same configurable choices.
+For example, *Add project member* and *Edit project member* can both load the project roles from one record.
+Each member stores only the selected string in `projectRole`. These labels describe project responsibilities.
+Selecting one grants no access rights.
+
+==== Define the list once
+
+With permission to create code lists, send this JSON body to `POST /integration/codelists`.
+Omit `id` and `dataDomain` when creating the record.
+
+[source,json]
+----
+{
+  "category": "projects",
+  "key": "roles",
+  "description": "Project member roles",
+  "valueType": "STRING",
+  "values": ["Coordinator", "Contributor", "Reviewer"]
+}
+----
+
+The category groups related lists. The key identifies the list within that category.
+Quantum derives the reference name `projects:roles` from the two fields.
+Here each string in `values` serves as both the dropdown label and the saved value.
+
+IMPORTANT: The category and key lookup returns the first match in the current realm.
+Use it for choices shared across that realm. If tenants in a shared database need different choices,
+do not rely on this lookup to distinguish their lists.
+
+==== Load the same choices on both screens
+
+Both screens use the same authenticated request, relative to the application's API base URL.
+
+[source,http]
+----
+GET /integration/codelists/findByCategoryAndKey?category=projects&key=roles HTTP/1.1
+Accept: application/json
+----
+
+The response is the full `CodeList` record. Bind its `values` array to the dropdown in the order returned.
+In this Vue example, `loadProjectRoles` is the application's shared function that calls the lookup
+through its authenticated API client and returns the decoded record.
+Use this component as `ProjectRoleSelect.vue` with Vue 3.4 or later.
+
+[source,vue]
+----
+<script setup>
+import { onMounted, ref } from 'vue'
+import { loadProjectRoles } from './codeLists'
+
+const role = defineModel({ type: String, required: true })
+const options = ref([])
+const error = ref('')
+
+onMounted(async () => {
+  try {
+    const { values } = await loadProjectRoles()
+    if (!Array.isArray(values) || !values.length ||
+        !values.every(value => typeof value === 'string' && value.trim())) {
+      throw new Error('Invalid project roles')
+    }
+    options.value = values
+  } catch (cause) {
+    error.value = 'Cannot load project roles. Reload before saving.'
+    console.error(cause)
+  }
+})
+</script>
+
+<template>
+  <label>Project role
+    <select v-model="role" required :disabled="!options.length">
+      <option disabled value="">Choose a role</option>
+      <option v-for="value in options" :key="value" :value="value">{{ value }}</option>
+    </select>
+  </label>
+  <p v-if="error" role="alert">{{ error }}</p>
+</template>
+----
+
+After importing the component, bind it to the appropriate record in each form.
+
+[source,vue]
+----
+<!-- Add project member. Initialize newMember.projectRole to an empty string. -->
+<ProjectRoleSelect v-model="newMember.projectRole" />
+
+<!-- Edit project member. Load the full member record before mounting. -->
+<ProjectRoleSelect v-model="member.projectRole" />
+----
+
+On Add, the user sees *Choose a role*. On Edit, a member saved with `Reviewer` opens with *Reviewer* selected.
+Save the full edited member record. If the lookup fails (including HTTP 404 for a missing list),
+keep the existing role and prevent submission until the choices load.
+
+==== Change the choices in one place
+
+Read the full `projects:roles` record, append `"Observer"` to `values`, and POST the full record back to
+`/integration/codelists`. Preserve `id`, `refName`, `dataDomain`, `version`, `auditInfo`, and the other returned fields.
+Reopen both screens and verify that *Observer* appears in each dropdown and the existing *Reviewer* selection is unchanged.
+Before renaming or removing a choice, decide how to handle members that already store that string.
+Changing the list does not rewrite those records.
+
 === Error Handling
 
 - Validation errors (e.g., ImportRequiredField, Size) return helpful messages.

@@ -15,6 +15,7 @@ This documentation provides user guides and tutorials for mid-level Java develop
 
 == Quick links
 
+- xref:{doc-root}/user-guide/rest-crud.adoc#code-lists[Code lists for shared dropdowns]
 - Realm memberships: xref:{doc-root}/user-guide/identity-and-membership.adoc[Identity, organizations and realm access]
 - Pre-release migration notes: xref:{doc-root}/prerelease-defect-remediation.adoc[Correctness and security changes]
 
