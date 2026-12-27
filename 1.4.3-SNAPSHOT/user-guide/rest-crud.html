@@ -537,17 +537,24 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#querying">1.4. Querying</a></li>
 <li><a href="#_responses_and_schemas">1.5. Responses and Schemas</a></li>
 <li><a href="#rest-crud-write-rules">1.6. Write rules the server enforces</a></li>
-<li><a href="#_error_handling">1.7. Error Handling</a>
+<li><a href="#code-lists">1.7. Code lists for shared dropdowns</a>
 <ul class="sectlevel3">
-<li><a href="#_query_language_antlrbased">1.7.1. Query Language (ANTLR‑based)</a></li>
+<li><a href="#_define_the_list_once">1.7.1. Define the list once</a></li>
+<li><a href="#_load_the_same_choices_on_both_screens">1.7.2. Load the same choices on both screens</a></li>
+<li><a href="#_change_the_choices_in_one_place">1.7.3. Change the choices in one place</a></li>
 </ul>
 </li>
-<li><a href="#_simple_filters_equals">1.8. Simple filters (equals)</a></li>
-<li><a href="#_advanced_filters_grouping_and_andornot">1.9. Advanced filters: grouping and AND/OR/NOT</a></li>
-<li><a href="#_in_lists">1.10. IN lists</a></li>
-<li><a href="#_sorting">1.11. Sorting</a></li>
-<li><a href="#_projections">1.12. Projections</a></li>
-<li><a href="#_endtoend_examples">1.13. End‑to‑end examples</a></li>
+<li><a href="#_error_handling">1.8. Error Handling</a>
+<ul class="sectlevel3">
+<li><a href="#_query_language_antlrbased">1.8.1. Query Language (ANTLR‑based)</a></li>
+</ul>
+</li>
+<li><a href="#_simple_filters_equals">1.9. Simple filters (equals)</a></li>
+<li><a href="#_advanced_filters_grouping_and_andornot">1.10. Advanced filters: grouping and AND/OR/NOT</a></li>
+<li><a href="#_in_lists">1.11. IN lists</a></li>
+<li><a href="#_sorting">1.12. Sorting</a></li>
+<li><a href="#_projections">1.13. Projections</a></li>
+<li><a href="#_endtoend_examples">1.14. End‑to‑end examples</a></li>
 </ul>
 </li>
 <li><a href="#_csv_export_and_import">2. CSV Export and Import</a>
@@ -829,7 +836,134 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </div>
 </div>
 <div class="sect2">
-<h3 id="_error_handling">1.7. Error Handling</h3>
+<h3 id="code-lists">1.7. Code lists for shared dropdowns</h3>
+<div class="paragraph">
+<p>Use a <code>CodeList</code> when several screens need the same configurable choices.
+For example, <strong>Add project member</strong> and <strong>Edit project member</strong> can both load the project roles from one record.
+Each member stores only the selected string in <code>projectRole</code>. These labels describe project responsibilities.
+Selecting one grants no access rights.</p>
+</div>
+<div class="sect3">
+<h4 id="_define_the_list_once">1.7.1. Define the list once</h4>
+<div class="paragraph">
+<p>With permission to create code lists, send this JSON body to <code>POST /integration/codelists</code>.
+Omit <code>id</code> and <code>dataDomain</code> when creating the record.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="json">{
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">category</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">projects</span><span class="delimiter">&quot;</span></span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">key</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">roles</span><span class="delimiter">&quot;</span></span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">description</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">Project member roles</span><span class="delimiter">&quot;</span></span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">valueType</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">STRING</span><span class="delimiter">&quot;</span></span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">values</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">Coordinator</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">Contributor</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">Reviewer</span><span class="delimiter">&quot;</span></span>]
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The category groups related lists. The key identifies the list within that category.
+Quantum derives the reference name <code>projects:roles</code> from the two fields.
+Here each string in <code>values</code> serves as both the dropdown label and the saved value.</p>
+</div>
+<div class="admonitionblock important">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-important" title="Important"></i>
+</td>
+<td class="content">
+The category and key lookup returns the first match in the current realm.
+Use it for choices shared across that realm. If tenants in a shared database need different choices,
+do not rely on this lookup to distinguish their lists.
+</td>
+</tr>
+</table>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_load_the_same_choices_on_both_screens">1.7.2. Load the same choices on both screens</h4>
+<div class="paragraph">
+<p>Both screens use the same authenticated request, relative to the application&#8217;s API base URL.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="http">GET /integration/codelists/findByCategoryAndKey?category=projects&amp;key=roles HTTP/1.1
+Accept: application/json</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The response is the full <code>CodeList</code> record. Bind its <code>values</code> array to the dropdown in the order returned.
+In this Vue example, <code>loadProjectRoles</code> is the application&#8217;s shared function that calls the lookup
+through its authenticated API client and returns the decoded record.
+Use this component as <code>ProjectRoleSelect.vue</code> with Vue 3.4 or later.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="vue">&lt;script setup&gt;
+import { onMounted, ref } from 'vue'
+import { loadProjectRoles } from './codeLists'
+
+const role = defineModel({ type: String, required: true })
+const options = ref([])
+const error = ref('')
+
+onMounted(async () =&gt; {
+  try {
+    const { values } = await loadProjectRoles()
+    if (!Array.isArray(values) || !values.length ||
+        !values.every(value =&gt; typeof value === 'string' &amp;&amp; value.trim())) {
+      throw new Error('Invalid project roles')
+    }
+    options.value = values
+  } catch (cause) {
+    error.value = 'Cannot load project roles. Reload before saving.'
+    console.error(cause)
+  }
+})
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;label&gt;Project role
+    &lt;select v-model=&quot;role&quot; required :disabled=&quot;!options.length&quot;&gt;
+      &lt;option disabled value=&quot;&quot;&gt;Choose a role&lt;/option&gt;
+      &lt;option v-for=&quot;value in options&quot; :key=&quot;value&quot; :value=&quot;value&quot;&gt;{{ value }}&lt;/option&gt;
+    &lt;/select&gt;
+  &lt;/label&gt;
+  &lt;p v-if=&quot;error&quot; role=&quot;alert&quot;&gt;{{ error }}&lt;/p&gt;
+&lt;/template&gt;</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>After importing the component, bind it to the appropriate record in each form.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="vue">&lt;!-- Add project member. Initialize newMember.projectRole to an empty string. --&gt;
+&lt;ProjectRoleSelect v-model=&quot;newMember.projectRole&quot; /&gt;
+
+&lt;!-- Edit project member. Load the full member record before mounting. --&gt;
+&lt;ProjectRoleSelect v-model=&quot;member.projectRole&quot; /&gt;</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>On Add, the user sees <strong>Choose a role</strong>. On Edit, a member saved with <code>Reviewer</code> opens with <strong>Reviewer</strong> selected.
+Save the full edited member record. If the lookup fails (including HTTP 404 for a missing list),
+keep the existing role and prevent submission until the choices load.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_change_the_choices_in_one_place">1.7.3. Change the choices in one place</h4>
+<div class="paragraph">
+<p>Read the full <code>projects:roles</code> record, append <code>"Observer"</code> to <code>values</code>, and POST the full record back to
+<code>/integration/codelists</code>. Preserve <code>id</code>, <code>refName</code>, <code>dataDomain</code>, <code>version</code>, <code>auditInfo</code>, and the other returned fields.
+Reopen both screens and verify that <strong>Observer</strong> appears in each dropdown and the existing <strong>Reviewer</strong> selection is unchanged.
+Before renaming or removing a choice, decide how to handle members that already store that string.
+Changing the list does not rewrite those records.</p>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_error_handling">1.8. Error Handling</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -841,7 +975,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </ul>
 </div>
 <div class="sect3">
-<h4 id="_query_language_antlrbased">1.7.1. Query Language (ANTLR‑based)</h4>
+<h4 id="_query_language_antlrbased">1.8.1. Query Language (ANTLR‑based)</h4>
 <div class="paragraph">
 <p>The find/list endpoints accept a filter string parsed by an ANTLR grammar (BIAPIQuery.g4). Use the filter query parameter to express predicates; combine them with logical operators and grouping. Sorting and projection are separate query parameters.</p>
 </div>
@@ -921,7 +1055,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </div>
 </div>
 <div class="sect2">
-<h3 id="_simple_filters_equals">1.8. Simple filters (equals)</h3>
+<h3 id="_simple_filters_equals">1.9. Simple filters (equals)</h3>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code># string equality
@@ -947,7 +1081,7 @@ dataDomain.tenantId:${pTenantId}</code></pre>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_advanced_filters_grouping_and_andornot">1.9. Advanced filters: grouping and AND/OR/NOT</h3>
+<h3 id="_advanced_filters_grouping_and_andornot">1.10. Advanced filters: grouping and AND/OR/NOT</h3>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code># Products that are active and (name contains widget OR gizmo), excluding discontinued
@@ -967,7 +1101,7 @@ category:!null &amp;&amp; !!(price:&lt;##10)</code></pre>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_in_lists">1.10. IN lists</h3>
+<h3 id="_in_lists">1.11. IN lists</h3>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code>status:^[&quot;OPEN&quot;,&quot;CLOSED&quot;,&quot;ON_HOLD&quot;]
@@ -977,7 +1111,7 @@ referenceId:^[@@5f1e9b9c8a0b0c0d1e2f3a4b, @@6a7b8c9d0e1f2a3b4c5d6e7f]</code></pr
 </div>
 </div>
 <div class="sect2">
-<h3 id="_sorting">1.11. Sorting</h3>
+<h3 id="_sorting">1.12. Sorting</h3>
 <div class="paragraph">
 <p>Provide a sort query parameter (comma‑separated fields):
 - '-' prefix = descending, '+' or no prefix = ascending.</p>
@@ -996,7 +1130,7 @@ referenceId:^[@@5f1e9b9c8a0b0c0d1e2f3a4b, @@6a7b8c9d0e1f2a3b4c5d6e7f]</code></pr
 </div>
 </div>
 <div class="sect2">
-<h3 id="_projections">1.12. Projections</h3>
+<h3 id="_projections">1.13. Projections</h3>
 <div class="paragraph">
 <p>Limit returned fields with the projection parameter (comma‑separated):
 - '+' prefix = include, '-' prefix = exclude.</p>
@@ -1012,7 +1146,7 @@ referenceId:^[@@5f1e9b9c8a0b0c0d1e2f3a4b, @@6a7b8c9d0e1f2a3b4c5d6e7f]</code></pr
 </div>
 </div>
 <div class="sect2">
-<h3 id="_endtoend_examples">1.13. End‑to‑end examples</h3>
+<h3 id="_endtoend_examples">1.14. End‑to‑end examples</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -2584,7 +2718,7 @@ collection.find(rewritten).iterator();</code></pre>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-18 21:13:01 UTC
+Last updated 2026-12-27 15:49:25 UTC
 </div>
 </div>
 </body>
