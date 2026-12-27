@@ -118,7 +118,16 @@ For example, *Add project member* and *Edit project member* can both load the pr
 Each member stores only the selected string in `projectRole`. These labels describe project responsibilities.
 Selecting one grants no access rights.
 
-==== Define the list once
+==== Choose how to define the list
+
+* For a list managed through the API, create it once with the POST below.
+* For a baseline installed during provisioning, follow xref:{doc-root}/user-guide/seed-packs.adoc#seed-code-list[Seed a shared dropdown].
+  The pack uses xref:{doc-root}/user-guide/seed-packs.adoc#_using_morphiaseedrepository_morphia_backed_seeding[Morphia-backed seeding] to create the same `projects:roles` record.
+
+Choose one source for changes. Both forms use the same lookup regardless of how the list was created.
+For the manifest fields, see xref:{doc-root}/user-guide/seed-packs.adoc#_manifest_quick_reference[Manifest quick reference].
+
+==== Create the list through the API
 
 With permission to create code lists, send this JSON body to `POST /integration/codelists`.
 Omit `id` and `dataDomain` when creating the record.
@@ -210,8 +219,12 @@ keep the existing role and prevent submission until the choices load.
 
 ==== Change the choices in one place
 
-Read the full `projects:roles` record, append `"Observer"` to `values`, and POST the full record back to
+For a seed-managed list, append `"Observer"` to the `values` array in `datasets/codeList.ndjson`,
+increment the pack version and apply the updated pack. A later upsert can overwrite manual edits.
+
+For an API-managed list, read the full `projects:roles` record, append `"Observer"` to `values`, and POST the full record back to
 `/integration/codelists`. Preserve `id`, `refName`, `dataDomain`, `version`, `auditInfo`, and the other returned fields.
+
 Reopen both screens and verify that *Observer* appears in each dropdown and the existing *Reviewer* selection is unchanged.
 Before renaming or removing a choice, decide how to handle members that already store that string.
 Changing the list does not rewrite those records.
