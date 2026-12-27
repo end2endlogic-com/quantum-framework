@@ -289,6 +289,7 @@ By default, the framework uses an in-memory run repository. That is useful for l
 
 Requirement:
 Add baseline code lists, policies, and default records for every new tenant.
+For a working example, see xref:{doc-root}/user-guide/seed-packs.adoc#seed-code-list[Seed a shared dropdown].
 
 Best choice:
 Use a seed pack.

@@ -530,6 +530,8 @@ Response 200:
 
 **Execute a tool (MCP tools/call for query_find):**
 
+This query uses the `projects:roles` record from xref:{doc-root}/user-guide/rest-crud.adoc#code-lists[Code lists for shared dropdowns].
+
 ....
 POST /api/agent/execute
 Authorization: Bearer <token>
@@ -539,7 +541,7 @@ Content-Type: application/json
   "tool": "query_find",
   "arguments": {
     "rootType": "CodeList",
-    "query": "refName:ACTIVE",
+    "query": "category:projects&&key:roles",
     "page": { "limit": 10, "skip": 0 }
   }
 }
@@ -549,8 +551,8 @@ Response 200: (same as POST /api/query/find; Collection envelope)
   "rows": [ ... ],
   "offset": 0,
   "limit": 10,
-  "filter": "refName:ACTIVE",
-  "rowCount": 0
+  "filter": "category:projects&&key:roles",
+  "rowCount": 1
 }
 ....
 
@@ -562,7 +564,7 @@ Authorization: Bearer <token>
 
 Response 200:
 {
-  "rootTypes": [ { "className": "com.example.CodeList", "simpleName": "CodeList", "collectionName": "codeLists" }, ... ],
+  "rootTypes": [ { "className": "com.e2eq.framework.model.persistent.base.CodeList", "simpleName": "CodeList", "collectionName": "CodeList" }, ... ],
   "count": 12
 }
 ....
@@ -577,7 +579,14 @@ Response 200:
 {
   "type": "object",
   "title": "CodeList",
-  "properties": { "refName": { "type": "string" }, "name": { "type": "string" }, ... }
+  "properties": {
+    "category": { "type": "string" },
+    "key": { "type": "string" },
+    "description": { "type": "string" },
+    "valueType": { "type": "string" },
+    "values": { "type": "array" },
+    ...
+  }
 }
 ....
 

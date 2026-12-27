@@ -108,6 +108,9 @@ See xref:{doc-root}/user-guide/bootstrap-packs.adoc[Bootstrap Packs] for the run
 
 == Manifest quick reference
 
+For a dropdown, seed one `CodeList` per category and key. Each record contains all the choices in `values`.
+See <<seed-code-list,the complete manifest and NDJSON>> and xref:{doc-root}/user-guide/rest-crud.adoc#code-lists[Code lists for shared dropdowns].
+
 [source,yaml]
 ----
 seedPack: logistics-core
@@ -116,23 +119,13 @@ includes:
   - accounting-base@^1.1
 
 datasets:
-  - collection: codeLists
-    file: datasets/codelists.ndjson
-    naturalKey: [codeListName, code]
+  - collection: CodeList
+    modelClass: com.e2eq.framework.model.persistent.base.CodeList
+    file: datasets/codeList.ndjson
+    naturalKey: [category, key]
     upsert: true
-    requiredIndexes:
-      - name: uk_codeLists_name_code
-        unique: true
-        keys:
-          codeListName: 1
-          code: 1
     transforms:
       - type: tenantSubstitution
-        config:
-          tenantField: tenantId
-          orgField: orgRefName
-          ownerField: ownerId
-          realmField: realmId
 
 archetypes:
   - name: FulfillmentPlus
@@ -173,9 +166,13 @@ scope:
     - acme-staging-com
 
 datasets:
-  - collection: codeLists
+  - collection: CodeList
+    modelClass: com.e2eq.framework.model.persistent.base.CodeList
     file: datasets/acme-codes.ndjson
-    naturalKey: [code]
+    naturalKey: [category, key]
+    upsert: true
+    transforms:
+      - type: tenantSubstitution
 ----
 
 This seed pack will only be applied when the target realm is `acme-com` or `acme-staging-com`. All other realms skip it.
@@ -216,11 +213,14 @@ scope:
 
 == Programmatic usage
 
+For model-backed datasets, supply the CDI-injected `MorphiaSeedRepository` as `morphiaSeedRepository`.
+The examples below use a file source rooted at `seed-packs/`.
+
 [source,java]
 ----
 SeedLoader loader = SeedLoader.builder()
         .addSeedSource(new FileSeedSource("local", Paths.get("seed-packs")))
-        .seedRepository(new MongoSeedRepository(mongoClient))
+        .seedRepository(morphiaSeedRepository)
         .seedRegistry(new MongoSeedRegistry(mongoClient))
         .build();
 
@@ -314,45 +314,50 @@ with `builder.addPackGate(seedLoaderService.applicationDeclarationGate())`.
 
 == Explicit examples
 
-=== Example 1: Minimal manifest and NDJSON
+[[seed-code-list]]
+=== Example 1: Seed a shared dropdown
+
+[[_example_1_minimal_manifest_and_ndjson]]
+This pack creates the `projects:roles` list used by the Add and Edit forms in xref:{doc-root}/user-guide/rest-crud.adoc#code-lists[Code lists for shared dropdowns].
+Use this pack instead of creating the same list with POST. The two files below form a complete pack.
+
+.`seed-packs/project-defaults/manifest.yaml`
 [source,yaml]
 ----
-seedPack: demo-seed
+seedPack: project-defaults
 version: 1.0.0
-
 datasets:
-  - collection: codeLists
-    file: datasets/codeLists.ndjson
-    naturalKey: [ code ]
+  - collection: CodeList
+    modelClass: com.e2eq.framework.model.persistent.base.CodeList
+    file: datasets/codeList.ndjson
+    naturalKey: [category, key]
     upsert: true
-    requiredIndexes:
-      - name: uk_codeLists_code
-        unique: true
-        keys:
-          code: 1
     transforms:
       - type: tenantSubstitution
-        config:
-          tenantField: tenantId
-          orgField: orgRefName
-          accountField: accountId
-          ownerField: ownerId
-          realmField: realmId
 ----
 
-Example NDJSON (datasets/codeLists.ndjson):
+.`seed-packs/project-defaults/datasets/codeList.ndjson`
 [source,json]
 ----
-{"code": "NEW", "label": "New"}
-{"code": "CLOSED", "label": "Closed"}
+{"category":"projects","key":"roles","description":"Project member roles","valueType":"STRING","values":["Coordinator","Contributor","Reviewer"]}
 ----
 
+Keep each list on one line. A second dropdown needs a second record with a different category or key.
+The model derives `refName` as `projects:roles`. The `tenantSubstitution` transform supplies domain fields
+from the seed context. See <<_using_morphiaseedrepository_morphia_backed_seeding,Morphia-backed seeding>> for repository setup.
+
+The natural key matches the whole list. Use this pair only once per realm for a shared dropdown.
+The model's unique index also includes `dataDomain`, but the lookup endpoint only takes category and key.
+
 === Example 2: Applying packs in code
+
+Use the injected `MorphiaSeedRepository` and a seed context for the target realm.
+
 [source,java]
 ----
 SeedLoader loader = SeedLoader.builder()
         .addSeedSource(new FileSeedSource("local", Paths.get("seed-packs")))
-        .seedRepository(new MongoSeedRepository(mongoClient))
+        .seedRepository(morphiaSeedRepository)
         .seedRegistry(new MongoSeedRegistry(mongoClient))
         .build();
 
@@ -364,10 +369,12 @@ SeedContext ctx = SeedContext.builder("my-realm")
         .build();
 
 loader.apply(List.of(
-        SeedPackRef.of("demo-seed"),
-        SeedPackRef.range("logistics-core", "^1.4")
+        SeedPackRef.of("project-defaults")
 ), ctx);
 ----
+
+After applying the pack, call `GET /integration/codelists/findByCategoryAndKey?category=projects&key=roles`
+in that realm. Check that `values` contains all three roles in the order shown above.
 
 === Example 3: Using an archetype
 [source,yaml]
@@ -520,18 +527,13 @@ Where transforms are declared (manifest):
 [source,yaml]
 ----
 datasets:
-  - collection: codeLists
-    file: datasets/codeLists.ndjson
-    naturalKey: [ codeListName, code ]
+  - collection: CodeList
+    modelClass: com.e2eq.framework.model.persistent.base.CodeList
+    file: datasets/codeList.ndjson
+    naturalKey: [category, key]
     upsert: true
     transforms:
       - type: tenantSubstitution
-        config:
-          tenantField: tenantId
-          orgField: orgRefName
-          ownerField: ownerId
-          accountField: accountNum
-          realmField: realmId
       # Additional transforms can be added here and will execute in order
 ----
 
@@ -610,13 +612,13 @@ transforms:
       tenantField: tenantId
       orgField: orgRefName
       ownerField: ownerId
-      accountField: accountId
+      accountField: accountNum
       realmField: realmId
 ----
-Why: keep codeLists.ndjson portable across tenants; provisioning injects the right IDs based on SeedContext.
+Why: keep codeList.ndjson portable across tenants; provisioning injects the right IDs based on SeedContext.
 
 2) Deterministic _id from natural key (custom)
-- Goal: ensure stable MongoDB _id across re-applies and environments, derived from codeListName+code
+- Goal: ensure stable MongoDB _id across re-applies and environments, derived from a warehouse and SKU in an inventory dataset
 - Approach: implement a custom transform that computes a SHA-1/MD5 hash (or any deterministic function) and sets _id
 
 Java registration:
@@ -636,7 +638,7 @@ transforms:
   - type: tenantSubstitution
   - type: deterministicId
     config:
-      sourceFields: [ codeListName, code ]
+      sourceFields: [ warehouse, sku ]
       targetField: _id
       algorithm: sha1
 ----
@@ -762,9 +764,9 @@ Manifest usage:
 [source,yaml]
 ----
 datasets:
-  - collection: codeLists
-    file: datasets/codeLists.ndjson
-    naturalKey: [ code ]
+  - collection: orders
+    file: datasets/orders.ndjson
+    naturalKey: [ orderNumber ]
     upsert: true
     transforms:
       - type: dropIf
@@ -1014,13 +1016,17 @@ SeedLoader loader = SeedLoader.builder()
 
 == Test walkthrough: SeedLoaderIntegrationTest
 
-The `SeedLoaderIntegrationTest` demonstrates end-to-end seeding using the demo seed pack at `src/main/resources/seed-packs/demo-seed`.
+The `SeedLoaderIntegrationTest` demonstrates end-to-end seeding using the demo seed pack at `quantum-framework/src/test/resources/seed-packs/demo-seed`.
+
+This raw Mongo fixture stores one document per shipment status in `codeLists-demo`, keyed by
+`codeListName` and `code` with a separate `label`. It tests the generic loader.
+For the framework dropdown API, use <<seed-code-list,the model-backed example>>.
 
 What the test does:
 - Creates a `SeedLoader` backed by `FileSeedSource`, `MongoSeedRepository`, and `MongoSeedRegistry`.
 - Builds a `SeedContext` populated with tenant/realm details to exercise the `tenantSubstitution` transform.
 - Applies the pack reference `SeedPackRef.of("demo-seed")`, which resolves the latest version of that pack (1.0.0 in tests).
-- Asserts that 2 records were inserted into the `codeLists` collection and that the `tenantSubstitution` fields were populated from the context.
+- Asserts that 2 records were inserted into the `codeLists-demo` collection and that the `tenantSubstitution` fields were populated from the context.
 - Verifies an entry was written to `_seed_registry` with the dataset checksum and `records: 2`.
 - Re-applies the same pack and asserts the record count remains 2, demonstrating idempotency (thanks to upsert + registry checksum).
 
@@ -1064,10 +1070,13 @@ includes:
   - accounting-base@^1.1
 
 datasets:
-  - collection: codeLists
-    file: datasets/codelists.ndjson
-    naturalKey: [ codeListName, code ]
+  - collection: CodeList
+    modelClass: com.e2eq.framework.model.persistent.base.CodeList
+    file: datasets/codeList.ndjson
+    naturalKey: [category, key]
     upsert: true
+    transforms:
+      - type: tenantSubstitution
 
 archetypes:
   - name: FulfillmentPlus
@@ -1081,7 +1090,7 @@ Applying it in code:
 ----
 SeedLoader loader = SeedLoader.builder()
         .addSeedSource(new FileSeedSource("local", Paths.get("seed-packs")))
-        .seedRepository(new MongoSeedRepository(mongoClient))
+        .seedRepository(morphiaSeedRepository)
         .seedRegistry(new MongoSeedRegistry(mongoClient))
         .build();
 
@@ -1182,11 +1191,11 @@ Endpoints:
 ----
 [
   {
-    "seedId": "demo-seed@1.0.0",
-    "seedPack": "demo-seed",
+    "seedId": "project-defaults@1.0.0",
+    "seedPack": "project-defaults",
     "version": "1.0.0",
     "datasets": [
-      {"collection": "codeLists", "file": "datasets/codelists.ndjson", "checksum": "..."}
+      {"collection": "CodeList", "file": "datasets/codeList.ndjson", "checksum": "..."}
     ]
   }
 ]
@@ -1199,7 +1208,7 @@ Endpoints:
 +
 [source,json]
 ----
-{"applied":["demo-seed"]}
+{"applied":["project-defaults"]}
 ----
 
 - POST /admin/seeds/{realm}/{seedPack}/apply
@@ -1208,7 +1217,7 @@ Endpoints:
 +
 [source,json]
 ----
-{"applied":["demo-seed"]}
+{"applied":["project-defaults"]}
 ----
 
 - GET /admin/seeds/history/{realm}
@@ -1237,64 +1246,24 @@ Configuration:
 
 == Using MorphiaSeedRepository (Morphia-backed seeding)
 
-Note about collection vs modelClass:
-- You can now omit collection in a dataset when you specify modelClass. The framework will derive the collection name from the Morphia mapping of the model class.
-- Derivation rules: if the model class has @Entity with a non-empty value, that value is used as the collection name; otherwise the simple Java class name is used.
-- This derived name is used consistently for logging, in the _seed_registry entries, and for the Mongo fallback path.
-- Backwards compatibility: specifying collection is still supported, and will override the derived name.
+Use `MorphiaSeedRepository` with a dataset's `modelClass` to save framework entities through their mapped repositories.
+For a complete `CodeList` pack, see <<seed-code-list,Seed a shared dropdown>>. For the REST lookup and Vue forms,
+see xref:{doc-root}/user-guide/rest-crud.adoc#code-lists[Code lists for shared dropdowns].
 
-In addition to the default Mongo-based persistence, you can instruct the seeding pipeline to persist
-a dataset via a Morphia repository mapped to a concrete UnversionedBaseModel. This enables:
-- Automatic class discriminator fields (for example, Morphia’s _t) and proper collection mapping.
-- Population of framework-managed fields (dataDomain, audit info, etc.) by the repository layer.
-- Consistent security filtering and validations applied by Morphia repos in normal runtime.
+* `modelClass` selects the mapped model. For `com.e2eq.framework.model.persistent.base.CodeList`, the repository is `CodeListRepo`.
+* `collection` identifies the dataset in the seed registry. If omitted, the loader can derive it from the entity mapping.
+  The example specifies `CodeList` explicitly.
+* `tenantSubstitution` fills `dataDomain` from the seed context. The repository adapts the record before mapping and saving it.
+* With `upsert: true`, a changed dataset can update a matching record. Unchanged datasets are skipped by checksum.
+  A save failure from a resolved repository propagates to the caller. The generic Mongo path is for datasets without a resolved repository.
 
-How to enable Morphia for a dataset:
-- Add modelClass to the dataset in manifest.yaml with the fully-qualified class name that extends UnversionedBaseModel.
-- Keep naturalKey and transforms as usual. The loader will still compute checksums and idempotently upsert.
+=== What the integration test verifies
 
-Example manifest snippet:
-[source,yaml]
-----
-seedPack: morphia-demo
-version: 1.0.0
-
-datasets:
-  - collection: CodeList
-    file: datasets/codeList.ndjson
-    naturalKey: [category, key]
-    upsert: true
-    modelClass: com.e2eq.framework.model.persistent.base.CodeList
-    transforms:
-      - type: tenantSubstitution
-        config:
-          tenantField: tenantId
-          orgField: orgRefName
-          ownerField: ownerId
-          accountField: accountNum
-          realmField: realmId
-----
-
-Walkthrough (based on the integration test MorphiaSeedRepositoryIntegrationTest):
-- The test builds a SeedLoader with MorphiaSeedRepository and MongoSeedRegistry pointing at src/test/resources/seed-packs.
-- A SeedContext is created for a test realm. For repository-layer behavior (dataDomain, permissions), a minimal SecurityContext is also established in the test.
-- The loader applies SeedPackRef.of("morphia-demo"), which reads datasets/codeList.ndjson with two CodeList records.
-- The dataset declares modelClass, so MorphiaSeedRepository resolves the CodeList MorphiaRepo and attempts to save via Morphia.
-- If Morphia permission rules are not yet configured for the realm, MorphiaSeedRepository automatically falls back to a direct Mongo write, ensuring seeds still apply predictably but without Morphia-only fields.
-- The test then asserts that two documents exist in the CodeList collection and that _seed_registry has a matching history entry for the dataset checksum with records: 2.
-
-Key behaviors and edge cases:
-- Indexes: When modelClass is present, ensureIndexes relies on Morphia mapping to enforce annotated indexes for the model. Any requiredIndexes declared in the manifest are still respected by the Mongo fallback.
-- Transforms: tenantSubstitution adds tenant context fields. When saving via Morphia, the repository adapts top-level tenant fields into dataDomain.* automatically for common models, and removes transient fields like realmId before mapping.
-- Permissions: If repository permissions prevent writes (for example, missing policies in a brand-new realm), MorphiaSeedRepository will log a warning and fall back to Mongo so seeding is not blocked. As you evolve policies, the Morphia path will be taken automatically on future runs.
-- Idempotency: Upsert semantics still honor naturalKey for both Morphia and Mongo paths, and _seed_registry records checksums so unchanged datasets are skipped.
-
-See also:
-- Test source: quantum-framework/src/test/java/com/e2eq/framework/service/seed/MorphiaSeedRepositoryIntegrationTest.java
-- Manifest and dataset: quantum-framework/src/test/resources/seed-packs/morphia-demo
-- Admin APIs: /admin/seeds to list pending, apply packs, and inspect history per realm.
-
-
+`MorphiaSeedRepositoryIntegrationTest.appliesSeedPackViaMorphiaRepo` loads the `morphia-demo` fixture
+from `quantum-framework/src/test/resources/seed-fixtures/morphia-demo`.
+Its `datasets/codeList.ndjson` contains two separate lists, `COLORS:RED` and `STATUS:NEW`, each with a single value.
+The test checks the stored documents and the registry count of two. By contrast, the project roles example
+stores three choices in one document.
 
 == Dataset URLs and routing (file:// and s3://)
 
