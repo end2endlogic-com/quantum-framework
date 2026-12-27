@@ -529,7 +529,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h1>Quantum Framework Documentation</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-12-27T15:49:35Z</span>
+<span id="revdate">2026-12-27T17:23:01Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -719,9 +719,10 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#rest-crud-write-rules">23.6. Write rules the server enforces</a></li>
 <li><a href="#code-lists">23.7. Code lists for shared dropdowns</a>
 <ul class="sectlevel3">
-<li><a href="#_define_the_list_once">23.7.1. Define the list once</a></li>
-<li><a href="#_load_the_same_choices_on_both_screens">23.7.2. Load the same choices on both screens</a></li>
-<li><a href="#_change_the_choices_in_one_place">23.7.3. Change the choices in one place</a></li>
+<li><a href="#_choose_how_to_define_the_list">23.7.1. Choose how to define the list</a></li>
+<li><a href="#_create_the_list_through_the_api">23.7.2. Create the list through the API</a></li>
+<li><a href="#_load_the_same_choices_on_both_screens">23.7.3. Load the same choices on both screens</a></li>
+<li><a href="#_change_the_choices_in_one_place">23.7.4. Change the choices in one place</a></li>
 </ul>
 </li>
 <li><a href="#_error_handling">23.8. Error Handling</a>
@@ -7165,7 +7166,25 @@ Each member stores only the selected string in <code>projectRole</code>. These l
 Selecting one grants no access rights.</p>
 </div>
 <div class="sect3">
-<h4 id="_define_the_list_once">23.7.1. Define the list once</h4>
+<h4 id="_choose_how_to_define_the_list">23.7.1. Choose how to define the list</h4>
+<div class="ulist">
+<ul>
+<li>
+<p>For a list managed through the API, create it once with the POST below.</p>
+</li>
+<li>
+<p>For a baseline installed during provisioning, follow <a href="./user-guide/seed-packs.html#seed-code-list">Seed a shared dropdown</a>.
+The pack uses <a href="./user-guide/seed-packs.html#_using_morphiaseedrepository_morphia_backed_seeding">Morphia-backed seeding</a> to create the same <code>projects:roles</code> record.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Choose one source for changes. Both forms use the same lookup regardless of how the list was created.
+For the manifest fields, see <a href="./user-guide/seed-packs.html#_manifest_quick_reference">Manifest quick reference</a>.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_create_the_list_through_the_api">23.7.2. Create the list through the API</h4>
 <div class="paragraph">
 <p>With permission to create code lists, send this JSON body to <code>POST /integration/codelists</code>.
 Omit <code>id</code> and <code>dataDomain</code> when creating the record.</p>
@@ -7202,7 +7221,7 @@ do not rely on this lookup to distinguish their lists.
 </div>
 </div>
 <div class="sect3">
-<h4 id="_load_the_same_choices_on_both_screens">23.7.2. Load the same choices on both screens</h4>
+<h4 id="_load_the_same_choices_on_both_screens">23.7.3. Load the same choices on both screens</h4>
 <div class="paragraph">
 <p>Both screens use the same authenticated request, relative to the application&#8217;s API base URL.</p>
 </div>
@@ -7273,11 +7292,17 @@ keep the existing role and prevent submission until the choices load.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_change_the_choices_in_one_place">23.7.3. Change the choices in one place</h4>
+<h4 id="_change_the_choices_in_one_place">23.7.4. Change the choices in one place</h4>
 <div class="paragraph">
-<p>Read the full <code>projects:roles</code> record, append <code>"Observer"</code> to <code>values</code>, and POST the full record back to
-<code>/integration/codelists</code>. Preserve <code>id</code>, <code>refName</code>, <code>dataDomain</code>, <code>version</code>, <code>auditInfo</code>, and the other returned fields.
-Reopen both screens and verify that <strong>Observer</strong> appears in each dropdown and the existing <strong>Reviewer</strong> selection is unchanged.
+<p>For a seed-managed list, append <code>"Observer"</code> to the <code>values</code> array in <code>datasets/codeList.ndjson</code>,
+increment the pack version and apply the updated pack. A later upsert can overwrite manual edits.</p>
+</div>
+<div class="paragraph">
+<p>For an API-managed list, read the full <code>projects:roles</code> record, append <code>"Observer"</code> to <code>values</code>, and POST the full record back to
+<code>/integration/codelists</code>. Preserve <code>id</code>, <code>refName</code>, <code>dataDomain</code>, <code>version</code>, <code>auditInfo</code>, and the other returned fields.</p>
+</div>
+<div class="paragraph">
+<p>Reopen both screens and verify that <strong>Observer</strong> appears in each dropdown and the existing <strong>Reviewer</strong> selection is unchanged.
 Before renaming or removing a choice, decide how to handle members that already store that string.
 Changing the list does not rewrite those records.</p>
 </div>
@@ -25092,7 +25117,8 @@ quantum.bootstrap-pack.apply.filter=pack-a,pack-b</code></pre>
 <h5 id="_example_1_use_a_seed_pack_only">Example 1: Use a seed pack only</h5>
 <div class="paragraph">
 <p>Requirement:
-Add baseline code lists, policies, and default records for every new tenant.</p>
+Add baseline code lists, policies, and default records for every new tenant.
+For a working example, see <a href="./user-guide/seed-packs.html#seed-code-list">Seed a shared dropdown</a>.</p>
 </div>
 <div class="paragraph">
 <p>Best choice:
@@ -28754,7 +28780,7 @@ a tier-2 tenant-plane app sets.</p></td>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-27 15:49:25 UTC
+Last updated 2026-12-27 17:22:56 UTC
 </div>
 </div>
 </body>

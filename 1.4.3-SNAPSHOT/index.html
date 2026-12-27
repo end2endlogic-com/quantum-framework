@@ -529,7 +529,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h1>Quantum Framework Documentation</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-12-27T15:49:35Z</span>
+<span id="revdate">2026-12-27T17:23:01Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -935,7 +935,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_primary_scenarios">24.11. Primary scenarios</a></li>
 <li><a href="#_explicit_examples">24.12. Explicit examples</a>
 <ul class="sectlevel3">
-<li><a href="#_example_1_minimal_manifest_and_ndjson">24.12.1. Example 1: Minimal manifest and NDJSON</a></li>
+<li><a href="#seed-code-list">24.12.1. Example 1: Seed a shared dropdown</a></li>
 <li><a href="#_example_2_applying_packs_in_code">24.12.2. Example 2: Applying packs in code</a></li>
 <li><a href="#_example_3_using_an_archetype">24.12.3. Example 3: Using an archetype</a></li>
 <li><a href="#_example_4_exact_version_and_includes_in_a_manifest">24.12.4. Example 4: Exact version and includes in a manifest</a></li>
@@ -966,7 +966,11 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </ul>
 </li>
 <li><a href="#_rest_api_for_seed_packs">24.18. REST API for seed packs</a></li>
-<li><a href="#_using_morphiaseedrepository_morphia_backed_seeding">24.19. Using MorphiaSeedRepository (Morphia-backed seeding)</a></li>
+<li><a href="#_using_morphiaseedrepository_morphia_backed_seeding">24.19. Using MorphiaSeedRepository (Morphia-backed seeding)</a>
+<ul class="sectlevel3">
+<li><a href="#_what_the_integration_test_verifies">24.19.1. What the integration test verifies</a></li>
+</ul>
+</li>
 <li><a href="#_dataset_urls_and_routing_file_and_s3">24.20. Dataset URLs and routing (file:// and s3://)</a></li>
 <li><a href="#_s3_seed_source_optional_module">24.21. S3 Seed Source (optional module)</a>
 <ul class="sectlevel3">
@@ -7432,7 +7436,25 @@ Each member stores only the selected string in <code>projectRole</code>. These l
 Selecting one grants no access rights.</p>
 </div>
 <div class="sect4">
-<h5 id="_define_the_list_once">Define the list once</h5>
+<h5 id="_choose_how_to_define_the_list">Choose how to define the list</h5>
+<div class="ulist">
+<ul>
+<li>
+<p>For a list managed through the API, create it once with the POST below.</p>
+</li>
+<li>
+<p>For a baseline installed during provisioning, follow <a href="./user-guide/seed-packs.html#seed-code-list">Seed a shared dropdown</a>.
+The pack uses <a href="./user-guide/seed-packs.html#_using_morphiaseedrepository_morphia_backed_seeding">Morphia-backed seeding</a> to create the same <code>projects:roles</code> record.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Choose one source for changes. Both forms use the same lookup regardless of how the list was created.
+For the manifest fields, see <a href="./user-guide/seed-packs.html#_manifest_quick_reference">Manifest quick reference</a>.</p>
+</div>
+</div>
+<div class="sect4">
+<h5 id="_create_the_list_through_the_api">Create the list through the API</h5>
 <div class="paragraph">
 <p>With permission to create code lists, send this JSON body to <code>POST /integration/codelists</code>.
 Omit <code>id</code> and <code>dataDomain</code> when creating the record.</p>
@@ -7542,9 +7564,15 @@ keep the existing role and prevent submission until the choices load.</p>
 <div class="sect4">
 <h5 id="_change_the_choices_in_one_place">Change the choices in one place</h5>
 <div class="paragraph">
-<p>Read the full <code>projects:roles</code> record, append <code>"Observer"</code> to <code>values</code>, and POST the full record back to
-<code>/integration/codelists</code>. Preserve <code>id</code>, <code>refName</code>, <code>dataDomain</code>, <code>version</code>, <code>auditInfo</code>, and the other returned fields.
-Reopen both screens and verify that <strong>Observer</strong> appears in each dropdown and the existing <strong>Reviewer</strong> selection is unchanged.
+<p>For a seed-managed list, append <code>"Observer"</code> to the <code>values</code> array in <code>datasets/codeList.ndjson</code>,
+increment the pack version and apply the updated pack. A later upsert can overwrite manual edits.</p>
+</div>
+<div class="paragraph">
+<p>For an API-managed list, read the full <code>projects:roles</code> record, append <code>"Observer"</code> to <code>values</code>, and POST the full record back to
+<code>/integration/codelists</code>. Preserve <code>id</code>, <code>refName</code>, <code>dataDomain</code>, <code>version</code>, <code>auditInfo</code>, and the other returned fields.</p>
+</div>
+<div class="paragraph">
+<p>Reopen both screens and verify that <strong>Observer</strong> appears in each dropdown and the existing <strong>Reviewer</strong> selection is unchanged.
 Before renaming or removing a choice, decide how to handle members that already store that string.
 Changing the list does not rewrite those records.</p>
 </div>
@@ -19423,6 +19451,10 @@ unchanged datasets are skipped on later runs.</p>
 </div>
 <div class="sect2">
 <h3 id="_manifest_quick_reference">24.5. Manifest quick reference</h3>
+<div class="paragraph">
+<p>For a dropdown, seed one <code>CodeList</code> per category and key. Each record contains all the choices in <code>values</code>.
+See <a href="#seed-code-list">the complete manifest and NDJSON</a> and <a href="./user-guide/rest-crud.html#code-lists">Code lists for shared dropdowns</a>.</p>
+</div>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">seedPack</span>: <span class="string"><span class="content">logistics-core</span></span>
@@ -19431,23 +19463,13 @@ unchanged datasets are skipped on later runs.</p>
   - <span class="string"><span class="content">accounting-base@^1.1</span></span>
 
 <span class="key">datasets</span>:
-  - <span class="string"><span class="content">collection: codeLists</span></span>
-    <span class="key">file</span>: <span class="string"><span class="content">datasets/codelists.ndjson</span></span>
-    <span class="key">naturalKey</span>: <span class="string"><span class="content">[codeListName, code]</span></span>
+  - <span class="string"><span class="content">collection: CodeList</span></span>
+    <span class="key">modelClass</span>: <span class="string"><span class="content">com.e2eq.framework.model.persistent.base.CodeList</span></span>
+    <span class="key">file</span>: <span class="string"><span class="content">datasets/codeList.ndjson</span></span>
+    <span class="key">naturalKey</span>: <span class="string"><span class="content">[category, key]</span></span>
     <span class="key">upsert</span>: <span class="string"><span class="content">true</span></span>
-    <span class="key">requiredIndexes</span>:
-      - <span class="string"><span class="content">name: uk_codeLists_name_code</span></span>
-        <span class="key">unique</span>: <span class="string"><span class="content">true</span></span>
-        <span class="key">keys</span>:
-          <span class="key">codeListName</span>: <span class="string"><span class="content">1</span></span>
-          <span class="key">code</span>: <span class="string"><span class="content">1</span></span>
     <span class="key">transforms</span>:
       - <span class="string"><span class="content">type: tenantSubstitution</span></span>
-        <span class="key">config</span>:
-          <span class="key">tenantField</span>: <span class="string"><span class="content">tenantId</span></span>
-          <span class="key">orgField</span>: <span class="string"><span class="content">orgRefName</span></span>
-          <span class="key">ownerField</span>: <span class="string"><span class="content">ownerId</span></span>
-          <span class="key">realmField</span>: <span class="string"><span class="content">realmId</span></span>
 
 <span class="key">archetypes</span>:
   - <span class="string"><span class="content">name: FulfillmentPlus</span></span>
@@ -19511,9 +19533,13 @@ unchanged datasets are skipped on later runs.</p>
     - <span class="string"><span class="content">acme-staging-com</span></span>
 
 <span class="key">datasets</span>:
-  - <span class="string"><span class="content">collection: codeLists</span></span>
+  - <span class="string"><span class="content">collection: CodeList</span></span>
+    <span class="key">modelClass</span>: <span class="string"><span class="content">com.e2eq.framework.model.persistent.base.CodeList</span></span>
     <span class="key">file</span>: <span class="string"><span class="content">datasets/acme-codes.ndjson</span></span>
-    <span class="key">naturalKey</span>: <span class="string"><span class="content">[code]</span></span></code></pre>
+    <span class="key">naturalKey</span>: <span class="string"><span class="content">[category, key]</span></span>
+    <span class="key">upsert</span>: <span class="string"><span class="content">true</span></span>
+    <span class="key">transforms</span>:
+      - <span class="string"><span class="content">type: tenantSubstitution</span></span></code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -19562,11 +19588,15 @@ unchanged datasets are skipped on later runs.</p>
 </div>
 <div class="sect2">
 <h3 id="_programmatic_usage">24.7. Programmatic usage</h3>
+<div class="paragraph">
+<p>For model-backed datasets, supply the CDI-injected <code>MorphiaSeedRepository</code> as <code>morphiaSeedRepository</code>.
+The examples below use a file source rooted at <code>seed-packs/</code>.</p>
+</div>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="java">SeedLoader loader = SeedLoader.builder()
         .addSeedSource(<span class="keyword">new</span> FileSeedSource(<span class="string"><span class="delimiter">&quot;</span><span class="content">local</span><span class="delimiter">&quot;</span></span>, Paths.get(<span class="string"><span class="delimiter">&quot;</span><span class="content">seed-packs</span><span class="delimiter">&quot;</span></span>)))
-        .seedRepository(<span class="keyword">new</span> MongoSeedRepository(mongoClient))
+        .seedRepository(morphiaSeedRepository)
         .seedRegistry(<span class="keyword">new</span> MongoSeedRegistry(mongoClient))
         .build();
 
@@ -19760,49 +19790,52 @@ which archetype(s) to apply based on SKU.</p>
 <div class="sect2">
 <h3 id="_explicit_examples">24.12. Explicit examples</h3>
 <div class="sect3">
-<h4 id="_example_1_minimal_manifest_and_ndjson">24.12.1. Example 1: Minimal manifest and NDJSON</h4>
+<h4 id="seed-code-list">24.12.1. Example 1: Seed a shared dropdown</h4>
+<div id="_example_1_minimal_manifest_and_ndjson" class="paragraph">
+<p>This pack creates the <code>projects:roles</code> list used by the Add and Edit forms in <a href="./user-guide/rest-crud.html#code-lists">Code lists for shared dropdowns</a>.
+Use this pack instead of creating the same list with POST. The two files below form a complete pack.</p>
+</div>
 <div class="listingblock">
+<div class="title"><code>seed-packs/project-defaults/manifest.yaml</code></div>
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">seedPack</span>: <span class="string"><span class="content">demo-seed</span></span>
+<pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">seedPack</span>: <span class="string"><span class="content">project-defaults</span></span>
 <span class="key">version</span>: <span class="string"><span class="content">1.0.0</span></span>
-
 <span class="key">datasets</span>:
-  - <span class="string"><span class="content">collection: codeLists</span></span>
-    <span class="key">file</span>: <span class="string"><span class="content">datasets/codeLists.ndjson</span></span>
-    <span class="key">naturalKey</span>: <span class="string"><span class="content">[ code ]</span></span>
+  - <span class="string"><span class="content">collection: CodeList</span></span>
+    <span class="key">modelClass</span>: <span class="string"><span class="content">com.e2eq.framework.model.persistent.base.CodeList</span></span>
+    <span class="key">file</span>: <span class="string"><span class="content">datasets/codeList.ndjson</span></span>
+    <span class="key">naturalKey</span>: <span class="string"><span class="content">[category, key]</span></span>
     <span class="key">upsert</span>: <span class="string"><span class="content">true</span></span>
-    <span class="key">requiredIndexes</span>:
-      - <span class="string"><span class="content">name: uk_codeLists_code</span></span>
-        <span class="key">unique</span>: <span class="string"><span class="content">true</span></span>
-        <span class="key">keys</span>:
-          <span class="key">code</span>: <span class="string"><span class="content">1</span></span>
     <span class="key">transforms</span>:
-      - <span class="string"><span class="content">type: tenantSubstitution</span></span>
-        <span class="key">config</span>:
-          <span class="key">tenantField</span>: <span class="string"><span class="content">tenantId</span></span>
-          <span class="key">orgField</span>: <span class="string"><span class="content">orgRefName</span></span>
-          <span class="key">accountField</span>: <span class="string"><span class="content">accountId</span></span>
-          <span class="key">ownerField</span>: <span class="string"><span class="content">ownerId</span></span>
-          <span class="key">realmField</span>: <span class="string"><span class="content">realmId</span></span></code></pre>
+      - <span class="string"><span class="content">type: tenantSubstitution</span></span></code></pre>
+</div>
+</div>
+<div class="listingblock">
+<div class="title"><code>seed-packs/project-defaults/datasets/codeList.ndjson</code></div>
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="json">{<span class="key"><span class="delimiter">&quot;</span><span class="content">category</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">projects</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">key</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">roles</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">description</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">Project member roles</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">valueType</span><span class="delimiter">&quot;</span></span>:<span class="string"><span class="delimiter">&quot;</span><span class="content">STRING</span><span class="delimiter">&quot;</span></span>,<span class="key"><span class="delimiter">&quot;</span><span class="content">values</span><span class="delimiter">&quot;</span></span>:[<span class="string"><span class="delimiter">&quot;</span><span class="content">Coordinator</span><span class="delimiter">&quot;</span></span>,<span class="string"><span class="delimiter">&quot;</span><span class="content">Contributor</span><span class="delimiter">&quot;</span></span>,<span class="string"><span class="delimiter">&quot;</span><span class="content">Reviewer</span><span class="delimiter">&quot;</span></span>]}</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>Example NDJSON (datasets/codeLists.ndjson):</p>
+<p>Keep each list on one line. A second dropdown needs a second record with a different category or key.
+The model derives <code>refName</code> as <code>projects:roles</code>. The <code>tenantSubstitution</code> transform supplies domain fields
+from the seed context. See <a href="#_using_morphiaseedrepository_morphia_backed_seeding">Morphia-backed seeding</a> for repository setup.</p>
 </div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="json">{<span class="key"><span class="delimiter">&quot;</span><span class="content">code</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">NEW</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">label</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">New</span><span class="delimiter">&quot;</span></span>}
-{<span class="key"><span class="delimiter">&quot;</span><span class="content">code</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">CLOSED</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">label</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">Closed</span><span class="delimiter">&quot;</span></span>}</code></pre>
-</div>
+<div class="paragraph">
+<p>The natural key matches the whole list. Use this pair only once per realm for a shared dropdown.
+The model&#8217;s unique index also includes <code>dataDomain</code>, but the lookup endpoint only takes category and key.</p>
 </div>
 </div>
 <div class="sect3">
 <h4 id="_example_2_applying_packs_in_code">24.12.2. Example 2: Applying packs in code</h4>
+<div class="paragraph">
+<p>Use the injected <code>MorphiaSeedRepository</code> and a seed context for the target realm.</p>
+</div>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="java">SeedLoader loader = SeedLoader.builder()
         .addSeedSource(<span class="keyword">new</span> FileSeedSource(<span class="string"><span class="delimiter">&quot;</span><span class="content">local</span><span class="delimiter">&quot;</span></span>, Paths.get(<span class="string"><span class="delimiter">&quot;</span><span class="content">seed-packs</span><span class="delimiter">&quot;</span></span>)))
-        .seedRepository(<span class="keyword">new</span> MongoSeedRepository(mongoClient))
+        .seedRepository(morphiaSeedRepository)
         .seedRegistry(<span class="keyword">new</span> MongoSeedRegistry(mongoClient))
         .build();
 
@@ -19814,10 +19847,13 @@ SeedContext ctx = SeedContext.builder(<span class="string"><span class="delimite
         .build();
 
 loader.apply(<span class="predefined-type">List</span>.of(
-        SeedPackRef.of(<span class="string"><span class="delimiter">&quot;</span><span class="content">demo-seed</span><span class="delimiter">&quot;</span></span>),
-        SeedPackRef.range(<span class="string"><span class="delimiter">&quot;</span><span class="content">logistics-core</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">^1.4</span><span class="delimiter">&quot;</span></span>)
+        SeedPackRef.of(<span class="string"><span class="delimiter">&quot;</span><span class="content">project-defaults</span><span class="delimiter">&quot;</span></span>)
 ), ctx);</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>After applying the pack, call <code>GET /integration/codelists/findByCategoryAndKey?category=projects&amp;key=roles</code>
+in that realm. Check that <code>values</code> contains all three roles in the order shown above.</p>
 </div>
 </div>
 <div class="sect3">
@@ -20053,18 +20089,13 @@ realmRepo.save(realm);</code></pre>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">datasets</span>:
-  - <span class="string"><span class="content">collection: codeLists</span></span>
-    <span class="key">file</span>: <span class="string"><span class="content">datasets/codeLists.ndjson</span></span>
-    <span class="key">naturalKey</span>: <span class="string"><span class="content">[ codeListName, code ]</span></span>
+  - <span class="string"><span class="content">collection: CodeList</span></span>
+    <span class="key">modelClass</span>: <span class="string"><span class="content">com.e2eq.framework.model.persistent.base.CodeList</span></span>
+    <span class="key">file</span>: <span class="string"><span class="content">datasets/codeList.ndjson</span></span>
+    <span class="key">naturalKey</span>: <span class="string"><span class="content">[category, key]</span></span>
     <span class="key">upsert</span>: <span class="string"><span class="content">true</span></span>
     <span class="key">transforms</span>:
       - <span class="string"><span class="content">type: tenantSubstitution</span></span>
-        <span class="key">config</span>:
-          <span class="key">tenantField</span>: <span class="string"><span class="content">tenantId</span></span>
-          <span class="key">orgField</span>: <span class="string"><span class="content">orgRefName</span></span>
-          <span class="key">ownerField</span>: <span class="string"><span class="content">ownerId</span></span>
-          <span class="key">accountField</span>: <span class="string"><span class="content">accountNum</span></span>
-          <span class="key">realmField</span>: <span class="string"><span class="content">realmId</span></span>
       <span class="comment"># Additional transforms can be added here and will execute in order</span></code></pre>
 </div>
 </div>
@@ -20177,16 +20208,16 @@ Manifest snippet:</p>
       <span class="key">tenantField</span>: <span class="string"><span class="content">tenantId</span></span>
       <span class="key">orgField</span>: <span class="string"><span class="content">orgRefName</span></span>
       <span class="key">ownerField</span>: <span class="string"><span class="content">ownerId</span></span>
-      <span class="key">accountField</span>: <span class="string"><span class="content">accountId</span></span>
+      <span class="key">accountField</span>: <span class="string"><span class="content">accountNum</span></span>
       <span class="key">realmField</span>: <span class="string"><span class="content">realmId</span></span></code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>Why: keep codeLists.ndjson portable across tenants; provisioning injects the right IDs based on SeedContext.</p>
+<p>Why: keep codeList.ndjson portable across tenants; provisioning injects the right IDs based on SeedContext.</p>
 </div>
 <div class="paragraph">
 <p>2) Deterministic _id from natural key (custom)
-- Goal: ensure stable MongoDB _id across re-applies and environments, derived from codeListName+code
+- Goal: ensure stable MongoDB _id across re-applies and environments, derived from a warehouse and SKU in an inventory dataset
 - Approach: implement a custom transform that computes a SHA-1/MD5 hash (or any deterministic function) and sets _id</p>
 </div>
 <div class="paragraph">
@@ -20211,7 +20242,7 @@ Manifest snippet:</p>
   - <span class="string"><span class="content">type: tenantSubstitution</span></span>
   - <span class="string"><span class="content">type: deterministicId</span></span>
     <span class="key">config</span>:
-      <span class="key">sourceFields</span>: <span class="string"><span class="content">[ codeListName, code ]</span></span>
+      <span class="key">sourceFields</span>: <span class="string"><span class="content">[ warehouse, sku ]</span></span>
       <span class="key">targetField</span>: <span class="string"><span class="content">_id</span></span>
       <span class="key">algorithm</span>: <span class="string"><span class="content">sha1</span></span></code></pre>
 </div>
@@ -20359,9 +20390,9 @@ Manifest snippet:</p>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">datasets</span>:
-  - <span class="string"><span class="content">collection: codeLists</span></span>
-    <span class="key">file</span>: <span class="string"><span class="content">datasets/codeLists.ndjson</span></span>
-    <span class="key">naturalKey</span>: <span class="string"><span class="content">[ code ]</span></span>
+  - <span class="string"><span class="content">collection: orders</span></span>
+    <span class="key">file</span>: <span class="string"><span class="content">datasets/orders.ndjson</span></span>
+    <span class="key">naturalKey</span>: <span class="string"><span class="content">[ orderNumber ]</span></span>
     <span class="key">upsert</span>: <span class="string"><span class="content">true</span></span>
     <span class="key">transforms</span>:
       - <span class="string"><span class="content">type: dropIf</span></span>
@@ -20699,14 +20730,19 @@ The framework provides only the SPI interface. Applications must implement their
 <div class="sect2">
 <h3 id="_test_walkthrough_seedloaderintegrationtest">24.16. Test walkthrough: SeedLoaderIntegrationTest</h3>
 <div class="paragraph">
-<p>The <code>SeedLoaderIntegrationTest</code> demonstrates end-to-end seeding using the demo seed pack at <code>src/main/resources/seed-packs/demo-seed</code>.</p>
+<p>The <code>SeedLoaderIntegrationTest</code> demonstrates end-to-end seeding using the demo seed pack at <code>quantum-framework/src/test/resources/seed-packs/demo-seed</code>.</p>
+</div>
+<div class="paragraph">
+<p>This raw Mongo fixture stores one document per shipment status in <code>codeLists-demo</code>, keyed by
+<code>codeListName</code> and <code>code</code> with a separate <code>label</code>. It tests the generic loader.
+For the framework dropdown API, use <a href="#seed-code-list">the model-backed example</a>.</p>
 </div>
 <div class="paragraph">
 <p>What the test does:
 - Creates a <code>SeedLoader</code> backed by <code>FileSeedSource</code>, <code>MongoSeedRepository</code>, and <code>MongoSeedRegistry</code>.
 - Builds a <code>SeedContext</code> populated with tenant/realm details to exercise the <code>tenantSubstitution</code> transform.
 - Applies the pack reference <code>SeedPackRef.of("demo-seed")</code>, which resolves the latest version of that pack (1.0.0 in tests).
-- Asserts that 2 records were inserted into the <code>codeLists</code> collection and that the <code>tenantSubstitution</code> fields were populated from the context.
+- Asserts that 2 records were inserted into the <code>codeLists-demo</code> collection and that the <code>tenantSubstitution</code> fields were populated from the context.
 - Verifies an entry was written to <code>_seed_registry</code> with the dataset checksum and <code>records: 2</code>.
 - Re-applies the same pack and asserts the record count remains 2, demonstrating idempotency (thanks to upsert + registry checksum).</p>
 </div>
@@ -20756,10 +20792,13 @@ The framework provides only the SPI interface. Applications must implement their
   - <span class="string"><span class="content">accounting-base@^1.1</span></span>
 
 <span class="key">datasets</span>:
-  - <span class="string"><span class="content">collection: codeLists</span></span>
-    <span class="key">file</span>: <span class="string"><span class="content">datasets/codelists.ndjson</span></span>
-    <span class="key">naturalKey</span>: <span class="string"><span class="content">[ codeListName, code ]</span></span>
+  - <span class="string"><span class="content">collection: CodeList</span></span>
+    <span class="key">modelClass</span>: <span class="string"><span class="content">com.e2eq.framework.model.persistent.base.CodeList</span></span>
+    <span class="key">file</span>: <span class="string"><span class="content">datasets/codeList.ndjson</span></span>
+    <span class="key">naturalKey</span>: <span class="string"><span class="content">[category, key]</span></span>
     <span class="key">upsert</span>: <span class="string"><span class="content">true</span></span>
+    <span class="key">transforms</span>:
+      - <span class="string"><span class="content">type: tenantSubstitution</span></span>
 
 <span class="key">archetypes</span>:
   - <span class="string"><span class="content">name: FulfillmentPlus</span></span>
@@ -20775,7 +20814,7 @@ The framework provides only the SPI interface. Applications must implement their
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="java">SeedLoader loader = SeedLoader.builder()
         .addSeedSource(<span class="keyword">new</span> FileSeedSource(<span class="string"><span class="delimiter">&quot;</span><span class="content">local</span><span class="delimiter">&quot;</span></span>, Paths.get(<span class="string"><span class="delimiter">&quot;</span><span class="content">seed-packs</span><span class="delimiter">&quot;</span></span>)))
-        .seedRepository(<span class="keyword">new</span> MongoSeedRepository(mongoClient))
+        .seedRepository(morphiaSeedRepository)
         .seedRegistry(<span class="keyword">new</span> MongoSeedRegistry(mongoClient))
         .build();
 
@@ -20934,11 +20973,11 @@ consumers should omit that module. The endpoint-free runtime lives in
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="json">[
   {
-    <span class="key"><span class="delimiter">&quot;</span><span class="content">seedId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">demo-seed@1.0.0</span><span class="delimiter">&quot;</span></span>,
-    <span class="key"><span class="delimiter">&quot;</span><span class="content">seedPack</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">demo-seed</span><span class="delimiter">&quot;</span></span>,
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">seedId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">project-defaults@1.0.0</span><span class="delimiter">&quot;</span></span>,
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">seedPack</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">project-defaults</span><span class="delimiter">&quot;</span></span>,
     <span class="key"><span class="delimiter">&quot;</span><span class="content">version</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">1.0.0</span><span class="delimiter">&quot;</span></span>,
     <span class="key"><span class="delimiter">&quot;</span><span class="content">datasets</span><span class="delimiter">&quot;</span></span>: [
-      {<span class="key"><span class="delimiter">&quot;</span><span class="content">collection</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">codeLists</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">file</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">datasets/codelists.ndjson</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">checksum</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">...</span><span class="delimiter">&quot;</span></span>}
+      {<span class="key"><span class="delimiter">&quot;</span><span class="content">collection</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">CodeList</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">file</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">datasets/codeList.ndjson</span><span class="delimiter">&quot;</span></span>, <span class="key"><span class="delimiter">&quot;</span><span class="content">checksum</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">...</span><span class="delimiter">&quot;</span></span>}
     ]
   }
 ]</code></pre>
@@ -20959,7 +20998,7 @@ consumers should omit that module. The endpoint-free runtime lives in
 <p>Response example:</p>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="json">{<span class="key"><span class="delimiter">&quot;</span><span class="content">applied</span><span class="delimiter">&quot;</span></span>:[<span class="string"><span class="delimiter">&quot;</span><span class="content">demo-seed</span><span class="delimiter">&quot;</span></span>]}</code></pre>
+<pre class="CodeRay highlight"><code data-lang="json">{<span class="key"><span class="delimiter">&quot;</span><span class="content">applied</span><span class="delimiter">&quot;</span></span>:[<span class="string"><span class="delimiter">&quot;</span><span class="content">project-defaults</span><span class="delimiter">&quot;</span></span>]}</code></pre>
 </div>
 </div>
 </li>
@@ -20973,7 +21012,7 @@ consumers should omit that module. The endpoint-free runtime lives in
 <p>Response example:</p>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="json">{<span class="key"><span class="delimiter">&quot;</span><span class="content">applied</span><span class="delimiter">&quot;</span></span>:[<span class="string"><span class="delimiter">&quot;</span><span class="content">demo-seed</span><span class="delimiter">&quot;</span></span>]}</code></pre>
+<pre class="CodeRay highlight"><code data-lang="json">{<span class="key"><span class="delimiter">&quot;</span><span class="content">applied</span><span class="delimiter">&quot;</span></span>:[<span class="string"><span class="delimiter">&quot;</span><span class="content">project-defaults</span><span class="delimiter">&quot;</span></span>]}</code></pre>
 </div>
 </div>
 </li>
@@ -21022,69 +21061,37 @@ consumers should omit that module. The endpoint-free runtime lives in
 <div class="sect2">
 <h3 id="_using_morphiaseedrepository_morphia_backed_seeding">24.19. Using MorphiaSeedRepository (Morphia-backed seeding)</h3>
 <div class="paragraph">
-<p>Note about collection vs modelClass:
-- You can now omit collection in a dataset when you specify modelClass. The framework will derive the collection name from the Morphia mapping of the model class.
-- Derivation rules: if the model class has @Entity with a non-empty value, that value is used as the collection name; otherwise the simple Java class name is used.
-- This derived name is used consistently for logging, in the _seed_registry entries, and for the Mongo fallback path.
-- Backwards compatibility: specifying collection is still supported, and will override the derived name.</p>
+<p>Use <code>MorphiaSeedRepository</code> with a dataset&#8217;s <code>modelClass</code> to save framework entities through their mapped repositories.
+For a complete <code>CodeList</code> pack, see <a href="#seed-code-list">Seed a shared dropdown</a>. For the REST lookup and Vue forms,
+see <a href="./user-guide/rest-crud.html#code-lists">Code lists for shared dropdowns</a>.</p>
 </div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>modelClass</code> selects the mapped model. For <code>com.e2eq.framework.model.persistent.base.CodeList</code>, the repository is <code>CodeListRepo</code>.</p>
+</li>
+<li>
+<p><code>collection</code> identifies the dataset in the seed registry. If omitted, the loader can derive it from the entity mapping.
+The example specifies <code>CodeList</code> explicitly.</p>
+</li>
+<li>
+<p><code>tenantSubstitution</code> fills <code>dataDomain</code> from the seed context. The repository adapts the record before mapping and saving it.</p>
+</li>
+<li>
+<p>With <code>upsert: true</code>, a changed dataset can update a matching record. Unchanged datasets are skipped by checksum.
+A save failure from a resolved repository propagates to the caller. The generic Mongo path is for datasets without a resolved repository.</p>
+</li>
+</ul>
+</div>
+<div class="sect3">
+<h4 id="_what_the_integration_test_verifies">24.19.1. What the integration test verifies</h4>
 <div class="paragraph">
-<p>In addition to the default Mongo-based persistence, you can instruct the seeding pipeline to persist
-a dataset via a Morphia repository mapped to a concrete UnversionedBaseModel. This enables:
-- Automatic class discriminator fields (for example, Morphia’s _t) and proper collection mapping.
-- Population of framework-managed fields (dataDomain, audit info, etc.) by the repository layer.
-- Consistent security filtering and validations applied by Morphia repos in normal runtime.</p>
+<p><code>MorphiaSeedRepositoryIntegrationTest.appliesSeedPackViaMorphiaRepo</code> loads the <code>morphia-demo</code> fixture
+from <code>quantum-framework/src/test/resources/seed-fixtures/morphia-demo</code>.
+Its <code>datasets/codeList.ndjson</code> contains two separate lists, <code>COLORS:RED</code> and <code>STATUS:NEW</code>, each with a single value.
+The test checks the stored documents and the registry count of two. By contrast, the project roles example
+stores three choices in one document.</p>
 </div>
-<div class="paragraph">
-<p>How to enable Morphia for a dataset:
-- Add modelClass to the dataset in manifest.yaml with the fully-qualified class name that extends UnversionedBaseModel.
-- Keep naturalKey and transforms as usual. The loader will still compute checksums and idempotently upsert.</p>
-</div>
-<div class="paragraph">
-<p>Example manifest snippet:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">seedPack</span>: <span class="string"><span class="content">morphia-demo</span></span>
-<span class="key">version</span>: <span class="string"><span class="content">1.0.0</span></span>
-
-<span class="key">datasets</span>:
-  - <span class="string"><span class="content">collection: CodeList</span></span>
-    <span class="key">file</span>: <span class="string"><span class="content">datasets/codeList.ndjson</span></span>
-    <span class="key">naturalKey</span>: <span class="string"><span class="content">[category, key]</span></span>
-    <span class="key">upsert</span>: <span class="string"><span class="content">true</span></span>
-    <span class="key">modelClass</span>: <span class="string"><span class="content">com.e2eq.framework.model.persistent.base.CodeList</span></span>
-    <span class="key">transforms</span>:
-      - <span class="string"><span class="content">type: tenantSubstitution</span></span>
-        <span class="key">config</span>:
-          <span class="key">tenantField</span>: <span class="string"><span class="content">tenantId</span></span>
-          <span class="key">orgField</span>: <span class="string"><span class="content">orgRefName</span></span>
-          <span class="key">ownerField</span>: <span class="string"><span class="content">ownerId</span></span>
-          <span class="key">accountField</span>: <span class="string"><span class="content">accountNum</span></span>
-          <span class="key">realmField</span>: <span class="string"><span class="content">realmId</span></span></code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Walkthrough (based on the integration test MorphiaSeedRepositoryIntegrationTest):
-- The test builds a SeedLoader with MorphiaSeedRepository and MongoSeedRegistry pointing at src/test/resources/seed-packs.
-- A SeedContext is created for a test realm. For repository-layer behavior (dataDomain, permissions), a minimal SecurityContext is also established in the test.
-- The loader applies SeedPackRef.of("morphia-demo"), which reads datasets/codeList.ndjson with two CodeList records.
-- The dataset declares modelClass, so MorphiaSeedRepository resolves the CodeList MorphiaRepo and attempts to save via Morphia.
-- If Morphia permission rules are not yet configured for the realm, MorphiaSeedRepository automatically falls back to a direct Mongo write, ensuring seeds still apply predictably but without Morphia-only fields.
-- The test then asserts that two documents exist in the CodeList collection and that _seed_registry has a matching history entry for the dataset checksum with records: 2.</p>
-</div>
-<div class="paragraph">
-<p>Key behaviors and edge cases:
-- Indexes: When modelClass is present, ensureIndexes relies on Morphia mapping to enforce annotated indexes for the model. Any requiredIndexes declared in the manifest are still respected by the Mongo fallback.
-- Transforms: tenantSubstitution adds tenant context fields. When saving via Morphia, the repository adapts top-level tenant fields into dataDomain.* automatically for common models, and removes transient fields like realmId before mapping.
-- Permissions: If repository permissions prevent writes (for example, missing policies in a brand-new realm), MorphiaSeedRepository will log a warning and fall back to Mongo so seeding is not blocked. As you evolve policies, the Morphia path will be taken automatically on future runs.
-- Idempotency: Upsert semantics still honor naturalKey for both Morphia and Mongo paths, and _seed_registry records checksums so unchanged datasets are skipped.</p>
-</div>
-<div class="paragraph">
-<p>See also:
-- Test source: quantum-framework/src/test/java/com/e2eq/framework/service/seed/MorphiaSeedRepositoryIntegrationTest.java
-- Manifest and dataset: quantum-framework/src/test/resources/seed-packs/morphia-demo
-- Admin APIs: /admin/seeds to list pending, apply packs, and inspect history per realm.</p>
 </div>
 </div>
 <div class="sect2">
@@ -30152,7 +30159,7 @@ coarse-gate exclusions and rollout verification requirements.</p>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-27 15:49:25 UTC
+Last updated 2026-12-27 17:22:56 UTC
 </div>
 </div>
 </body>
