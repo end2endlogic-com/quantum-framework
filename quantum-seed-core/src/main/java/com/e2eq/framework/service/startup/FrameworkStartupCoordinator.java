@@ -50,6 +50,9 @@ public class FrameworkStartupCoordinator {
     @Inject
     Instance<FrameworkStartupHook> hooks;
 
+    @Inject
+    Instance<com.e2eq.framework.system.realm.RealmApplicationGuard> realmApplicationGuard;
+
     void onStart(@Observes StartupEvent event) {
         boolean embedded = quantumModeConfig.isEmbedded();
         if (!embedded) {
@@ -65,6 +68,17 @@ public class FrameworkStartupCoordinator {
             Log.info("FrameworkStartupCoordinator: no startup hooks registered (migrations and seeds only)");
         }
 
+        // Configured with another application's realm: nothing there is touched (the guard logs why and refuses
+        // the API). Not migrations or seeds, not the hooks (baseline identity, bootstrap packs, realm setup), and
+        // not the pending-seeds report either: it opens the realm's datastore, which applies this application's
+        // indexes and validations to it.
+        boolean foreignRealm = realmApplicationGuard != null && realmApplicationGuard.isResolvable()
+            && realmApplicationGuard.get().refuses();
+        if (foreignRealm) {
+            Log.errorf("FrameworkStartupCoordinator: skipping startup migrations, seeds, hooks and the pending-seeds report: %s",
+                realmApplicationGuard.get().verdict().message());
+            return;
+        }
         migrationService.initializeStartupRealms(embedded);
         ordered.forEach(hook -> hook.afterMigration(embedded));
         seedStartupRunner.onStart();
