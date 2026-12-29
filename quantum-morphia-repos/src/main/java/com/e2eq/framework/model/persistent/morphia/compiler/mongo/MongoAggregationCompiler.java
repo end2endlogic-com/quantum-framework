@@ -250,6 +250,351 @@ public class MongoAggregationCompiler {
         return toMatch(filter);
     }
 
+    // ========================================================================
+    // GOVERNED GROUP-BY / METRIC ROLLUP COMPILER
+    // ========================================================================
+
+    public enum AggregateOp {
+        COUNT, COUNT_DISTINCT, SUM, AVG, MIN, MAX
+    }
+
+    public enum HavingOp {
+        EQ, NE, GT, GTE, LT, LTE
+    }
+
+    public static record GroupDimension(String field, String alias) {}
+
+    public static record MeasureSpec(String alias, AggregateOp op, String field) {}
+
+    public static record HavingSpec(String alias, HavingOp op, Object value) {}
+
+    public static record GroupSortField(String alias, boolean asc) {}
+
+    public static record GroupAggregateSpec(
+            Filter rootFilter,
+            List<GroupDimension> groupBy,
+            List<MeasureSpec> measures,
+            List<HavingSpec> having,
+            List<GroupSortField> sort,
+            Integer limit,
+            Integer skip) {}
+
+    private static final Pattern SAFE_FIELD_PATH =
+            Pattern.compile("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*");
+    private static final Pattern SAFE_SIMPLE_ALIAS =
+            Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+    private static final java.util.Set<String> FORBIDDEN_SEGMENTS =
+            java.util.Set.of("__proto__", "constructor", "prototype");
+
+    public static final int MAX_GROUP_BY = 10;
+    public static final int MAX_MEASURES = 20;
+    public static final int MAX_HAVING = 20;
+
+    public static void requireSafeFieldPath(String path, String label) {
+        if (path == null || path.isBlank() || !SAFE_FIELD_PATH.matcher(path).matches()) {
+            throw new IllegalArgumentException("Invalid or unsafe " + label + " path: '" + path + "'");
+        }
+        for (String seg : path.split("\\.")) {
+            if (FORBIDDEN_SEGMENTS.contains(seg)) {
+                throw new IllegalArgumentException("Forbidden identifier segment in " + label + ": '" + path + "'");
+            }
+        }
+    }
+
+    public static void requireSafeOutputAlias(String alias, String label) {
+        if (alias == null || alias.isBlank()) {
+            throw new IllegalArgumentException("Missing " + label + " alias");
+        }
+        if (alias.startsWith("__")) {
+            throw new IllegalArgumentException("Reserved prefix '__' in " + label + " alias: '" + alias + "'");
+        }
+        // Allow dotted output alias only when every segment is safe (for pass-through groupBy paths)
+        if (!SAFE_FIELD_PATH.matcher(alias).matches()) {
+            throw new IllegalArgumentException("Invalid or unsafe " + label + " alias: '" + alias + "'");
+        }
+        for (String seg : alias.split("\\.")) {
+            if (FORBIDDEN_SEGMENTS.contains(seg)) {
+                throw new IllegalArgumentException("Forbidden identifier segment in " + label + ": '" + alias + "'");
+            }
+        }
+    }
+
+    /**
+     * Extracts all field paths referenced by a Morphia {@link Filter} (both raw property path and
+     * datastore-mapped BSON path when a datastore is bound) so callers can enforce field exclusions.
+     */
+    public java.util.Set<String> extractReferencedFields(Filter filter) {
+        java.util.Set<String> fields = new java.util.LinkedHashSet<>();
+        collectFields(filter, fields);
+        return fields;
+    }
+
+    private void collectFields(Filter filter, java.util.Set<String> out) {
+        if (filter == null) {
+            return;
+        }
+        if (filter instanceof LogicalFilter logical) {
+            for (Filter child : logical.filters()) {
+                collectFields(child, out);
+            }
+            return;
+        }
+        String raw = filter.getField();
+        if (raw != null && !raw.isBlank()) {
+            out.add(raw);
+        }
+        if (datastore != null) {
+            String mapped = filter.path(datastore.getMapper());
+            if (mapped != null && !mapped.isBlank()) {
+                out.add(mapped);
+            }
+        }
+    }
+
+    /**
+     * Compiles a governed {@code $match -> $group -> $project -> $match(having) -> $sort -> $skip -> $limit}
+     * pipeline. Dotted output aliases in {@code groupBy} are carried through internal flat stage keys
+     * {@code __out_gN} in Mongo stages and mapped back to their external alias via
+     * {@link #remapOutputAliases(List, GroupAggregateSpec)}.
+     */
+    public List<Bson> compileGroupAggregate(GroupAggregateSpec spec) {
+        if (spec == null) {
+            throw new IllegalArgumentException("GroupAggregateSpec is required");
+        }
+        List<GroupDimension> groups = spec.groupBy() == null ? List.of() : spec.groupBy();
+        List<MeasureSpec> measures = spec.measures() == null ? List.of() : spec.measures();
+        List<HavingSpec> havings = spec.having() == null ? List.of() : spec.having();
+        List<GroupSortField> sorts = spec.sort() == null ? List.of() : spec.sort();
+
+        if (groups.size() > MAX_GROUP_BY) {
+            throw new IllegalArgumentException("groupBy exceeds maximum of " + MAX_GROUP_BY + " dimensions");
+        }
+        if (measures.isEmpty() || measures.size() > MAX_MEASURES) {
+            throw new IllegalArgumentException("measures must contain between 1 and " + MAX_MEASURES + " entries");
+        }
+        if (havings.size() > MAX_HAVING) {
+            throw new IllegalArgumentException("having exceeds maximum of " + MAX_HAVING + " predicates");
+        }
+
+        // Map external alias -> internal Mongo post-$project key (identical unless external alias contains '.')
+        java.util.Map<String, String> aliasToStageKey = new java.util.LinkedHashMap<>();
+        java.util.Set<String> seenGroupFields = new java.util.HashSet<>();
+
+        for (int i = 0; i < groups.size(); i++) {
+            GroupDimension g = groups.get(i);
+            if (g == null) {
+                throw new IllegalArgumentException("groupBy entry cannot be null");
+            }
+            requireSafeFieldPath(g.field(), "groupBy");
+            String alias = (g.alias() == null || g.alias().isBlank()) ? g.field() : g.alias();
+            requireSafeOutputAlias(alias, "groupBy");
+            if (!seenGroupFields.add(g.field())) {
+                throw new IllegalArgumentException("Duplicate groupBy field: '" + g.field() + "'");
+            }
+            if (aliasToStageKey.containsKey(alias)) {
+                throw new IllegalArgumentException("Duplicate output alias: '" + alias + "'");
+            }
+            String stageKey = alias.contains(".") ? "__out_g" + i : alias;
+            aliasToStageKey.put(alias, stageKey);
+        }
+
+        for (MeasureSpec m : measures) {
+            if (m == null || m.op() == null) {
+                throw new IllegalArgumentException("Each measure requires an alias and op");
+            }
+            if (m.alias() == null || !SAFE_SIMPLE_ALIAS.matcher(m.alias()).matches()
+                    || m.alias().startsWith("__") || FORBIDDEN_SEGMENTS.contains(m.alias())) {
+                throw new IllegalArgumentException("Invalid or unsafe measure alias: '" + m.alias() + "'");
+            }
+            if (aliasToStageKey.containsKey(m.alias())) {
+                throw new IllegalArgumentException("Duplicate output alias: '" + m.alias() + "'");
+            }
+            if (m.op() == AggregateOp.COUNT) {
+                if (m.field() != null && !m.field().isBlank()) {
+                    requireSafeFieldPath(m.field(), "measure field");
+                }
+            } else {
+                if (m.field() == null || m.field().isBlank()) {
+                    throw new IllegalArgumentException("Measure '" + m.alias() + "' (" + m.op() + ") requires a field");
+                }
+                requireSafeFieldPath(m.field(), "measure field");
+            }
+            aliasToStageKey.put(m.alias(), m.alias());
+        }
+
+        List<Bson> pipeline = new ArrayList<>();
+
+        // 1) Pre-aggregation governed $match (user filter AND row security filter)
+        Document match = toMatch(spec.rootFilter());
+        if (match != null && !match.isEmpty()) {
+            pipeline.add(new Document("$match", match));
+        }
+
+        // 2) $group stage
+        Object groupId;
+        if (groups.isEmpty()) {
+            groupId = null;
+        } else {
+            Document idDoc = new Document();
+            for (int i = 0; i < groups.size(); i++) {
+                idDoc.append("__g" + i, "$" + groups.get(i).field());
+            }
+            groupId = idDoc;
+        }
+
+        Document groupDoc = new Document("_id", groupId);
+        for (MeasureSpec m : measures) {
+            String alias = m.alias();
+            switch (m.op()) {
+                case COUNT -> {
+                    if (m.field() == null || m.field().isBlank()) {
+                        groupDoc.append(alias, new Document("$sum", 1));
+                    } else {
+                        String ref = "$" + m.field();
+                        groupDoc.append(alias, new Document("$sum", new Document("$cond", java.util.Arrays.asList(
+                                new Document("$ne", java.util.Arrays.asList(
+                                        new Document("$ifNull", java.util.Arrays.asList(ref, null)), null)),
+                                1,
+                                0))));
+                    }
+                }
+                case COUNT_DISTINCT -> groupDoc.append("__cd_" + alias, new Document("$addToSet", "$" + m.field()));
+                case SUM -> {
+                    String ref = "$" + m.field();
+                    groupDoc.append("__sum_" + alias, new Document("$sum", ref));
+                    groupDoc.append("__nn_" + alias, new Document("$sum", new Document("$cond", java.util.Arrays.asList(
+                            new Document("$ne", java.util.Arrays.asList(
+                                    new Document("$ifNull", java.util.Arrays.asList(ref, null)), null)),
+                            1,
+                            0))));
+                }
+                case AVG -> groupDoc.append(alias, new Document("$avg", "$" + m.field()));
+                case MIN -> groupDoc.append(alias, new Document("$min", "$" + m.field()));
+                case MAX -> groupDoc.append(alias, new Document("$max", "$" + m.field()));
+            }
+        }
+        pipeline.add(new Document("$group", groupDoc));
+
+        // 3) $project to flatten _id dimensions and finalize COUNT_DISTINCT / null-safe SUM
+        Document projectDoc = new Document("_id", 0);
+        for (int i = 0; i < groups.size(); i++) {
+            GroupDimension g = groups.get(i);
+            String alias = (g.alias() == null || g.alias().isBlank()) ? g.field() : g.alias();
+            projectDoc.append(aliasToStageKey.get(alias), "$_id.__g" + i);
+        }
+        for (MeasureSpec m : measures) {
+            String alias = m.alias();
+            if (m.op() == AggregateOp.COUNT_DISTINCT) {
+                projectDoc.append(alias, new Document("$size", new Document("$filter", new Document()
+                        .append("input", "$__cd_" + alias)
+                        .append("as", "v")
+                        .append("cond", new Document("$ne", java.util.Arrays.asList("$$v", null))))));
+            } else if (m.op() == AggregateOp.SUM) {
+                projectDoc.append(alias, new Document("$cond", java.util.Arrays.asList(
+                        new Document("$gt", List.of("$__nn_" + alias, 0)),
+                        "$__sum_" + alias,
+                        null)));
+            } else {
+                projectDoc.append(alias, "$" + alias);
+            }
+        }
+        pipeline.add(new Document("$project", projectDoc));
+
+        // 4) Optional post-group HAVING ($match over declared aliases)
+        if (!havings.isEmpty()) {
+            List<Document> clauses = new ArrayList<>(havings.size());
+            for (HavingSpec h : havings) {
+                if (h == null || h.op() == null || h.alias() == null) {
+                    throw new IllegalArgumentException("Each having predicate requires alias and op");
+                }
+                String stageKey = aliasToStageKey.get(h.alias());
+                if (stageKey == null) {
+                    throw new IllegalArgumentException("having references unknown alias: '" + h.alias() + "'");
+                }
+                String mongoOp = switch (h.op()) {
+                    case EQ -> "$eq";
+                    case NE -> "$ne";
+                    case GT -> "$gt";
+                    case GTE -> "$gte";
+                    case LT -> "$lt";
+                    case LTE -> "$lte";
+                };
+                clauses.add(new Document(stageKey, new Document(mongoOp, h.value())));
+            }
+            Document havingMatch = clauses.size() == 1 ? clauses.get(0) : new Document("$and", clauses);
+            pipeline.add(new Document("$match", havingMatch));
+        }
+
+        // 5) Deterministic $sort (explicit sort terms followed by remaining groupBy stage keys ASC)
+        Document sortDoc = new Document();
+        for (GroupSortField s : sorts) {
+            if (s == null || s.alias() == null) {
+                throw new IllegalArgumentException("sort entry requires an alias");
+            }
+            String stageKey = aliasToStageKey.get(s.alias());
+            if (stageKey == null) {
+                throw new IllegalArgumentException("sort references unknown alias: '" + s.alias() + "'");
+            }
+            if (!sortDoc.containsKey(stageKey)) {
+                sortDoc.append(stageKey, s.asc() ? 1 : -1);
+            }
+        }
+        for (int i = 0; i < groups.size(); i++) {
+            GroupDimension g = groups.get(i);
+            String alias = (g.alias() == null || g.alias().isBlank()) ? g.field() : g.alias();
+            String stageKey = aliasToStageKey.get(alias);
+            if (!sortDoc.containsKey(stageKey)) {
+                sortDoc.append(stageKey, 1);
+            }
+        }
+        if (!sortDoc.isEmpty()) {
+            pipeline.add(new Document("$sort", sortDoc));
+        }
+
+        // 6) $skip and $limit
+        if (spec.skip() != null) {
+            if (spec.skip() < 0) {
+                throw new IllegalArgumentException("skip must be >= 0");
+            }
+            if (spec.skip() > 0) {
+                pipeline.add(new Document("$skip", spec.skip()));
+            }
+        }
+        if (spec.limit() != null) {
+            if (spec.limit() <= 0) {
+                throw new IllegalArgumentException("limit must be >= 1");
+            }
+            pipeline.add(new Document("$limit", spec.limit()));
+        }
+
+        return pipeline;
+    }
+
+    /**
+     * Remaps any internal {@code __out_gN} keys (used when an output groupBy alias contains dots)
+     * back to their external alias names, preserving insertion order.
+     */
+    public static List<java.util.Map<String, Object>> remapOutputAliases(
+            List<Document> docs, GroupAggregateSpec spec) {
+        List<GroupDimension> groups = spec.groupBy() == null ? List.of() : spec.groupBy();
+        List<MeasureSpec> measures = spec.measures() == null ? List.of() : spec.measures();
+        List<java.util.Map<String, Object>> out = new ArrayList<>(docs.size());
+        for (Document doc : docs) {
+            java.util.Map<String, Object> row = new java.util.LinkedHashMap<>();
+            for (int i = 0; i < groups.size(); i++) {
+                GroupDimension g = groups.get(i);
+                String alias = (g.alias() == null || g.alias().isBlank()) ? g.field() : g.alias();
+                String stageKey = alias.contains(".") ? "__out_g" + i : alias;
+                row.put(alias, doc.get(stageKey));
+            }
+            for (MeasureSpec m : measures) {
+                row.put(m.alias(), doc.get(m.alias()));
+            }
+            out.add(row);
+        }
+        return out;
+    }
+
     private Document toMatch(Filter filter) {
         if (filter == null) return null;
         String name = filter.getName();

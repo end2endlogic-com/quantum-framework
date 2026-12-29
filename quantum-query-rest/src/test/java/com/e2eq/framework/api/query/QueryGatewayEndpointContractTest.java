@@ -19,6 +19,7 @@ class QueryGatewayEndpointContractTest {
                 "GET /api/query/rootTypes",
                 "POST /api/query/find",
                 "POST /api/query/count",
+                "POST /api/query/aggregate",
                 "POST /api/query/save",
                 "POST /api/query/delete",
                 "POST /api/query/deleteMany",

@@ -90,6 +90,8 @@ import java.util.Set;
  *   <li><b>GET /api/query/rootTypes</b> - Lists all available entity types</li>
  *   <li><b>POST /api/query/plan</b> - Returns query execution plan (FILTER vs AGGREGATION mode)</li>
  *   <li><b>POST /api/query/find</b> - Executes a query and returns matching entities</li>
+ *   <li><b>POST /api/query/count</b> - Counts matching governed entities</li>
+ *   <li><b>POST /api/query/aggregate</b> - Executes governed GROUP BY / metric rollups</li>
  *   <li><b>POST /api/query/save</b> - Saves (inserts or updates) an entity</li>
  *   <li><b>POST /api/query/delete</b> - Deletes an entity by ID</li>
  *   <li><b>POST /api/query/deleteMany</b> - Deletes multiple entities matching a query</li>
@@ -471,6 +473,310 @@ public class QueryGatewayResource {
             error.put("message", "Failed to count entities: " + e.getMessage());
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(error).build();
         }
+    }
+
+    // ========================================================================
+    // AGGREGATE (GROUP BY / METRIC ROLLUPS) ENDPOINT
+    // ========================================================================
+
+    public static final int DEFAULT_AGGREGATE_LIMIT = 100;
+    public static final int MAX_AGGREGATE_LIMIT = 2_000;
+    public static final int MAX_AGGREGATE_SKIP = 10_000;
+
+    @POST
+    @Path("/aggregate")
+    @FunctionalAction("find")
+    public Response aggregate(AggregateRequest req) {
+        if (req == null) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("error", "InvalidRequest", "code", "request_missing",
+                            "message", "Aggregate request body is required"))
+                    .build();
+        }
+        Class<? extends UnversionedBaseModel> root = resolveRoot(req.rootType);
+        String realm = resolveRealm(req.realm);
+        MorphiaDatastore ds = morphiaDataStoreWrapper.getDataStore(realm);
+        MongoAggregationCompiler compiler = new MongoAggregationCompiler(ds);
+
+        int effLimit = (req.page != null && req.page.limit != null) ? req.page.limit
+                : (req.limit != null ? req.limit : DEFAULT_AGGREGATE_LIMIT);
+        int effSkip = (req.page != null && req.page.skip != null) ? req.page.skip
+                : (req.offset != null ? req.offset : 0);
+        if (effLimit < 1 || effLimit > MAX_AGGREGATE_LIMIT) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("error", "InvalidLimit", "code",
+                            effLimit > MAX_AGGREGATE_LIMIT ? "limit_exceeds_max" : "invalid_limit",
+                            "message", "limit must be between 1 and " + MAX_AGGREGATE_LIMIT))
+                    .build();
+        }
+        if (effSkip < 0 || effSkip > MAX_AGGREGATE_SKIP) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("error", "InvalidOffset", "code", "invalid_offset",
+                            "message", "offset/skip must be between 0 and " + MAX_AGGREGATE_SKIP))
+                    .build();
+        }
+
+        try {
+            List<Filter> baseFilters = new ArrayList<>();
+            Filter callerFilter = null;
+            if (req.query != null && !req.query.isBlank()) {
+                Map<String, String> variableMap = variableMapForQuery(req.realm, root);
+                PlannedQuery planned = MorphiaUtils.convertToPlannedQuery(
+                        req.query, root, null, null, null, variableMap);
+                if (planned.getMode() == PlannerResult.Mode.AGGREGATION) {
+                    return Response.status(Response.Status.BAD_REQUEST)
+                            .entity(Map.of("error", "InvalidQuery", "code", "expand_not_supported_in_aggregate",
+                                    "message", "Aggregate queries cannot use expand()"))
+                            .build();
+                }
+                callerFilter = planned.getFilter();
+                if (callerFilter != null) {
+                    baseFilters.add(callerFilter);
+                }
+            }
+
+            // SECURITY (1): Pre-authorize root domain + gateway row filters BEFORE any field check or Mongo call.
+            Filter[] securedFilters = securedFilterArray(baseFilters, root);
+            Set<String> excludedFields = excludedFieldPaths(root, "find");
+
+            // SECURITY (2): Fail-closed 403 if caller filter, groupBy, or any measure references an excluded field.
+            if (callerFilter != null && !excludedFields.isEmpty()) {
+                for (String refField : compiler.extractReferencedFields(callerFilter)) {
+                    if (overlapsExcludedField(refField, excludedFields)) {
+                        return Response.status(Response.Status.FORBIDDEN)
+                                .entity(Map.of("error", "ForbiddenField", "code", "filter_on_excluded_field",
+                                        "message", "Cannot filter on policy-excluded field '" + refField + "'"))
+                                .build();
+                    }
+                }
+            }
+
+            List<String> rawGroups = req.groupBy == null ? List.of() : req.groupBy;
+            Map<String, String> aliasMap = req.groupByAliases == null ? Map.of() : req.groupByAliases;
+            List<MongoAggregationCompiler.GroupDimension> groupDims = new ArrayList<>(rawGroups.size());
+            for (String g : rawGroups) {
+                if (g == null || g.isBlank()) {
+                    return Response.status(Response.Status.BAD_REQUEST)
+                            .entity(Map.of("error", "InvalidGroupBy", "code", "invalid_group_by",
+                                    "message", "groupBy field cannot be blank"))
+                            .build();
+                }
+                String trimmed = g.trim();
+                if (overlapsExcludedField(trimmed, excludedFields)) {
+                    return Response.status(Response.Status.FORBIDDEN)
+                            .entity(Map.of("error", "ForbiddenField", "code", "aggregate_on_excluded_field",
+                                    "message", "Cannot group by policy-excluded field '" + trimmed + "'"))
+                            .build();
+                }
+                String mappedAlias = aliasMap.get(trimmed);
+                groupDims.add(new MongoAggregationCompiler.GroupDimension(
+                        trimmed, (mappedAlias == null || mappedAlias.isBlank()) ? trimmed : mappedAlias.trim()));
+            }
+
+            if (req.measures == null || req.measures.isEmpty()) {
+                return Response.status(Response.Status.BAD_REQUEST)
+                        .entity(Map.of("error", "InvalidMeasures", "code", "measures_required",
+                                "message", "At least one aggregate measure is required"))
+                        .build();
+            }
+            List<MongoAggregationCompiler.MeasureSpec> measureSpecs = new ArrayList<>(req.measures.size());
+            for (AggregateMeasure m : req.measures) {
+                if (m == null || m.op == null || m.op.isBlank() || m.alias == null || m.alias.isBlank()) {
+                    return Response.status(Response.Status.BAD_REQUEST)
+                            .entity(Map.of("error", "InvalidMeasures", "code", "invalid_measure",
+                                    "message", "Each measure requires 'alias' and 'op'"))
+                            .build();
+                }
+                MongoAggregationCompiler.AggregateOp op;
+                try {
+                    op = MongoAggregationCompiler.AggregateOp.valueOf(
+                            m.op.trim().toUpperCase(java.util.Locale.ROOT));
+                } catch (IllegalArgumentException badOp) {
+                    return Response.status(Response.Status.BAD_REQUEST)
+                            .entity(Map.of("error", "InvalidMeasures", "code", "unsupported_aggregate_op",
+                                    "message", "Unsupported aggregate op '" + m.op + "'"))
+                            .build();
+                }
+                String field = (m.field == null || m.field.isBlank()) ? null : m.field.trim();
+                if (field != null && overlapsExcludedField(field, excludedFields)) {
+                    return Response.status(Response.Status.FORBIDDEN)
+                            .entity(Map.of("error", "ForbiddenField", "code", "aggregate_on_excluded_field",
+                                    "message", "Cannot aggregate policy-excluded field '" + field + "'"))
+                            .build();
+                }
+                measureSpecs.add(new MongoAggregationCompiler.MeasureSpec(m.alias.trim(), op, field));
+            }
+
+            List<MongoAggregationCompiler.HavingSpec> havingSpecs = new ArrayList<>();
+            if (req.having != null) {
+                for (AggregateHaving h : req.having) {
+                    if (h == null || h.alias == null || h.alias.isBlank() || h.op == null || h.op.isBlank()) {
+                        return Response.status(Response.Status.BAD_REQUEST)
+                                .entity(Map.of("error", "InvalidHaving", "code", "invalid_having",
+                                        "message", "Each having entry requires 'alias' and 'op'"))
+                                .build();
+                    }
+                    MongoAggregationCompiler.HavingOp hop;
+                    try {
+                        hop = MongoAggregationCompiler.HavingOp.valueOf(
+                                h.op.trim().toUpperCase(java.util.Locale.ROOT));
+                    } catch (IllegalArgumentException badHop) {
+                        return Response.status(Response.Status.BAD_REQUEST)
+                                .entity(Map.of("error", "InvalidHaving", "code", "unsupported_having_op",
+                                        "message", "Unsupported having op '" + h.op + "'"))
+                                .build();
+                    }
+                    havingSpecs.add(new MongoAggregationCompiler.HavingSpec(h.alias.trim(), hop, h.value));
+                }
+            }
+
+            List<MongoAggregationCompiler.GroupSortField> sortFields = new ArrayList<>();
+            if (req.sort != null) {
+                for (SortSpec s : req.sort) {
+                    if (s == null || s.field == null || s.field.isBlank()) {
+                        return Response.status(Response.Status.BAD_REQUEST)
+                                .entity(Map.of("error", "InvalidSort", "code", "invalid_sort",
+                                        "message", "Sort entry requires 'field'"))
+                                .build();
+                    }
+                    String f = s.field.trim();
+                    boolean asc = true;
+                    if (f.startsWith("-")) {
+                        asc = false;
+                        f = f.substring(1).trim();
+                    } else if (s.dir != null && s.dir.trim().equalsIgnoreCase("DESC")) {
+                        asc = false;
+                    }
+                    sortFields.add(new MongoAggregationCompiler.GroupSortField(f, asc));
+                }
+            }
+
+            Filter combinedFilter = null;
+            if (securedFilters != null && securedFilters.length > 0) {
+                combinedFilter = (securedFilters.length == 1)
+                        ? securedFilters[0]
+                        : Filters.and(securedFilters);
+            }
+
+            MongoAggregationCompiler.GroupAggregateSpec spec =
+                    new MongoAggregationCompiler.GroupAggregateSpec(
+                            combinedFilter,
+                            groupDims,
+                            measureSpecs,
+                            havingSpecs,
+                            sortFields,
+                            effLimit + 1,
+                            effSkip);
+
+            List<org.bson.conversions.Bson> pipeline = compiler.compileGroupAggregate(spec);
+            EntityModel rootModel = ds.getMapper().getEntityModel(root);
+            String rootCollection = rootModel.collectionName();
+
+            List<Document> rawDocs = ds.getDatabase()
+                    .getCollection(rootCollection)
+                    .aggregate(pipeline, Document.class)
+                    .into(new ArrayList<>());
+
+            List<Map<String, Object>> mappedRows = MongoAggregationCompiler.remapOutputAliases(rawDocs, spec);
+            if (groupDims.isEmpty() && mappedRows.isEmpty() && effSkip == 0) {
+                Map<String, Object> grandTotal = new java.util.LinkedHashMap<>();
+                for (MongoAggregationCompiler.MeasureSpec m : measureSpecs) {
+                    grandTotal.put(m.alias(),
+                            (m.op() == MongoAggregationCompiler.AggregateOp.COUNT
+                                    || m.op() == MongoAggregationCompiler.AggregateOp.COUNT_DISTINCT) ? 0L : null);
+                }
+                if (satisfiesHaving(grandTotal, havingSpecs)) {
+                    mappedRows = new ArrayList<>(List.of(grandTotal));
+                }
+            }
+
+            boolean hasMore = mappedRows.size() > effLimit;
+            if (hasMore) {
+                mappedRows = new ArrayList<>(mappedRows.subList(0, effLimit));
+            }
+
+            AggregateResponse resp = new AggregateResponse();
+            resp.rootType = root.getName();
+            resp.query = req.query;
+            resp.groupBy = groupDims.stream().map(MongoAggregationCompiler.GroupDimension::alias).toList();
+            resp.rows = mappedRows;
+            resp.limit = effLimit;
+            resp.offset = effSkip;
+            resp.hasMore = hasMore;
+            return Response.ok(resp).build();
+        } catch (IllegalArgumentException badSpec) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("error", "InvalidAggregate", "code", "invalid_aggregate_spec",
+                            "message", badSpec.getMessage()))
+                    .build();
+        } catch (WebApplicationException typed) {
+            throw typed;
+        } catch (Exception e) {
+            Log.errorf(e, "Failed to aggregate entities of type %s", root.getName());
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
+                    .entity(Map.of("error", "AggregateFailed", "code", "aggregate_execution_failed",
+                            "message", "Failed to aggregate entities: " + e.getMessage()))
+                    .build();
+        }
+    }
+
+    private static boolean overlapsExcludedField(String fieldPath, Set<String> excludedFields) {
+        if (fieldPath == null || excludedFields == null || excludedFields.isEmpty()) {
+            return false;
+        }
+        String f = fieldPath.trim();
+        for (String raw : excludedFields) {
+            if (raw == null || raw.isBlank()) {
+                continue;
+            }
+            String e = raw.trim();
+            if (f.equals(e) || f.startsWith(e + ".") || e.startsWith(f + ".")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static boolean satisfiesHaving(
+            Map<String, Object> row, List<MongoAggregationCompiler.HavingSpec> havings) {
+        for (MongoAggregationCompiler.HavingSpec h : havings) {
+            Object actual = row.get(h.alias());
+            Object expected = h.value();
+            boolean ok = switch (h.op()) {
+                case EQ -> java.util.Objects.equals(actual, expected) || compareNumeric(actual, expected) == 0;
+                case NE -> !(java.util.Objects.equals(actual, expected) || compareNumeric(actual, expected) == 0);
+                case GT -> compareValues(actual, expected) != null && compareValues(actual, expected) > 0;
+                case GTE -> compareValues(actual, expected) != null && compareValues(actual, expected) >= 0;
+                case LT -> compareValues(actual, expected) != null && compareValues(actual, expected) < 0;
+                case LTE -> compareValues(actual, expected) != null && compareValues(actual, expected) <= 0;
+            };
+            if (!ok) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int compareNumeric(Object a, Object b) {
+        if (a instanceof Number na && b instanceof Number nb) {
+            return new java.math.BigDecimal(na.toString()).compareTo(new java.math.BigDecimal(nb.toString()));
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Integer compareValues(Object a, Object b) {
+        if (a == null || b == null) {
+            return null;
+        }
+        if (a instanceof Number na && b instanceof Number nb) {
+            return new java.math.BigDecimal(na.toString()).compareTo(new java.math.BigDecimal(nb.toString()));
+        }
+        if (a instanceof Comparable ca && a.getClass().isInstance(b)) {
+            return ca.compareTo(b);
+        }
+        return null;
     }
 
     // ========================================================================
@@ -1738,6 +2044,61 @@ public class QueryGatewayResource {
         public String rootType;
         /** The query that was used (null if counting all) */
         public String query;
+    }
+
+    // Aggregate DTOs
+    @RegisterForReflection
+    public static class AggregateRequest {
+        /** The entity type (simple or fully qualified class name) */
+        public String rootType;
+        /** Optional BIAPI query string pre-filtering entities before GROUP BY */
+        public String query;
+        /** Optional realm; if absent default realm is used */
+        public String realm;
+        /** 0..10 entity field paths to group by (empty = grand total) */
+        public List<String> groupBy;
+        /** Optional mapping from dotted groupBy field path -> flat output alias */
+        public Map<String, String> groupByAliases;
+        /** 1..20 typed aggregate measures */
+        public List<AggregateMeasure> measures;
+        /** Optional post-group predicates over groupBy/measure aliases */
+        public List<AggregateHaving> having;
+        /** Optional post-group ordering over aliases */
+        public List<SortSpec> sort;
+        /** Optional page envelope (limit/skip) */
+        public Page page;
+        /** Shorthand limit when page is omitted */
+        public Integer limit;
+        /** Shorthand offset when page is omitted */
+        public Integer offset;
+    }
+
+    @RegisterForReflection
+    public static class AggregateMeasure {
+        public String alias;
+        /** COUNT | COUNT_DISTINCT | SUM | AVG | MIN | MAX */
+        public String op;
+        /** Target field path (optional only for COUNT) */
+        public String field;
+    }
+
+    @RegisterForReflection
+    public static class AggregateHaving {
+        public String alias;
+        /** EQ | NE | GT | GTE | LT | LTE */
+        public String op;
+        public Object value;
+    }
+
+    @RegisterForReflection
+    public static class AggregateResponse {
+        public String rootType;
+        public String query;
+        public List<String> groupBy;
+        public List<Map<String, Object>> rows;
+        public int limit;
+        public int offset;
+        public boolean hasMore;
     }
 
     @RegisterForReflection
