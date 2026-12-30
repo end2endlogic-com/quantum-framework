@@ -58,27 +58,9 @@
     return `org=${parts.org}|acct=${parts.acct}|tenant=${parts.tenant}|seg=${parts.seg}|owner=${parts.owner}`;
   }
 
+  /** Kept for compatibility. The server returns one scope, so there is nothing to widen to. */
   function buildFallbackChain(scopeKey) {
-    const parts = parseScopeKey(scopeKey);
-    const chain = [];
-    if (!parts) return chain;
-
-    const steps = [
-      ['owner', '*'],
-      ['seg', '*'],
-      ['tenant', '*'],
-      ['acct', '*'],
-      ['org', '*']
-    ];
-
-    let current = { ...parts };
-    for (const [k, val] of steps) {
-      current = { ...current, [k]: val };
-      chain.push(formatScopeKey(current));
-    }
-    const globalKey = 'org=*|acct=*|tenant=*|seg=*|owner=*';
-    if (chain[chain.length - 1] !== globalKey) chain.push(globalKey);
-    return chain;
+    return scopeKey ? [String(scopeKey).toLowerCase()] : ['org=*|acct=*|tenant=*|seg=*|owner=*'];
   }
 
   function findKeyCaseInsensitive(obj, target) {
