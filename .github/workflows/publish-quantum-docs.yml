@@ -81,8 +81,7 @@ jobs:
         run: |
           # scm-publish commits inside a fresh gh-pages clone. That repo has no
           # local identity, and the runner refuses to invent one. Global config
-          # is what the plugin's git commit reads. The 1.4.3-SNAPSHOT branch
-          # selects -Pdocs-ghpages-1.4 (site under /1.4.3-SNAPSHOT/).
+          # is what the plugin's git commit reads.
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           mvn -B -pl quantum-docs \
@@ -91,3 +90,12 @@ jobs:
             -Dgpg.skip=true \
             -Dmaven.javadoc.skip=true \
             deploy
+          # Keep the root site aligned with the latest 1.4.3-SNAPSHOT docs on push.
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_name }}" = "1.4.3-SNAPSHOT" ]; then
+            mvn -B -pl quantum-docs \
+              -Pdocs-ghpages-lts \
+              -DskipTests \
+              -Dgpg.skip=true \
+              -Dmaven.javadoc.skip=true \
+              deploy
+          fi
