@@ -529,7 +529,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h1>Permission Resource: Check APIs and Client Usage</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-12-29T03:14:52Z</span>
+<span id="revdate">2026-12-30T13:37:32Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -566,8 +566,9 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </ul>
 </li>
 <li><a href="#_curl_examples">10. cURL Examples</a></li>
-<li><a href="#_caching_guidance">11. Caching Guidance</a></li>
-<li><a href="#_troubleshooting">12. Troubleshooting</a></li>
+<li><a href="#_page_intention_apis_mixed_datadomain_ui_helpers">11. Page Intention APIs &amp; Mixed-DataDomain UI Helpers</a></li>
+<li><a href="#_caching_guidance">12. Caching Guidance</a></li>
+<li><a href="#_troubleshooting">13. Troubleshooting</a></li>
 </ul>
 </div>
 </div>
@@ -1502,7 +1503,31 @@ export default {
 </div>
 </div>
 <div class="sect1">
-<h2 id="_caching_guidance">11. Caching Guidance</h2>
+<h2 id="_page_intention_apis_mixed_datadomain_ui_helpers">11. Page Intention APIs &amp; Mixed-DataDomain UI Helpers</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><code>PermissionResource</code> also exposes page-level contracts that map UI pages, navigation items, and controls onto Quantum&#8217;s <code>(area, functionalDomain, action)</code> and <code>DataDomain</code> model:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>GET /system/permissions/pages</code> — exports all registered <code>PageIntention</code> contracts (<code>PageIntentionContributor</code> SPI and <code>META-INF/quantum/page-intentions.json</code>).</p>
+</li>
+<li>
+<p><code>POST /system/permissions/pages/evaluate</code> — evaluates registered or ad-hoc <code>PageIntention`s against `RuleContext</code> (respecting <code>DataDomainMode.ANY_ACCESSIBLE_DOMAIN</code>, <code>PrincipalContext.dataDomainPolicy</code>, and optional <code>candidateDataDomains</code>), returning <code>accessible</code>, <code>decisionScope</code> (<code>EXACT</code>, <code>SCOPED</code>, <code>MIXED_DATA_DOMAIN</code>, <code>DENY</code>), <code>matchedDataDomains</code>, per-affordance status, <code>excludedFieldsByDomain</code>, and diagnostics (<code>missingEntryPermissions</code>, <code>suggestedMinimalGrant</code>).</p>
+</li>
+<li>
+<p><code>/security/acl-client.js</code> includes <code>canInAnyDataDomain</code>, <code>matchingDataDomainScopes</code>, <code>canEnterPage</code>, <code>canAfford</code>, <code>filterNavItems</code>, <code>explainPageAccess</code>, <code>canRowAction</code> / <code>enabledRowActions</code> (for mixed-<code>DataDomain</code> <code>row.actionList</code> collections), and <code>interpretPageEvaluateResponse</code>.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>See <a href="page-intentions.html#page-intentions">Page Intentions, Policy Intents, and UI-First Security</a> for complete Java, JSON, JavaScript, Python FastAPI, and MCP tool examples.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_caching_guidance">12. Caching Guidance</h2>
 <div class="sectionbody">
 <div class="ulist">
 <ul>
@@ -1516,7 +1541,7 @@ membership changes, so it is not enough on its own.</p>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_troubleshooting">12. Troubleshooting</h2>
+<h2 id="_troubleshooting">13. Troubleshooting</h2>
 <div class="sectionbody">
 <div class="ulist">
 <ul>
@@ -1534,7 +1559,7 @@ membership changes, so it is not enough on its own.</p>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-29 03:14:48 UTC
+Last updated 2026-12-30 13:37:28 UTC
 </div>
 </div>
 </body>

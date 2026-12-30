@@ -540,8 +540,9 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_bypassing_data_scoping_for_system_operations">1.7. Bypassing Data Scoping for System Operations</a></li>
 <li><a href="#_integration_with_permission_rules">1.8. Integration with Permission Rules</a></li>
 <li><a href="#_platform_system_apis_and_realm_administration">1.9. Platform system APIs and realm administration</a></li>
-<li><a href="#_vocabulary_from_code">1.10. Vocabulary from code</a></li>
-<li><a href="#_see_also">1.11. See Also</a></li>
+<li><a href="#_runtime_vocabulary_discovery_and_openapi_projection">1.10. Runtime vocabulary discovery and OpenAPI projection</a></li>
+<li><a href="#_page_intentions_mixed_datadomains_and_policy_intents">1.11. Page Intentions, Mixed DataDomains, and Policy Intents</a></li>
+<li><a href="#_see_also">1.12. See Also</a></li>
 </ul>
 </li>
 </ul>
@@ -1038,89 +1039,53 @@ wire payloads.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_vocabulary_from_code">1.10. Vocabulary from code</h4>
+<h4 id="_runtime_vocabulary_discovery_and_openapi_projection">1.10. Runtime vocabulary discovery and OpenAPI projection</h4>
 <div class="paragraph">
-<p>An application&#8217;s functional vocabulary (area &#8594; domain &#8594; action) is what its code maps. The
-<code>quantum-vocabulary-processor</code> annotation processor derives it at compile time and checks the
-application&#8217;s identity pack against it, so the pack, the code and the policies cannot drift apart.</p>
-</div>
-<div class="paragraph">
-<p>What the processor reads, mirroring how <code>SecurityFilter</code> resolves a request:</p>
+<p>An application&#8217;s functional vocabulary (area &#8594; domain &#8594; action) is discovered directly at runtime from its <code>@FunctionalMapping</code> and <code>@FunctionalAction</code> annotations (as well as concrete <code>UnversionedBaseModel</code> types and <code>BaseResource</code> endpoints):</p>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p>a concrete model (subtype of <code>UnversionedBaseModel</code>) with <code>@FunctionalMapping</code>: its area/domain
-with the persistence actions (<code>LIST, VIEW, CREATE, UPDATE, DELETE</code>; option
-<code>quantum.vocabulary.persistenceActions</code>);</p>
+<p><code>GET /system/permissions/fd?includeActions=true</code> exports the application&#8217;s live <code>area &#8594; domain &#8594; [actions]</code> vocabulary for operators, simulators, and external tools.</p>
 </li>
 <li>
-<p>every method with <code>@FunctionalAction</code> or a JAX-RS HTTP method, own or inherited (so <code>BaseResource</code>
-endpoints count): the mapping is the <code>BaseResource</code> model&#8217;s, else the method&#8217;s, else the class&#8217;s;
-the action is <code>@FunctionalAction</code>, else the <code>/list</code>, <code>/create</code>, <code>/delete</code>, <code>/update</code> path keyword,
-else the HTTP verb (see <a href="#_default_action_mapping">Default Action Mapping</a>);</p>
+<p><code>FunctionalPermissionOpenApiFilter</code> (<code>quantum-rest-core</code>) projects <code>x-quantum-permission</code> (<code>area</code>, <code>functionalDomain</code>, <code>action</code>, <code>permission</code>) directly onto each OpenAPI operation and publishes root <code>x-quantum-vocabulary</code>. Non-Java services (Python FastAPI, Rust Axum/<code>utoipa</code>, Node) emit the exact same <code>x-quantum-permission</code> extension, parsed by <code>OpenApiVocabularyReader</code>.</p>
 </li>
 <li>
-<p>the identity pack&#8217;s application row: its <code>roles</code> and its <code>uses</code> (borrowed areas). A mapping in a
-borrowed area must name a domain <code>uses</code> lists.</p>
+<p><code>GET /system/permissions/pages</code> and <code>POST /system/permissions/pages/evaluate</code> expose declared <code>PageIntention</code> definitions (<code>PageIntentionContributor</code> SPI or <code>META-INF/quantum/page-intentions.json</code>) and evaluate page entry + affordances against <code>RuleContext</code>.</p>
 </li>
 </ul>
 </div>
+</div>
+<div class="sect3">
+<h4 id="_page_intentions_mixed_datadomains_and_policy_intents">1.11. Page Intentions, Mixed DataDomains, and Policy Intents</h4>
 <div class="paragraph">
-<p>It writes <code>META-INF/quantum/vocabulary.json</code> (schema <code>quantum.vocabulary.v1</code>: <code>applicationId</code>,
-<code>contentHash</code>, <code>areas[].domains[].actions</code>, <code>uses</code>, <code>roles</code>, and <code>sources</code> naming where each domain
-comes from; the hash covers the vocabulary and roles, not <code>sources</code>).</p>
+<p>To bridge top-down UI development with backend Quantum policies (without hardcoded role lists):</p>
 </div>
-<div class="paragraph">
-<p>The pack&#8217;s <code>functionalArea</code> and <code>functionalDomain</code> datasets are generated from it; the application
-row and the policies stay hand-written. In <code>check</code> mode (the default) the build fails with
-<code>IDENTITY_PACK_VOCABULARY_DRIFT</code>, one line per missing or extra area, domain or action, and the
-command that regenerates the datasets.</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="xml"><span class="tag">&lt;properties&gt;</span>
-  <span class="tag">&lt;quantum.vocabulary.mode&gt;</span>check<span class="tag">&lt;/quantum.vocabulary.mode&gt;</span>
-<span class="tag">&lt;/properties&gt;</span>
-...
-<span class="tag">&lt;plugin&gt;</span>
-  <span class="tag">&lt;artifactId&gt;</span>maven-compiler-plugin<span class="tag">&lt;/artifactId&gt;</span>
-  <span class="tag">&lt;configuration&gt;</span>
-    <span class="tag">&lt;annotationProcessorPaths</span> <span class="attribute-name">combine.children</span>=<span class="string"><span class="delimiter">&quot;</span><span class="content">append</span><span class="delimiter">&quot;</span></span><span class="tag">&gt;</span>
-      <span class="tag">&lt;path&gt;</span>
-        <span class="tag">&lt;groupId&gt;</span>com.end2endlogic<span class="tag">&lt;/groupId&gt;</span>
-        <span class="tag">&lt;artifactId&gt;</span>quantum-vocabulary-processor<span class="tag">&lt;/artifactId&gt;</span>
-        <span class="tag">&lt;version&gt;</span>${quantum.version}<span class="tag">&lt;/version&gt;</span>
-      <span class="tag">&lt;/path&gt;</span>
-    <span class="tag">&lt;/annotationProcessorPaths&gt;</span>
-    <span class="tag">&lt;compilerArgs</span> <span class="attribute-name">combine.children</span>=<span class="string"><span class="delimiter">&quot;</span><span class="content">append</span><span class="delimiter">&quot;</span></span><span class="tag">&gt;</span>
-      <span class="tag">&lt;arg&gt;</span>-Aquantum.vocabulary.pack=${project.basedir}/src/main/resources/identity/acme-planner-identity<span class="tag">&lt;/arg&gt;</span>
-      <span class="tag">&lt;arg&gt;</span>-Aquantum.vocabulary.mode=${quantum.vocabulary.mode}<span class="tag">&lt;/arg&gt;</span>
-    <span class="tag">&lt;/compilerArgs&gt;</span>
-  <span class="tag">&lt;/configuration&gt;</span>
-<span class="tag">&lt;/plugin&gt;</span></code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Regenerate the datasets with <code>mvn clean compile -Dquantum.vocabulary.mode=write</code> (rows that already
-exist keep their display names and <code>dataDomain</code>). The check runs when the module compiles, so an
-edit to the pack alone is caught by the next clean build (CI), not by an up-to-date incremental one. Models that still rely on <code>bmFunctionalArea()</code> /
-<code>bmFunctionalDomain()</code> cannot be read at build time; the processor warns
-(<code>FUNCTIONAL_MAPPING_NOT_IN_CODE</code>) until they carry <code>@FunctionalMapping</code>. The processor sees the
-sources being compiled, so run it on a full module compile.</p>
-</div>
-<div class="paragraph">
-<p>When the pack is applied, <code>ApplicationDeclarationGate</code> checks it again against what other
-applications hold (see <a href="../user-guide/seed-packs.html#identity-pack-declaration-gate">Seed packs</a>).
-What an application declares besides its vocabulary (roles, owner and member roles, tenancy and
-borrowed areas) and what <code>ApplicationDeclarationValidator</code> checks are described in
-<a href="../user-guide/identity-and-membership.html#application-declarations">Application declarations</a>.</p>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Page-level entry (<code>DataDomainMode.ANY_ACCESSIBLE_DOMAIN</code> default):</strong> Answers whether the user has <code>ALLOW</code> on <strong>at least one</strong> accessible <code>DataDomain</code> (active domain, candidate domains, or any scope in <code>RuleIndexSnapshot</code>), surfacing <code>MIXED_DATA_DOMAIN</code> and <code>matchedDataDomains</code>. Use <code>ACTIVE_DATA_DOMAIN</code> for create/settings screens that require permission in the currently active <code>DataDomain</code>.</p>
+</li>
+<li>
+<p><strong>Row-level controls in mixed-DataDomain collections:</strong> Declare <code>rowAffordance(name, permission, rowAction)</code> on <code>PageIntention</code> and bind per-row buttons to <code>row.actionList</code> (populated by <code>repo.fillUIActions(collection)</code>) via <code>ACLClient.canRowAction(row, action)</code> / <code>ACLClient.enabledRowActions(row)</code> in <code>/security/acl-client.js</code>.</p>
+</li>
+<li>
+<p><strong>UI-only surfaces:</strong> Pure UX affordances without a backing CRUD API use the reserved <code>ui</code> functional area (e.g., <code>ui/diagnostics/open</code>), governed by standard <code>RuleContext</code> policies and exempted from backend endpoint vocabulary checks by <code>PolicyLinter</code>.</p>
+</li>
+<li>
+<p><strong>Intent-level policy authoring &amp; offline testing:</strong> Author policies via <code>PolicyIntent</code> (<code>PolicyTier</code>, <code>ScopePreset</code>, <code>targets</code>/<code>allow</code>/<code>deny</code>, and <code>pages</code> bundles) compiled with <code>PolicyIntentCompiler</code>, linted with <code>PolicyLinter</code>, verified offline in milliseconds via <code>PolicyTestHarness</code>, and inspected by AI agents via <code>McpSecurityTools</code> (<code>security_vocabulary</code>, <code>security_check</code>, <code>security_evaluate_page</code>, <code>security_compile_intent</code>, <code>security_lint_policy</code>).</p>
+</li>
+</ul>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_see_also">1.11. See Also</h4>
+<h4 id="_see_also">1.12. See Also</h4>
 <div class="ulist">
 <ul>
+<li>
+<p><a href="../user-guide/page-intentions.html#page-intentions">Page Intentions, Policy Intents, and UI-First Security</a></p>
+</li>
 <li>
 <p><a href="../user-guide/modeling.html#prefer-annotations-for-functional-mapping-recommended">Modeling: Functional Mapping</a></p>
 </li>
@@ -1138,7 +1103,7 @@ borrowed areas) and what <code>ApplicationDeclarationValidator</code> checks are
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-29 03:14:48 UTC
+Last updated 2026-12-30 13:37:28 UTC
 </div>
 </div>
 </body>

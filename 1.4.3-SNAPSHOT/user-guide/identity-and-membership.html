@@ -592,7 +592,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </tbody>
 </table>
 <div class="paragraph">
-<p>The application&#8217;s policy vocabulary is area &#8594; domain &#8594; action. A <code>FunctionalArea</code> record belongs to exactly one application (<code>applicationId</code>); other applications may only borrow its domains through <code>uses</code>. The vocabulary is derived from code by the <code>quantum-vocabulary-processor</code> annotation processor, which also fails the build when the identity pack drifts from it (see <a href="../user-guide/security-annotations.html">Security Annotations</a>, "Vocabulary from code").</p>
+<p>The application&#8217;s policy vocabulary is area &#8594; domain &#8594; action. A <code>FunctionalArea</code> record belongs to exactly one application (<code>applicationId</code>); other applications may only borrow its domains through <code>uses</code>. At runtime, each application server discovers its functional vocabulary directly from <code>@FunctionalMapping</code> and <code>@FunctionalAction</code> annotations (and projects it onto OpenAPI operations via <code>x-quantum-permission</code>; see <a href="../user-guide/security-annotations.html">Security Annotations</a>, "Runtime vocabulary discovery and OpenAPI projection").</p>
 </div>
 <div class="paragraph">
 <p><code>ApplicationDeclarationValidator</code> (<code>quantum-models</code>) checks a declaration. It is a pure function over what a pack carries and what other applications already hold:</p>
@@ -711,7 +711,7 @@ coarse-gate exclusions and rollout verification requirements.</p>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-29 03:14:48 UTC
+Last updated 2026-12-30 13:37:28 UTC
 </div>
 </div>
 </body>

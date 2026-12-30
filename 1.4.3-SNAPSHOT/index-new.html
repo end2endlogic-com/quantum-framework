@@ -529,7 +529,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h1>Quantum Framework Documentation</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-12-29T03:14:52Z</span>
+<span id="revdate">2026-12-30T13:37:32Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -1130,55 +1130,89 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_seed_independent_issuance_and_protected_membership_inputs">81.4. Seed-independent issuance and protected membership inputs</a></li>
 </ul>
 </li>
-<li><a href="#action-enablement">82. Scoped Action Enablement</a>
+<li><a href="#page-intentions">82. Page Intentions, Policy Intents, and UI-First Security</a>
 <ul class="sectlevel2">
-<li><a href="#_core_principle">82.1. Core principle</a></li>
-<li><a href="#_what_the_framework_returns">82.2. What the framework returns</a></li>
-<li><a href="#_runtime_models_2">82.3. Runtime models</a></li>
-<li><a href="#_rest_api_2">82.4. REST API</a>
+<li><a href="#_three_authorization_levels">82.1. Three Authorization Levels</a></li>
+<li><a href="#_1_declaring_page_intentions">82.2. 1. Declaring Page Intentions</a>
 <ul class="sectlevel3">
-<li><a href="#_check_request">82.4.1. Check request</a></li>
-<li><a href="#_check_response">82.4.2. Check response</a></li>
-<li><a href="#_manifest_response">82.4.3. Manifest response</a></li>
+<li><a href="#_option_a_java_cdi_contributor_pageintentioncontributor">82.2.1. Option A: Java CDI Contributor (<code>PageIntentionContributor</code>)</a></li>
+<li><a href="#_option_b_declarative_classpath_manifest_meta_infquantumpage_intentions_json">82.2.2. Option B: Declarative Classpath Manifest (<code>META-INF/quantum/page-intentions.json</code>)</a></li>
+<li><a href="#_linking_menu_items_menuitemmodel">82.2.3. Linking Menu Items (<code>MenuItemModel</code>)</a></li>
 </ul>
 </li>
-<li><a href="#_manifest_model_and_contributor_spi">82.5. Manifest model and contributor SPI</a>
+<li><a href="#_2_mixed_datadomains_datadomainpolicy_and_per_row_actionlist">82.3. 2. Mixed <code>DataDomain`s, `DataDomainPolicy</code>, and Per-Row <code>actionList</code></a></li>
+<li><a href="#_3_authoring_policies_with_policyintent">82.4. 3. Authoring Policies with <code>PolicyIntent</code></a>
 <ul class="sectlevel3">
-<li><a href="#_contributor_precedence">82.5.1. Contributor precedence</a></li>
+<li><a href="#_semantic_priority_tiers_policytier">82.4.1. Semantic Priority Tiers (<code>PolicyTier</code>)</a></li>
+<li><a href="#_named_scope_presets_scopepreset">82.4.2. Named Scope Presets (<code>ScopePreset</code>)</a></li>
+<li><a href="#_action_presets_page_bundle_selectors">82.4.3. Action Presets &amp; Page Bundle Selectors</a></li>
+<li><a href="#_java_json_authoring_example">82.4.4. Java &amp; JSON Authoring Example</a></li>
+<li><a href="#_static_linting_policylinter">82.4.5. Static Linting (<code>PolicyLinter</code>)</a></li>
 </ul>
 </li>
-<li><a href="#_resolver_spi_2">82.6. Resolver SPI</a></li>
-<li><a href="#_built_in_oss_dependency_types_2">82.7. Built-in OSS dependency types</a></li>
-<li><a href="#_evaluation_behavior">82.8. Evaluation behavior</a></li>
-<li><a href="#_example_contributor_2">82.9. Example contributor</a></li>
-<li><a href="#_relationship_to_permissions_and_ui_actions">82.10. Relationship to permissions and UI actions</a></li>
-<li><a href="#_enterprise_extensions_2">82.11. Enterprise extensions</a></li>
-<li><a href="#_guidance_2">82.12. Guidance</a></li>
-<li><a href="#security-annotations">82.13. Security Annotations: FunctionalMapping and FunctionalAction</a>
+<li><a href="#_4_fast_offline_testing_policytestharness">82.5. 4. Fast Offline Testing (<code>PolicyTestHarness</code>)</a></li>
+<li><a href="#_5_frontend_usage_securityacl_client_js_rest_apis">82.6. 5. Frontend Usage (<code>/security/acl-client.js</code> &amp; REST APIs)</a>
 <ul class="sectlevel3">
-<li><a href="#_functionalmapping">82.13.1. @FunctionalMapping</a></li>
-<li><a href="#_functionalaction">82.13.2. @FunctionalAction</a></li>
-<li><a href="#_default_action_mapping">82.13.3. Default Action Mapping</a></li>
-<li><a href="#_how_the_framework_uses_these_annotations">82.13.4. How the Framework Uses These Annotations</a></li>
-<li><a href="#_migration_from_legacy_methods">82.13.5. Migration from Legacy Methods</a></li>
-<li><a href="#_best_practices_2">82.13.6. Best Practices</a></li>
-<li><a href="#_bypassing_data_scoping_for_system_operations">82.13.7. Bypassing Data Scoping for System Operations</a></li>
-<li><a href="#_integration_with_permission_rules">82.13.8. Integration with Permission Rules</a></li>
-<li><a href="#_platform_system_apis_and_realm_administration">82.13.9. Platform system APIs and realm administration</a></li>
-<li><a href="#_vocabulary_from_code">82.13.10. Vocabulary from code</a></li>
-<li><a href="#_see_also_2">82.13.11. See Also</a></li>
+<li><a href="#_authoritative_server_page_evaluation_recommended_for_db_policies_excludedfields">82.6.1. Authoritative Server Page Evaluation (Recommended for DB Policies + <code>excludedFields</code>)</a></li>
+<li><a href="#_client_side_snapshot_evaluation_check_with_index">82.6.2. Client-Side Snapshot Evaluation (<code>check-with-index</code>)</a></li>
+<li><a href="#_curl_examples_2">82.6.3. cURL Examples</a></li>
 </ul>
 </li>
-<li><a href="#shared-links">82.14. Shared Links</a>
+<li><a href="#_6_polyglot_non_java_backends_python_rust_go_node">82.7. 6. Polyglot Non-Java Backends (Python, Rust, Go, Node)</a></li>
+<li><a href="#_7_ai_agent_top_down_ui_first_workflow_mcpsecuritytools">82.8. 7. AI Agent Top-Down UI-First Workflow (<code>McpSecurityTools</code>)</a>
 <ul class="sectlevel3">
-<li><a href="#_concepts">82.14.1. Concepts</a></li>
-<li><a href="#_sharelink_model">82.14.2. ShareLink Model</a></li>
-<li><a href="#_link_lifecycle">82.14.3. Link Lifecycle</a></li>
-<li><a href="#_repository_operations">82.14.4. Repository Operations</a></li>
-<li><a href="#_access_logging">82.14.5. Access Logging</a></li>
-<li><a href="#_link_signing_with_hmac">82.14.6. Link Signing with HMAC</a></li>
-<li><a href="#_security_considerations_2">82.14.7. Security Considerations</a></li>
-<li><a href="#_see_also_3">82.14.8. See Also</a></li>
+<li><a href="#_recommended_top_down_agent_loop">82.8.1. Recommended Top-Down Agent Loop</a></li>
+</ul>
+</li>
+<li><a href="#_see_also_2">82.9. See Also</a></li>
+<li><a href="#_core_principle">82.10. Core principle</a></li>
+<li><a href="#_what_the_framework_returns">82.11. What the framework returns</a></li>
+<li><a href="#_runtime_models_2">82.12. Runtime models</a></li>
+<li><a href="#_rest_api_2">82.13. REST API</a>
+<ul class="sectlevel3">
+<li><a href="#_check_request">82.13.1. Check request</a></li>
+<li><a href="#_check_response">82.13.2. Check response</a></li>
+<li><a href="#_manifest_response">82.13.3. Manifest response</a></li>
+</ul>
+</li>
+<li><a href="#_manifest_model_and_contributor_spi">82.14. Manifest model and contributor SPI</a>
+<ul class="sectlevel3">
+<li><a href="#_contributor_precedence">82.14.1. Contributor precedence</a></li>
+</ul>
+</li>
+<li><a href="#_resolver_spi_2">82.15. Resolver SPI</a></li>
+<li><a href="#_built_in_oss_dependency_types_2">82.16. Built-in OSS dependency types</a></li>
+<li><a href="#_evaluation_behavior">82.17. Evaluation behavior</a></li>
+<li><a href="#_example_contributor_2">82.18. Example contributor</a></li>
+<li><a href="#_relationship_to_permissions_and_ui_actions">82.19. Relationship to permissions and UI actions</a></li>
+<li><a href="#_enterprise_extensions_2">82.20. Enterprise extensions</a></li>
+<li><a href="#_guidance_2">82.21. Guidance</a></li>
+<li><a href="#security-annotations">82.22. Security Annotations: FunctionalMapping and FunctionalAction</a>
+<ul class="sectlevel3">
+<li><a href="#_functionalmapping">82.22.1. @FunctionalMapping</a></li>
+<li><a href="#_functionalaction">82.22.2. @FunctionalAction</a></li>
+<li><a href="#_default_action_mapping">82.22.3. Default Action Mapping</a></li>
+<li><a href="#_how_the_framework_uses_these_annotations">82.22.4. How the Framework Uses These Annotations</a></li>
+<li><a href="#_migration_from_legacy_methods">82.22.5. Migration from Legacy Methods</a></li>
+<li><a href="#_best_practices_2">82.22.6. Best Practices</a></li>
+<li><a href="#_bypassing_data_scoping_for_system_operations">82.22.7. Bypassing Data Scoping for System Operations</a></li>
+<li><a href="#_integration_with_permission_rules">82.22.8. Integration with Permission Rules</a></li>
+<li><a href="#_platform_system_apis_and_realm_administration">82.22.9. Platform system APIs and realm administration</a></li>
+<li><a href="#_runtime_vocabulary_discovery_and_openapi_projection">82.22.10. Runtime vocabulary discovery and OpenAPI projection</a></li>
+<li><a href="#_page_intentions_mixed_datadomains_and_policy_intents">82.22.11. Page Intentions, Mixed DataDomains, and Policy Intents</a></li>
+<li><a href="#_see_also_3">82.22.12. See Also</a></li>
+</ul>
+</li>
+<li><a href="#shared-links">82.23. Shared Links</a>
+<ul class="sectlevel3">
+<li><a href="#_concepts">82.23.1. Concepts</a></li>
+<li><a href="#_sharelink_model">82.23.2. ShareLink Model</a></li>
+<li><a href="#_link_lifecycle">82.23.3. Link Lifecycle</a></li>
+<li><a href="#_repository_operations">82.23.4. Repository Operations</a></li>
+<li><a href="#_access_logging">82.23.5. Access Logging</a></li>
+<li><a href="#_link_signing_with_hmac">82.23.6. Link Signing with HMAC</a></li>
+<li><a href="#_security_considerations_2">82.23.7. Security Considerations</a></li>
+<li><a href="#_see_also_4">82.23.8. See Also</a></li>
 </ul>
 </li>
 </ul>
@@ -1197,7 +1231,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_architecture">83.1.8. Architecture</a></li>
 <li><a href="#_data_model">83.1.9. Data Model</a></li>
 <li><a href="#_security_considerations_3">83.1.10. Security Considerations</a></li>
-<li><a href="#_see_also_4">83.1.11. See Also</a></li>
+<li><a href="#_see_also_5">83.1.11. See Also</a></li>
 <li><a href="#_application_grants_and_client_bound_refresh">83.1.12. Application grants and client-bound refresh</a></li>
 <li><a href="#_compatibility_and_implementation_limits">83.1.13. Compatibility and implementation limits</a></li>
 </ul>
@@ -1289,7 +1323,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_delivering_email">86.1.7. Delivering email</a></li>
 <li><a href="#message-channels-and-locales">86.1.8. Channels, locales and channel-neutral delivery</a></li>
 <li><a href="#_when_to_use_email_templates">86.1.9. When to use email templates</a></li>
-<li><a href="#_see_also_5">86.1.10. See also</a></li>
+<li><a href="#_see_also_6">86.1.10. See also</a></li>
 </ul>
 </li>
 <li><a href="#bootstrap-packs">86.2. Bootstrap Packs</a>
@@ -1307,7 +1341,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_run_history">86.2.11. Run history</a></li>
 <li><a href="#_examples_5">86.2.12. Examples</a></li>
 <li><a href="#_choosing_the_right_abstraction">86.2.13. Choosing the right abstraction</a></li>
-<li><a href="#_see_also_6">86.2.14. See also</a></li>
+<li><a href="#_see_also_7">86.2.14. See also</a></li>
 </ul>
 </li>
 </ul>
@@ -1389,7 +1423,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_database_configuration">125.1.2. Database Configuration</a></li>
 <li><a href="#_authentication_configuration">125.1.3. Authentication Configuration</a></li>
 <li><a href="#_quantum_framework_configuration">125.1.4. Quantum Framework Configuration</a></li>
-<li><a href="#_see_also_7">125.1.5. See Also</a></li>
+<li><a href="#_see_also_8">125.1.5. See Also</a></li>
 <li><a href="#_ontology_configuration_optional">125.1.6. Ontology Configuration (optional)</a></li>
 <li><a href="#_query_gateway_configuration">125.1.7. Query Gateway Configuration</a></li>
 <li><a href="#_control_plane_split_deployment_mode">125.1.8. Control-plane split (deployment mode)</a></li>
@@ -1403,7 +1437,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_extension_ecosystem">125.2.4. Extension Ecosystem</a></li>
 <li><a href="#_quantums_quarkus_integration">125.2.5. Quantum&#8217;s Quarkus Integration</a></li>
 <li><a href="#_getting_started_with_quarkus">125.2.6. Getting Started with Quarkus</a></li>
-<li><a href="#_see_also_8">125.2.7. See Also</a></li>
+<li><a href="#_see_also_9">125.2.7. See Also</a></li>
 </ul>
 </li>
 <li><a href="#glossary">125.3. Glossary</a>
@@ -1626,10 +1660,6 @@ repository modules so they do not expose or persist server-owned APIs.</p>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum-application-registration</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Optional SPI for an application to register with its environment at startup.</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum-vocabulary-processor</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Compile-time annotation processor that derives an application&#8217;s functional vocabulary from <code>@FunctionalMapping</code> and <code>@FunctionalAction</code> and checks its identity pack against it.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>quantum-seed-core</code>, <code>quantum-seed-rest</code>, <code>quantum-seed-s3</code></p></td>
@@ -16020,6 +16050,9 @@ explicit <code>$and</code>, a caller filter on <code>_id</code> cannot replace i
 <p>For the dedicated guide covering the runtime API, manifest model, SPI contracts, and built-in resolver types, see <a href="./user-guide/action-enablement.html">Scoped Action Enablement</a>.</p>
 </div>
 <div class="paragraph">
+<p>For UI/page-level permissions, mixed-<code>DataDomain</code> page entry, per-row <code>actionList</code> helpers, high-level <code>PolicyIntent</code> authoring (<code>PolicyTier</code> + <code>ScopePreset</code> + page bundles), offline <code>PolicyTestHarness</code> verification, polyglot OpenAPI (<code>x-quantum-permission</code>), and <code>McpSecurityTools</code>, see <a href="./user-guide/page-intentions.html#page-intentions">Page Intentions, Policy Intents, and UI-First Security</a>.</p>
+</div>
+<div class="paragraph">
 <p>Permission checks answer one important question: "may this identity perform <code>area / functionalDomain / action</code>?" In practice, teams also need to answer a second question: "why is this action still unavailable?"</p>
 </div>
 <div class="paragraph">
@@ -19922,8 +19955,703 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect1">
-<h2 id="action-enablement">82. Scoped Action Enablement</h2>
+<h2 id="page-intentions">82. Page Intentions, Policy Intents, and UI-First Security</h2>
 <div class="sectionbody">
+<div class="paragraph">
+<p>Quantum&#8217;s backend security model evaluates <code>(area, functionalDomain, action)</code> plus <code>DataDomain</code> through <code>RuleContext</code>.
+<strong>Page Intentions</strong> and <strong>Policy Intents</strong> bridge that backend engine to UI screens, navigation menus, mixed-<code>DataDomain</code> collections, non-Java (Python/Rust/Node) APIs, and AI-agent workflows—without introducing a parallel role-string RBAC system.</p>
+</div>
+<div class="sect2">
+<h3 id="_three_authorization_levels">82.1. Three Authorization Levels</h3>
+<div class="paragraph">
+<p>Do not conflate page navigation, API authorization, and per-row collection actions. Each answers a different question:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 20%;">
+<col style="width: 40%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Level</th>
+<th class="tableblock halign-left valign-top">Question Answered</th>
+<th class="tableblock halign-left valign-top">Canonical Quantum Mechanism</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>1. Page / Route / Nav</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>"Should this screen appear in navigation and allow route entry?"</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>PageIntention</code> (<code>entry</code> <code>PermissionExpr</code> + <code>DataDomainMode</code>), evaluated by <code>POST /system/permissions/pages/evaluate</code> or <code>ACLClient.canEnterPage</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>2. Page Controls &amp; Fields</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>"Which header buttons, tabs, drawers, and form fields apply?"</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>PageIntention.affordances</code> + <code>excludedFields</code> / <code>excludedFieldsByDomain</code> (and <code>ScopedActionEnablement</code> for feature flags / readiness blockers)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>3. Mixed-<code>DataDomain</code> Rows</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>"Which actions can the user perform on THIS specific row?"</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Per-row <code>row.actionList</code> (<code>UIActionList</code>) populated by <code>repo.fillUIActions(collection)</code> and checked via <code>ACLClient.canRowAction(row, action)</code></p></td>
+</tr>
+</tbody>
+</table>
+<div class="admonitionblock important">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-important" title="Important"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p>Never gate UI pages or menus with hardcoded role strings (such as <code>roles.includes('admin')</code> or the deprecated <code>MenuItemModel.allowedIdentities</code>). Declare a <code>PageIntention</code> backed by real <code>(area, functionalDomain, action)</code> triples—or the reserved <code>ui</code> functional area for pure UX affordances that have no CRUD API.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<hr>
+</div>
+<div class="sect2">
+<h3 id="_1_declaring_page_intentions">82.2. 1. Declaring Page Intentions</h3>
+<div class="paragraph">
+<p>A <code>PageIntention</code> binds a UI route, navigation metadata, an <code>entry</code> boolean permission expression (<code>allOf</code> / <code>anyOf</code>), page-level <code>affordances</code>, and collection <code>rowAffordances</code>.</p>
+</div>
+<div class="sect3">
+<h4 id="_option_a_java_cdi_contributor_pageintentioncontributor">82.2.1. Option A: Java CDI Contributor (<code>PageIntentionContributor</code>)</h4>
+<div class="paragraph">
+<p>Register a CDI bean implementing <code>PageIntentionContributor</code> (<code>quantum-rest-core</code>). <code>PageIntentionRegistry</code> discovers all contributors automatically.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="java"><span class="keyword">package</span> <span class="namespace">com.example.billing.security</span>;
+
+<span class="keyword">import</span> <span class="include">com.e2eq.framework.model.security.page.PageIntention</span>;
+<span class="keyword">import</span> <span class="include">com.e2eq.framework.model.security.page.PermissionExpr</span>;
+<span class="keyword">import</span> <span class="include">com.e2eq.framework.rest.security.PageIntentionContributor</span>;
+<span class="keyword">import</span> <span class="include">jakarta.enterprise.context.ApplicationScoped</span>;
+
+<span class="keyword">import</span> <span class="include">java.util.List</span>;
+
+<span class="annotation">@ApplicationScoped</span>
+<span class="directive">public</span> <span class="type">class</span> <span class="class">BillingPageIntentions</span> <span class="directive">implements</span> PageIntentionContributor {
+
+    <span class="annotation">@Override</span>
+    <span class="directive">public</span> <span class="predefined-type">List</span>&lt;PageIntention&gt; pageIntentions() {
+        <span class="comment">// List/queue page: reachable if the user has access on at least 1 DataDomain</span>
+        PageIntention approvalQueue = PageIntention.builder(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">/invoices/approval</span><span class="delimiter">&quot;</span></span>)
+                .displayName(<span class="string"><span class="delimiter">&quot;</span><span class="content">Invoice Approval Queue</span><span class="delimiter">&quot;</span></span>)
+                .menuGroup(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing</span><span class="delimiter">&quot;</span></span>)
+                .icon(<span class="string"><span class="delimiter">&quot;</span><span class="content">pi pi-check-square</span><span class="delimiter">&quot;</span></span>)
+                .contextScope(PageIntention.ContextScope.TENANT)
+                .dataDomainMode(PageIntention.DataDomainMode.ANY_ACCESSIBLE_DOMAIN)
+                .entry(PermissionExpr.allOf(
+                        PermissionExpr.parse(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/LIST</span><span class="delimiter">&quot;</span></span>),
+                        PermissionExpr.parse(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing/vendor/VIEW</span><span class="delimiter">&quot;</span></span>)))
+                <span class="comment">// Row-level actions in a mixed-DataDomain collection bind to row.actionList</span>
+                .rowAffordance(<span class="string"><span class="delimiter">&quot;</span><span class="content">approveInvoice</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/APPROVE</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">APPROVE</span><span class="delimiter">&quot;</span></span>)
+                .rowAffordance(<span class="string"><span class="delimiter">&quot;</span><span class="content">deleteInvoice</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/DELETE</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">DELETE</span><span class="delimiter">&quot;</span></span>)
+                <span class="comment">// Pure UI-only surface governed by standard RuleContext policies</span>
+                .affordance(<span class="string"><span class="delimiter">&quot;</span><span class="content">auditDrawer</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">ui/audit/open</span><span class="delimiter">&quot;</span></span>)
+                .build();
+
+        <span class="comment">// Composite dashboard: reachable if the user can view at least one widget</span>
+        PageIntention overview = PageIntention.builder(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing.overview</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">/billing</span><span class="delimiter">&quot;</span></span>)
+                .displayName(<span class="string"><span class="delimiter">&quot;</span><span class="content">Billing Overview</span><span class="delimiter">&quot;</span></span>)
+                .menuGroup(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing</span><span class="delimiter">&quot;</span></span>)
+                .entry(PermissionExpr.anyOf(
+                        PermissionExpr.parse(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/LIST</span><span class="delimiter">&quot;</span></span>),
+                        PermissionExpr.parse(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing/usage/VIEW</span><span class="delimiter">&quot;</span></span>)))
+                .build();
+
+        <span class="comment">// Create form: requires permission specifically in the active DataDomain</span>
+        PageIntention createInvoice = PageIntention.builder(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.create</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">/invoices/new</span><span class="delimiter">&quot;</span></span>)
+                .displayName(<span class="string"><span class="delimiter">&quot;</span><span class="content">New Invoice</span><span class="delimiter">&quot;</span></span>)
+                .menuGroup(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing</span><span class="delimiter">&quot;</span></span>)
+                .dataDomainMode(PageIntention.DataDomainMode.ACTIVE_DATA_DOMAIN)
+                .entry(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/CREATE</span><span class="delimiter">&quot;</span></span>)
+                .build();
+
+        <span class="keyword">return</span> <span class="predefined-type">List</span>.of(approvalQueue, overview, createInvoice);
+    }
+}</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_option_b_declarative_classpath_manifest_meta_infquantumpage_intentions_json">82.2.2. Option B: Declarative Classpath Manifest (<code>META-INF/quantum/page-intentions.json</code>)</h4>
+<div class="paragraph">
+<p>Applications (including UI-first teams or polyglot stacks) can declare page intentions in plain JSON at <code>src/main/resources/META-INF/quantum/page-intentions.json</code>. Both Java Jackson and <code>/security/acl-client.js</code> accept concise <code>"area/domain/action"</code> strings as well as full <code>{ "area", "functionalDomain", "action" }</code> objects:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="json">[
+  {
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">id</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval</span><span class="delimiter">&quot;</span></span>,
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">route</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">/invoices/approval</span><span class="delimiter">&quot;</span></span>,
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">displayName</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">Invoice Approval Queue</span><span class="delimiter">&quot;</span></span>,
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">menuGroup</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">billing</span><span class="delimiter">&quot;</span></span>,
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">contextScope</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">TENANT</span><span class="delimiter">&quot;</span></span>,
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">dataDomainMode</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ANY_ACCESSIBLE_DOMAIN</span><span class="delimiter">&quot;</span></span>,
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">entry</span><span class="delimiter">&quot;</span></span>: {
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">allOf</span><span class="delimiter">&quot;</span></span>: [
+        <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/LIST</span><span class="delimiter">&quot;</span></span>,
+        <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/vendor/VIEW</span><span class="delimiter">&quot;</span></span>
+      ]
+    },
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">affordances</span><span class="delimiter">&quot;</span></span>: {
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">approveInvoice</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/APPROVE</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">deleteInvoice</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/DELETE</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">auditDrawer</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ui/audit/open</span><span class="delimiter">&quot;</span></span>
+    },
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">rowAffordances</span><span class="delimiter">&quot;</span></span>: {
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">approveInvoice</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">APPROVE</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">deleteInvoice</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">DELETE</span><span class="delimiter">&quot;</span></span>
+    }
+  }
+]</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_linking_menu_items_menuitemmodel">82.2.3. Linking Menu Items (<code>MenuItemModel</code>)</h4>
+<div class="paragraph">
+<p>Link persisted <code>MenuItemModel</code> records via <code>pageIntentionId</code> (or a direct <code>requiredPermission</code> <code>PermissionExpr</code>) instead of the deprecated <code>allowedIdentities</code> list:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="java">MenuItemModel item = <span class="keyword">new</span> MenuItemModel();
+item.setRefName(<span class="string"><span class="delimiter">&quot;</span><span class="content">INVOICE_APPROVAL_MENU</span><span class="delimiter">&quot;</span></span>);
+item.setDisplayName(<span class="string"><span class="delimiter">&quot;</span><span class="content">Invoice Approval Queue</span><span class="delimiter">&quot;</span></span>);
+item.setPageIntentionId(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval</span><span class="delimiter">&quot;</span></span>);</code></pre>
+</div>
+</div>
+<hr>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_2_mixed_datadomains_datadomainpolicy_and_per_row_actionlist">82.3. 2. Mixed <code>DataDomain`s, `DataDomainPolicy</code>, and Per-Row <code>actionList</code></h3>
+<div class="paragraph">
+<p>In Quantum, a <code>DataDomain</code> is a configurable vector (<code>orgRefName</code>, <code>accountNum</code>, <code>tenantId</code>, <code>dataSegment</code>, <code>ownerId</code>, plus optional location/transaction coordinates and <code>DataDomainPolicy</code> facet/fixed bindings). Because a single collection query can return rows belonging to <strong>multiple DataDomains</strong> where the user has different permissions per row:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p><strong>At the page level (<code>DataDomainMode.ANY_ACCESSIBLE_DOMAIN</code>, default):</strong>
+<code>PageIntentionEvaluator</code> checks whether the principal has <code>ALLOW</code> on <strong>at least 1</strong> accessible <code>DataDomain</code> by inspecting:</p>
+<div class="ulist">
+<ul>
+<li>
+<p>the principal&#8217;s active <code>PrincipalContext.dataDomain</code>,</p>
+</li>
+<li>
+<p>any <code>FIXED</code> <code>DataDomain</code> vectors configured on <code>PrincipalContext.getDataDomainPolicy()</code>,</p>
+</li>
+<li>
+<p>any explicit <code>candidateDataDomains</code> sent in <code>POST /system/permissions/pages/evaluate</code>, and</p>
+</li>
+<li>
+<p>every <code>DataDomain</code> scope exported in the identity&#8217;s <code>RuleIndexSnapshot</code>.
+When access is granted via an alternate DataDomain or varies across DataDomains, <code>PageEvaluationResult.decisionScope</code> reports <code>MIXED_DATA_DOMAIN</code> along with the exact <code>matchedDataDomains</code>.</p>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p><strong>At the create/settings page level (<code>DataDomainMode.ACTIVE_DATA_DOMAIN</code>):</strong>
+Use <code>ACTIVE_DATA_DOMAIN</code> when the user must hold permission specifically in their active <code>PrincipalContext.dataDomain</code>.</p>
+</li>
+<li>
+<p><strong>At the collection row level (<code>row.actionList</code>):</strong>
+Never use a single page-level boolean to enable/disable per-row Edit/Approve/Delete buttons in a mixed-<code>DataDomain</code> table. Let <code>BaseResource</code> / <code>repo.fillUIActions(collection)</code> compute each row&#8217;s <code>actionList</code> against that row&#8217;s own <code>DataDomain</code> and state, and gate row buttons with <code>ACLClient.canRowAction(row, action)</code>.</p>
+</li>
+</ol>
+</div>
+<hr>
+</div>
+<div class="sect2">
+<h3 id="_3_authoring_policies_with_policyintent">82.4. 3. Authoring Policies with <code>PolicyIntent</code></h3>
+<div class="paragraph">
+<p>Hand-authoring raw <code>Rule</code> JSON requires repeating 7 wildcard <code>securityURI.body</code> fields, remembering variable names in <code>andFilterString</code>, and managing global integer priorities (<code>-20</code>, <code>-10</code>, <code>0</code>, <code>10</code>, <code>50</code>, <code>100</code>) alongside <code>finalRule=true/false</code> polarity inversions.</p>
+</div>
+<div class="paragraph">
+<p><code>PolicyIntent</code> compiles readable intent declarations directly into standard Quantum <code>Policy</code> / <code>Rule</code> records via <code>PolicyIntentCompiler</code>.</p>
+</div>
+<div class="sect3">
+<h4 id="_semantic_priority_tiers_policytier">82.4.1. Semantic Priority Tiers (<code>PolicyTier</code>)</h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 16.6666%;">
+<col style="width: 16.6666%;">
+<col style="width: 16.6666%;">
+<col style="width: 50.0002%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Tier</th>
+<th class="tableblock halign-left valign-top">Compiled <code>priority</code></th>
+<th class="tableblock halign-left valign-top">Compiled <code>finalRule</code></th>
+<th class="tableblock halign-left valign-top">When to Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>HARD_DENY</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-100</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unconditional denials that must beat every allow rule (automatically forces <code>effect = DENY</code>)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>PLATFORM_OVERRIDE</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-20</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Platform/system-admin overrides that must run before tenant-scoped rules</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>APP_SPECIFIC</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>10</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Standard application role grants (default)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>TENANT_CUSTOM</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>50</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Tenant-level customizations</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ROLE_DEFAULT</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>100</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Broad baseline role defaults</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>FALLBACK</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>500</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Catch-all fallbacks</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_named_scope_presets_scopepreset">82.4.2. Named Scope Presets (<code>ScopePreset</code>)</h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 20%;">
+<col style="width: 40%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Preset</th>
+<th class="tableblock halign-left valign-top">Compiled <code>andFilterString</code></th>
+<th class="tableblock halign-left valign-top">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>OWN_RECORDS</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>dataDomain.ownerId:${ownerId}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Records created/owned by the calling principal</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>SAME_TENANT</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>dataDomain.tenantId:${pTenantId}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Records within the calling principal&#8217;s active tenant (default)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>SAME_ORG</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>dataDomain.orgRefName:${orgRefName}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Records within the calling principal&#8217;s organization</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>SAME_REALM</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>realmRefName:${defaultRealm}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Records within the calling principal&#8217;s realm</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>GLOBAL</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>(none)</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unfiltered (platform/control-plane roles or hard denies)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>CUSTOM</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>customFilter</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Explicit BIAPI filter string escape hatch (linted for valid <code>${&#8230;&#8203;}</code> variables)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_action_presets_page_bundle_selectors">82.4.3. Action Presets &amp; Page Bundle Selectors</h4>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Action presets</strong> inside <code>targets</code> / <code>allow</code> / <code>deny</code>: <code>read</code> (<code>LIST</code>, <code>VIEW</code>), <code>write</code> (<code>CREATE</code>, <code>UPDATE</code>), <code>crud</code> (<code>LIST</code>, <code>VIEW</code>, <code>CREATE</code>, <code>UPDATE</code>, <code>DELETE</code>), <code>manage</code> (<code>*</code>), or any explicit action name (<code>APPROVE</code>, <code>EXPORT</code>, etc.).</p>
+</li>
+<li>
+<p><strong>Page bundle selectors</strong> inside <code>pages</code>:</p>
+<div class="ulist">
+<ul>
+<li>
+<p><code>"invoices.approval"</code> or <code>"invoices.approval:entry"</code> &#8594; expands to <code>entry</code> permissions</p>
+</li>
+<li>
+<p><code>"invoices.approval:*"</code> &#8594; expands to <code>entry</code> + all <code>affordances</code></p>
+</li>
+<li>
+<p><code>"invoices.approval:approveInvoice"</code> &#8594; on <code>ALLOW</code>, expands to <code>entry</code> + <code>approveInvoice</code>; on <code>DENY</code>, expands <strong>only</strong> to <code>deleteInvoice</code> / named affordance so denying a button never accidentally denies entering the page.</p>
+</li>
+</ul>
+</div>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_java_json_authoring_example">82.4.4. Java &amp; JSON Authoring Example</h4>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="java">PolicyIntent approverIntent = <span class="keyword">new</span> PolicyIntent();
+approverIntent.setPrincipalId(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoice-approver</span><span class="delimiter">&quot;</span></span>);
+
+PolicyIntent.Grant queueAccess = <span class="keyword">new</span> PolicyIntent.Grant();
+queueAccess.setName(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoice-approver-queue</span><span class="delimiter">&quot;</span></span>);
+queueAccess.setTier(PolicyIntent.PolicyTier.APP_SPECIFIC);
+queueAccess.setScope(PolicyIntent.ScopePreset.SAME_TENANT);
+queueAccess.setPages(<span class="predefined-type">List</span>.of(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval:approveInvoice</span><span class="delimiter">&quot;</span></span>));
+queueAccess.setExcludedFields(<span class="predefined-type">List</span>.of(<span class="string"><span class="delimiter">&quot;</span><span class="content">costCenterSecret</span><span class="delimiter">&quot;</span></span>));
+
+PolicyIntent.Grant denyDelete = <span class="keyword">new</span> PolicyIntent.Grant();
+denyDelete.setName(<span class="string"><span class="delimiter">&quot;</span><span class="content">deny-invoice-delete</span><span class="delimiter">&quot;</span></span>);
+denyDelete.setTier(PolicyIntent.PolicyTier.HARD_DENY);
+denyDelete.setScope(PolicyIntent.ScopePreset.GLOBAL);
+denyDelete.setPages(<span class="predefined-type">List</span>.of(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval:deleteInvoice</span><span class="delimiter">&quot;</span></span>)); <span class="comment">// denies ONLY DELETE, not entry</span>
+
+approverIntent.setGrants(<span class="predefined-type">List</span>.of(queueAccess, denyDelete));
+
+<span class="predefined-type">Policy</span> compiled = PolicyIntentCompiler.compile(approverIntent, registeredPages);
+<span class="predefined-type">List</span>&lt;PolicyLinter.LintIssue&gt; issues = PolicyLinter.lint(compiled, discoveredVocabulary);</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Equivalent JSON (can be passed directly to MCP <code>security_compile_intent</code> or <code>security_evaluate_page</code> dry-run):</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="json">{
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">principalId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">invoice-approver</span><span class="delimiter">&quot;</span></span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">grants</span><span class="delimiter">&quot;</span></span>: [
+    {
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">name</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">invoice-approver-queue</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">tier</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">APP_SPECIFIC</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">scope</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">SAME_TENANT</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">pages</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval:approveInvoice</span><span class="delimiter">&quot;</span></span>],
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">excludedFields</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">costCenterSecret</span><span class="delimiter">&quot;</span></span>]
+    },
+    {
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">name</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">deny-invoice-delete</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">tier</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">HARD_DENY</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">scope</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">GLOBAL</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">deny</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">billing/invoice</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">DELETE</span><span class="delimiter">&quot;</span></span>] }
+    }
+  ]
+}</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_static_linting_policylinter">82.4.5. Static Linting (<code>PolicyLinter</code>)</h4>
+<div class="paragraph">
+<p><code>PolicyLinter.lint(policy, vocabulary)</code> catches common policy bugs before runtime:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>BODY_TEMPLATE_VARIABLE</code> (<code>ERROR</code>) — <code>${pTenantId}</code> or <code>${ownerId}</code> mistakenly placed in <code>securityURI.body</code> (which matches literally and silently fails) instead of <code>andFilterString</code>.</p>
+</li>
+<li>
+<p><code>UNKNOWN_AREA</code> / <code>UNKNOWN_DOMAIN</code> / <code>UNKNOWN_ACTION</code> (<code>ERROR</code>) — rule names a triple absent from the runtime/OpenAPI vocabulary (the <code>ui</code> area and <code>*</code> wildcards are exempted).</p>
+</li>
+<li>
+<p><code>UNKNOWN_FILTER_VARIABLE</code> (<code>WARNING</code>) — unrecognized <code>${&#8230;&#8203;}</code> token in <code>andFilterString</code>/<code>orFilterString</code>.</p>
+</li>
+<li>
+<p><code>WILDCARD_ALL_ALLOW</code> (<code>WARNING</code>) — <code><strong>/</strong>/*</code> <code>ALLOW</code> granted to a non-platform role.</p>
+</li>
+<li>
+<p><code>RULE_SHADOWED_BY_FINAL</code> / <code>NON_FINAL_PRIORITY_OVERWRITE</code> (<code>WARNING</code>) — conflicting rules on the same header.</p>
+</li>
+</ul>
+</div>
+<hr>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_4_fast_offline_testing_policytestharness">82.5. 4. Fast Offline Testing (<code>PolicyTestHarness</code>)</h3>
+<div class="paragraph">
+<p><code>PolicyTestHarness</code> (<code>quantum-morphia-repos</code>) runs Quantum&#8217;s real <code>RuleContext</code> in-memory with zero MongoDB or Auth infrastructure so developers and AI agents can verify page access, mixed DataDomains, tenant filters, and field exclusions in milliseconds:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="java"><span class="annotation">@Test</span>
+<span class="type">void</span> invoiceApproverCanReviewAndApproveButNeverDelete() {
+    PolicyTestHarness harness = PolicyTestHarness.create()
+            .withPage(approvalQueue)
+            .withIntent(approverIntent)
+            .assertNoLintErrors(vocabulary);
+
+    harness.asRole(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoice-approver</span><span class="delimiter">&quot;</span></span>).inTenant(<span class="string"><span class="delimiter">&quot;</span><span class="content">acme</span><span class="delimiter">&quot;</span></span>)
+            .assertCanEnterPage(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval</span><span class="delimiter">&quot;</span></span>)
+            .assertCanAfford(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">approveInvoice</span><span class="delimiter">&quot;</span></span>)
+            .assertCannotAfford(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">deleteInvoice</span><span class="delimiter">&quot;</span></span>)
+            .assertCannotAfford(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">auditDrawer</span><span class="delimiter">&quot;</span></span>)
+            .assertDenied(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">invoice</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">DELETE</span><span class="delimiter">&quot;</span></span>)
+            .assertAllowed(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">invoice</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">APPROVE</span><span class="delimiter">&quot;</span></span>)
+                .withFilterContaining(<span class="string"><span class="delimiter">&quot;</span><span class="content">dataDomain.tenantId:${pTenantId}</span><span class="delimiter">&quot;</span></span>)
+                .withExcludedField(<span class="string"><span class="delimiter">&quot;</span><span class="content">costCenterSecret</span><span class="delimiter">&quot;</span></span>);
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Testing mixed-<code>DataDomain</code> access (user denied in own org, allowed in shared partner org):</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="java">DataDomain sharedPartner = <span class="keyword">new</span> DataDomain(<span class="string"><span class="delimiter">&quot;</span><span class="content">partner-shared</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">acct-shared</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">shared-tenant</span><span class="delimiter">&quot;</span></span>, <span class="integer">0</span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">system@shared.com</span><span class="delimiter">&quot;</span></span>);
+
+PolicyTestHarness.Scenario user = harness.asRole(<span class="string"><span class="delimiter">&quot;</span><span class="content">partner-viewer</span><span class="delimiter">&quot;</span></span>)
+        .inOrg(<span class="string"><span class="delimiter">&quot;</span><span class="content">acme</span><span class="delimiter">&quot;</span></span>)
+        .inTenant(<span class="string"><span class="delimiter">&quot;</span><span class="content">acme-tenant</span><span class="delimiter">&quot;</span></span>)
+        .withCandidateDataDomains(sharedPartner);
+
+PageIntentionEvaluator.PageEvaluationResult res = user.evaluatePage(<span class="string"><span class="delimiter">&quot;</span><span class="content">catalog.shared</span><span class="delimiter">&quot;</span></span>);
+assertTrue(res.accessible());
+assertEquals(<span class="string"><span class="delimiter">&quot;</span><span class="content">MIXED_DATA_DOMAIN</span><span class="delimiter">&quot;</span></span>, res.decisionScope());</code></pre>
+</div>
+</div>
+<hr>
+</div>
+<div class="sect2">
+<h3 id="_5_frontend_usage_securityacl_client_js_rest_apis">82.6. 5. Frontend Usage (<code>/security/acl-client.js</code> &amp; REST APIs)</h3>
+<div class="paragraph">
+<p>Quantum ships a standalone, framework-agnostic UMD library at <code>GET /security/acl-client.js</code> with zero external UI framework dependencies.</p>
+</div>
+<div class="sect3">
+<h4 id="_authoritative_server_page_evaluation_recommended_for_db_policies_excludedfields">82.6.1. Authoritative Server Page Evaluation (Recommended for DB Policies + <code>excludedFields</code>)</h4>
+<div class="paragraph">
+<p>Fetch <code>POST /system/permissions/pages/evaluate</code> once on session load or tenant switch, then wrap the response with <code>ACLClient.interpretPageEvaluateResponse(&#8230;&#8203;)</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="javascript">const pageResults = await fetch(<span class="string"><span class="delimiter">'</span><span class="content">/system/permissions/pages/evaluate</span><span class="delimiter">'</span></span>, {
+  <span class="key">method</span>: <span class="string"><span class="delimiter">'</span><span class="content">POST</span><span class="delimiter">'</span></span>,
+  <span class="key">headers</span>: {
+    <span class="key"><span class="delimiter">'</span><span class="content">Authorization</span><span class="delimiter">'</span></span>: <span class="error">`</span>Bearer <span class="predefined">$</span>{token}<span class="error">`</span>,
+    <span class="key"><span class="delimiter">'</span><span class="content">Content-Type</span><span class="delimiter">'</span></span>: <span class="string"><span class="delimiter">'</span><span class="content">application/json</span><span class="delimiter">'</span></span>
+  },
+  <span class="key">body</span>: JSON.stringify({ <span class="key">includeDiagnostics</span>: <span class="predefined-constant">false</span> })
+}).then(r =&gt; r.json());
+
+const pages = window.ACLClient.interpretPageEvaluateResponse(pageResults);
+
+<span class="comment">// 1) Sidebar navigation filtering (fail-closed by pageIntentionId)</span>
+const visibleNav = pages.filterNavItems([
+  { <span class="key">label</span>: <span class="string"><span class="delimiter">'</span><span class="content">Home</span><span class="delimiter">'</span></span>, <span class="key">to</span>: <span class="string"><span class="delimiter">'</span><span class="content">/</span><span class="delimiter">'</span></span> },
+  { <span class="key">label</span>: <span class="string"><span class="delimiter">'</span><span class="content">Invoice Approval</span><span class="delimiter">'</span></span>, <span class="key">to</span>: <span class="string"><span class="delimiter">'</span><span class="content">/invoices/approval</span><span class="delimiter">'</span></span>, <span class="key">pageIntentionId</span>: <span class="string"><span class="delimiter">'</span><span class="content">invoices.approval</span><span class="delimiter">'</span></span> }
+]);
+
+<span class="comment">// 2) Route guard</span>
+<span class="keyword">if</span> (!pages.canEnterPage(<span class="string"><span class="delimiter">'</span><span class="content">invoices.approval</span><span class="delimiter">'</span></span>)) {
+  router.replace(<span class="string"><span class="delimiter">'</span><span class="content">/forbidden</span><span class="delimiter">'</span></span>);
+}
+
+<span class="comment">// 3) Page-level controls and domain-scoped field hiding</span>
+const showAuditDrawer = pages.canAfford(<span class="string"><span class="delimiter">'</span><span class="content">invoices.approval</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">auditDrawer</span><span class="delimiter">'</span></span>);
+const hideCostSecret = pages.isFieldExcluded(<span class="string"><span class="delimiter">'</span><span class="content">invoices.approval</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">costCenterSecret</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">billing/invoice</span><span class="delimiter">'</span></span>);
+
+<span class="comment">// 4) Per-row controls inside a mixed-DataDomain collection (from repo.fillUIActions)</span>
+const canApproveRow = window.ACLClient.canRowAction(invoiceRow, <span class="string"><span class="delimiter">'</span><span class="content">APPROVE</span><span class="delimiter">'</span></span>);
+const canDeleteRow = window.ACLClient.canRowAction(invoiceRow, <span class="string"><span class="delimiter">'</span><span class="content">DELETE</span><span class="delimiter">'</span></span>);
+const rowActions = window.ACLClient.enabledRowActions(invoiceRow);</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_client_side_snapshot_evaluation_check_with_index">82.6.2. Client-Side Snapshot Evaluation (<code>check-with-index</code>)</h4>
+<div class="paragraph">
+<p>When using a cached <code>RuleIndexSnapshot</code> from <code>POST /system/permissions/check-with-index</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="javascript"><span class="comment">// Mixed-DataDomain check: true if allowed on at least 1 DataDomain scope in the snapshot</span>
+const hasAnyCatalogAccess = ACLClient.canInAnyDataDomain(snapshot, <span class="string"><span class="delimiter">'</span><span class="content">catalog</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">item</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">LIST</span><span class="delimiter">'</span></span>);
+const matchedScopes = ACLClient.matchingDataDomainScopes(snapshot, <span class="string"><span class="delimiter">'</span><span class="content">catalog</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">item</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">LIST</span><span class="delimiter">'</span></span>);
+
+<span class="comment">// Page entry, affordances, nav filtering, and diagnostics</span>
+const canEnter = ACLClient.canEnterPage(snapshot, invoiceApprovalPage);
+const canApprove = ACLClient.canAfford(snapshot, invoiceApprovalPage, <span class="string"><span class="delimiter">'</span><span class="content">approveInvoice</span><span class="delimiter">'</span></span>);
+const visible = ACLClient.filterNavItems(snapshot, navItems, <span class="predefined-constant">null</span>, { <span class="key">pagesById</span>: registeredPages });
+const debugInfo = ACLClient.explainPageAccess(snapshot, invoiceApprovalPage);</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_curl_examples_2">82.6.3. cURL Examples</h4>
+<div class="listingblock">
+<div class="title">Export all registered PageIntentions (read-only catalog for UIs, SDK generators, and external simulators)</div>
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="bash">curl -sS -H &quot;Authorization: Bearer $JWT&quot; \
+  http://localhost:8080/system/permissions/pages</code></pre>
+</div>
+</div>
+<div class="listingblock">
+<div class="title">Evaluate PageIntentions for the signed-in caller with diagnostics</div>
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="bash">curl -sS -X POST \
+  -H &quot;Authorization: Bearer $JWT&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  http://localhost:8080/system/permissions/pages/evaluate \
+  -d '{
+    &quot;pageIds&quot;: [&quot;invoices.approval&quot;],
+    &quot;includeDiagnostics&quot;: true
+  }'</code></pre>
+</div>
+</div>
+<hr>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_6_polyglot_non_java_backends_python_rust_go_node">82.7. 6. Polyglot Non-Java Backends (Python, Rust, Go, Node)</h3>
+<div class="paragraph">
+<p>Because Quantum projects functional permissions onto OpenAPI operations (<code>x-quantum-permission</code>) instead of relying on a Java-only build artifact, non-Java backends participate in the exact same contract:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p><strong>Java (Quarkus):</strong> <code>FunctionalPermissionOpenApiFilter</code> (<code>quantum-rest-core</code>) automatically emits <code>x-quantum-permission</code> on every OpenAPI operation and <code>x-quantum-vocabulary</code> at the document root from runtime <code>@FunctionalMapping</code> / <code>@FunctionalAction</code> annotations.</p>
+</li>
+<li>
+<p><strong>Python (FastAPI) / Rust (<code>utoipa</code>/<code>aide</code>):</strong> Emit the same <code>x-quantum-permission</code> extension on route definitions and enforce at runtime via <code>GET /v1/authz/filter</code> (or a co-located Quantum policy sidecar):</p>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="python"><span class="keyword">from</span> <span class="include">fastapi</span> <span class="keyword">import</span> <span class="include">FastAPI</span>
+
+app = FastAPI()
+
+<span class="decorator">@app.get</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">/invoices</span><span class="delimiter">&quot;</span></span>, openapi_extra={<span class="string"><span class="delimiter">&quot;</span><span class="content">x-quantum-permission</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/LIST</span><span class="delimiter">&quot;</span></span>})
+<span class="keyword">def</span> <span class="function">list_invoices</span>():
+    ...
+
+<span class="decorator">@app.get</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">/vendors/{vendor_id}</span><span class="delimiter">&quot;</span></span>, openapi_extra={<span class="string"><span class="delimiter">&quot;</span><span class="content">x-quantum-permission</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/vendor/VIEW</span><span class="delimiter">&quot;</span></span>})
+<span class="keyword">def</span> <span class="function">get_vendor</span>(vendor_id: <span class="predefined">str</span>):
+    ...
+
+<span class="decorator">@app.post</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">/invoices/{invoice_id}/approve</span><span class="delimiter">&quot;</span></span>, openapi_extra={<span class="string"><span class="delimiter">&quot;</span><span class="content">x-quantum-permission</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/APPROVE</span><span class="delimiter">&quot;</span></span>})
+<span class="keyword">def</span> <span class="function">approve_invoice</span>(invoice_id: <span class="predefined">str</span>):
+    ...</code></pre>
+</div>
+</div>
+</li>
+<li>
+<p><strong>Ingest into Quantum tooling (<code>OpenApiVocabularyReader</code>):</strong></p>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="java">OpenApiVocabularyReader.OpenApiVocabulary vocab = OpenApiVocabularyReader.readJson(fastApiOpenApiJson);
+<span class="predefined-type">List</span>&lt;PolicyLinter.LintIssue&gt; issues = PolicyLinter.lint(compiledPolicy, vocab.vocabulary());</code></pre>
+</div>
+</div>
+</li>
+</ol>
+</div>
+<hr>
+</div>
+<div class="sect2">
+<h3 id="_7_ai_agent_top_down_ui_first_workflow_mcpsecuritytools">82.8. 7. AI Agent Top-Down UI-First Workflow (<code>McpSecurityTools</code>)</h3>
+<div class="paragraph">
+<p><code>quantum-mcp-server</code> exposes five native MCP tools (<code>McpSecurityTools</code>) alongside the <code>quantum://permission-hints</code> resource so AI agents can design and verify UI + policy wiring deterministically instead of guessing from prose:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">MCP Tool</th>
+<th class="tableblock halign-left valign-top">Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>security_vocabulary(area?, domain?, openApiJson?)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Returns live runtime-discovered <code>(area, functionalDomain, actions)</code>, REST endpoint bindings, and registered <code>PageIntention`s—or parses any Python/Rust/Node `openApiJson</code> carrying <code>x-quantum-permission</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>security_evaluate_page(pageId?, pageIntentionJson?, includeDiagnostics?, simulateIntentJson?)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Evaluates a registered or ad-hoc <code>PageIntention</code>, reporting <code>accessible</code>, <code>decisionScope</code> (<code>EXACT</code>, <code>SCOPED</code>, <code>MIXED_DATA_DOMAIN</code>, <code>DENY</code>), <code>matchedDataDomains</code>, <code>excludedFieldsByDomain</code>, <code>missingEntryPermissions</code>, and a <code>suggestedMinimalGrant</code>. Pass <code>simulateIntentJson</code> to dry-run an unsaved <code>PolicyIntent</code> in an isolated in-memory <code>RuleContext</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>security_compile_intent(intentJson, pagesJson?, openApiJson?)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Compiles a <code>PolicyIntent</code> into standard Quantum <code>Policy</code>/<code>Rule</code> JSON and automatically lints it against the live or OpenAPI vocabulary.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>security_lint_policy(policyJson, openApiJson?)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Validates any raw Quantum <code>Policy</code> JSON for <code>securityURI.body</code> variable traps, unknown filter variables, undeclared vocabulary, and priority/finalRule shadowing.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>security_check(area, functionalDomain, action, tenantId?, ownerId?)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Explains a single <code>(area, domain, action)</code> decision with <code>winningRuleName</code>, priority, <code>finalRule</code>, <code>filterConstraints</code>, and <code>excludedFields</code>.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="sect3">
+<h4 id="_recommended_top_down_agent_loop">82.8.1. Recommended Top-Down Agent Loop</h4>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p>Call <code>security_vocabulary</code> (passing <code>openApiJson</code> if targeting a Python/Rust service) to get exact <code>(area, domain, action)</code> triples.</p>
+</li>
+<li>
+<p>Draft a <code>PageIntention</code> JSON for the new screen (entry <code>allOf</code>/<code>anyOf</code>, <code>affordances</code>, <code>rowAffordances</code>, <code>dataDomainMode</code>).</p>
+</li>
+<li>
+<p>Call <code>security_evaluate_page(pageIntentionJson=&#8230;&#8203;, includeDiagnostics=true)</code> to inspect gaps and get <code>suggestedMinimalGrant</code>.</p>
+</li>
+<li>
+<p>Author a <code>PolicyIntent</code> JSON (using <code>PolicyTier</code>, <code>ScopePreset</code>, and <code>pages</code> bundles) and dry-run it with <code>security_evaluate_page(&#8230;&#8203;, simulateIntentJson=&#8230;&#8203;)</code>.</p>
+</li>
+<li>
+<p>Compile and lint via <code>security_compile_intent</code>, then add a 10-line <code>PolicyTestHarness</code> JUnit test to lock in the behavior.</p>
+</li>
+</ol>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_see_also_2">82.9. See Also</h3>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="./user-guide/permissions.html">Permissions and Policy Authoring</a></p>
+</li>
+<li>
+<p><a href="./user-guide/permission-resource.html">Permission Resource: Check APIs and Client Usage</a></p>
+</li>
+<li>
+<p><a href="./user-guide/security-annotations.html">Security Annotations &amp; Runtime Vocabulary Discovery</a></p>
+</li>
+<li>
+<p><a href="./user-guide/action-enablement.html#action-enablement">Scoped Action Enablement</a></p>
+</li>
+<li>
+<p><a href="./user-guide/mcp-server-and-client.html#mcp-server-and-client">MCP Server and Client</a>
+== Scoped Action Enablement</p>
+</li>
+</ul>
+</div>
 <div class="paragraph">
 <p>Scoped action enablement is the framework-level answer to the question:</p>
 </div>
@@ -19955,8 +20683,9 @@ path. Policy still governs every read and write.</p>
 <div class="paragraph">
 <p>This guide documents the runtime API, manifest model, SPI contracts, and the framework&#8217;s built-in dependency types.</p>
 </div>
+</div>
 <div class="sect2">
-<h3 id="_core_principle">82.1. Core principle</h3>
+<h3 id="_core_principle">82.10. Core principle</h3>
 <div class="paragraph">
 <p>The atomic unit is still the same scoped action tuple already used by Quantum security:</p>
 </div>
@@ -20008,7 +20737,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_what_the_framework_returns">82.2. What the framework returns</h3>
+<h3 id="_what_the_framework_returns">82.11. What the framework returns</h3>
 <div class="paragraph">
 <p>Each evaluated action produces four booleans:</p>
 </div>
@@ -20060,7 +20789,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_runtime_models_2">82.3. Runtime models</h3>
+<h3 id="_runtime_models_2">82.12. Runtime models</h3>
 <div class="paragraph">
 <p>The runtime contracts live in <code>quantum-action-enablement-models</code>.</p>
 </div>
@@ -20112,7 +20841,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_rest_api_2">82.4. REST API</h3>
+<h3 id="_rest_api_2">82.13. REST API</h3>
 <div class="paragraph">
 <p>The runtime API lives in <code>quantum-action-enablement-quarkus</code> and is exposed by <code>ActionEnablementResource</code>.</p>
 </div>
@@ -20146,7 +20875,7 @@ path. Policy still governs every read and write.</p>
 </ul>
 </div>
 <div class="sect3">
-<h4 id="_check_request">82.4.1. Check request</h4>
+<h4 id="_check_request">82.13.1. Check request</h4>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="json">{
@@ -20176,7 +20905,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_check_response">82.4.2. Check response</h4>
+<h4 id="_check_response">82.13.2. Check response</h4>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="json">{
@@ -20214,7 +20943,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_manifest_response">82.4.3. Manifest response</h4>
+<h4 id="_manifest_response">82.13.3. Manifest response</h4>
 <div class="paragraph">
 <p><code>GET /system/actions/enablement/manifest</code> returns the registered <code>ScopedActionRequirement</code> entries after all CDI contributors have been aggregated.</p>
 </div>
@@ -20240,7 +20969,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_manifest_model_and_contributor_spi">82.5. Manifest model and contributor SPI</h3>
+<h3 id="_manifest_model_and_contributor_spi">82.14. Manifest model and contributor SPI</h3>
 <div class="paragraph">
 <p>The dependency relationships between settings, feature flags, and scoped actions are expressed as <code>ScopedActionRequirement</code> entries.</p>
 </div>
@@ -20289,7 +21018,7 @@ path. Policy still governs every read and write.</p>
 </ul>
 </div>
 <div class="sect3">
-<h4 id="_contributor_precedence">82.5.1. Contributor precedence</h4>
+<h4 id="_contributor_precedence">82.14.1. Contributor precedence</h4>
 <div class="paragraph">
 <p>Contributors are sorted by ascending <code>priority()</code>. Requirements are then indexed by scoped action key.</p>
 </div>
@@ -20312,7 +21041,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_resolver_spi_2">82.6. Resolver SPI</h3>
+<h3 id="_resolver_spi_2">82.15. Resolver SPI</h3>
 <div class="paragraph">
 <p>Each dependency type is resolved by an <code>ActionDependencyResolver</code>:</p>
 </div>
@@ -20359,7 +21088,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_built_in_oss_dependency_types_2">82.7. Built-in OSS dependency types</h3>
+<h3 id="_built_in_oss_dependency_types_2">82.16. Built-in OSS dependency types</h3>
 <div class="paragraph">
 <p>The open-source framework currently ships with these resolver types:</p>
 </div>
@@ -20435,7 +21164,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_evaluation_behavior">82.8. Evaluation behavior</h3>
+<h3 id="_evaluation_behavior">82.17. Evaluation behavior</h3>
 <div class="paragraph">
 <p><code>ScopedActionEnablementService</code> evaluates dependencies for each requested action and aggregates blockers by impact.</p>
 </div>
@@ -20482,7 +21211,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_example_contributor_2">82.9. Example contributor</h3>
+<h3 id="_example_contributor_2">82.18. Example contributor</h3>
 <div class="paragraph">
 <p>The framework itself contributes manifest entries for the action-enablement API. Applications then contribute their own operational requirements.</p>
 </div>
@@ -20538,7 +21267,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_relationship_to_permissions_and_ui_actions">82.10. Relationship to permissions and UI actions</h3>
+<h3 id="_relationship_to_permissions_and_ui_actions">82.19. Relationship to permissions and UI actions</h3>
 <div class="paragraph">
 <p>Action enablement complements existing security behavior rather than replacing it.</p>
 </div>
@@ -20582,7 +21311,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_enterprise_extensions_2">82.11. Enterprise extensions</h3>
+<h3 id="_enterprise_extensions_2">82.20. Enterprise extensions</h3>
 <div class="paragraph">
 <p>The framework module is intentionally generic. Enterprise modules can contribute deeper operational resolvers through the same <code>ActionDependencyResolver</code> SPI.</p>
 </div>
@@ -20629,7 +21358,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_guidance_2">82.12. Guidance</h3>
+<h3 id="_guidance_2">82.21. Guidance</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -20654,12 +21383,12 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="security-annotations">82.13. Security Annotations: FunctionalMapping and FunctionalAction</h3>
+<h3 id="security-annotations">82.22. Security Annotations: FunctionalMapping and FunctionalAction</h3>
 <div class="paragraph">
 <p>Quantum uses annotations to declare a model or resource&#8217;s functional area, domain, and actions for security evaluation. This replaces the legacy <code>bmFunctionalArea()</code> and <code>bmFunctionalDomain()</code> methods.</p>
 </div>
 <div class="sect3">
-<h4 id="_functionalmapping">82.13.1. @FunctionalMapping</h4>
+<h4 id="_functionalmapping">82.22.1. @FunctionalMapping</h4>
 <div class="paragraph">
 <p>Use <code>@FunctionalMapping</code> on model classes or resource classes to declare their business placement:</p>
 </div>
@@ -20685,7 +21414,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_functionalaction">82.13.2. @FunctionalAction</h4>
+<h4 id="_functionalaction">82.22.2. @FunctionalAction</h4>
 <div class="paragraph">
 <p>Use <code>@FunctionalAction</code> on JAX-RS resource methods when the action differs from the HTTP verb default:</p>
 </div>
@@ -20720,7 +21449,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_default_action_mapping">82.13.3. Default Action Mapping</h4>
+<h4 id="_default_action_mapping">82.22.3. Default Action Mapping</h4>
 <div class="paragraph">
 <p>When <code>@FunctionalAction</code> is not present, the action is inferred in two steps. First the request path is checked for a keyword: a path containing <code>/list</code> gives <code>LIST</code>, <code>/create</code> gives <code>CREATE</code>, <code>/delete</code> gives <code>DELETE</code> and <code>/update</code> gives <code>UPDATE</code>. If none matches, the HTTP method decides:</p>
 </div>
@@ -20763,7 +21492,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_how_the_framework_uses_these_annotations">82.13.4. How the Framework Uses These Annotations</h4>
+<h4 id="_how_the_framework_uses_these_annotations">82.22.4. How the Framework Uses These Annotations</h4>
 <div class="sect4">
 <h5 id="_securityfilter">SecurityFilter</h5>
 <div class="paragraph">
@@ -20836,7 +21565,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_migration_from_legacy_methods">82.13.5. Migration from Legacy Methods</h4>
+<h4 id="_migration_from_legacy_methods">82.22.5. Migration from Legacy Methods</h4>
 <div class="sect4">
 <h5 id="_current_legacy_approach">Current (Legacy) Approach</h5>
 <div class="listingblock">
@@ -20879,7 +21608,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_best_practices_2">82.13.6. Best Practices</h4>
+<h4 id="_best_practices_2">82.22.6. Best Practices</h4>
 <div class="sect4">
 <h5 id="_consistent_naming">Consistent Naming</h5>
 <div class="paragraph">
@@ -20938,7 +21667,7 @@ path. Policy still governs every read and write.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_bypassing_data_scoping_for_system_operations">82.13.7. Bypassing Data Scoping for System Operations</h4>
+<h4 id="_bypassing_data_scoping_for_system_operations">82.22.7. Bypassing Data Scoping for System Operations</h4>
 <div class="paragraph">
 <p>Some endpoints perform system-level operations that don&#8217;t operate on tenant-scoped data entities. For example:</p>
 </div>
@@ -21075,7 +21804,7 @@ Only use <code>bypassDataScoping = true</code> for endpoints that genuinely do n
 </div>
 </div>
 <div class="sect3">
-<h4 id="_integration_with_permission_rules">82.13.8. Integration with Permission Rules</h4>
+<h4 id="_integration_with_permission_rules">82.22.8. Integration with Permission Rules</h4>
 <div class="paragraph">
 <p>Annotations feed into permission rule matching. A rule&#8217;s <code>securityURI.header</code> names an identity (a userId or a role), an area, a functional domain and an action; the area and domain are the ones <code>@FunctionalMapping</code> declares, and the action is the resolved action. Rules do not match on HTTP method or URL, and they have no <code>rolesAny</code> / <code>rolesAll</code> fields: write one rule per role.</p>
 </div>
@@ -21112,7 +21841,7 @@ Only use <code>bypassDataScoping = true</code> for endpoints that genuinely do n
 </div>
 </div>
 <div class="sect3">
-<h4 id="_platform_system_apis_and_realm_administration">82.13.9. Platform system APIs and realm administration</h4>
+<h4 id="_platform_system_apis_and_realm_administration">82.22.9. Platform system APIs and realm administration</h4>
 <div class="paragraph">
 <p>Reserve <code>@RolesAllowed("system")</code> for platform operations: tenant provisioning,
 realm/application catalog deletion, arbitrary-user realm discovery, credential
@@ -21143,89 +21872,53 @@ wire payloads.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_vocabulary_from_code">82.13.10. Vocabulary from code</h4>
+<h4 id="_runtime_vocabulary_discovery_and_openapi_projection">82.22.10. Runtime vocabulary discovery and OpenAPI projection</h4>
 <div class="paragraph">
-<p>An application&#8217;s functional vocabulary (area &#8594; domain &#8594; action) is what its code maps. The
-<code>quantum-vocabulary-processor</code> annotation processor derives it at compile time and checks the
-application&#8217;s identity pack against it, so the pack, the code and the policies cannot drift apart.</p>
-</div>
-<div class="paragraph">
-<p>What the processor reads, mirroring how <code>SecurityFilter</code> resolves a request:</p>
+<p>An application&#8217;s functional vocabulary (area &#8594; domain &#8594; action) is discovered directly at runtime from its <code>@FunctionalMapping</code> and <code>@FunctionalAction</code> annotations (as well as concrete <code>UnversionedBaseModel</code> types and <code>BaseResource</code> endpoints):</p>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p>a concrete model (subtype of <code>UnversionedBaseModel</code>) with <code>@FunctionalMapping</code>: its area/domain
-with the persistence actions (<code>LIST, VIEW, CREATE, UPDATE, DELETE</code>; option
-<code>quantum.vocabulary.persistenceActions</code>);</p>
+<p><code>GET /system/permissions/fd?includeActions=true</code> exports the application&#8217;s live <code>area &#8594; domain &#8594; [actions]</code> vocabulary for operators, simulators, and external tools.</p>
 </li>
 <li>
-<p>every method with <code>@FunctionalAction</code> or a JAX-RS HTTP method, own or inherited (so <code>BaseResource</code>
-endpoints count): the mapping is the <code>BaseResource</code> model&#8217;s, else the method&#8217;s, else the class&#8217;s;
-the action is <code>@FunctionalAction</code>, else the <code>/list</code>, <code>/create</code>, <code>/delete</code>, <code>/update</code> path keyword,
-else the HTTP verb (see <a href="#_default_action_mapping">Default Action Mapping</a>);</p>
+<p><code>FunctionalPermissionOpenApiFilter</code> (<code>quantum-rest-core</code>) projects <code>x-quantum-permission</code> (<code>area</code>, <code>functionalDomain</code>, <code>action</code>, <code>permission</code>) directly onto each OpenAPI operation and publishes root <code>x-quantum-vocabulary</code>. Non-Java services (Python FastAPI, Rust Axum/<code>utoipa</code>, Node) emit the exact same <code>x-quantum-permission</code> extension, parsed by <code>OpenApiVocabularyReader</code>.</p>
 </li>
 <li>
-<p>the identity pack&#8217;s application row: its <code>roles</code> and its <code>uses</code> (borrowed areas). A mapping in a
-borrowed area must name a domain <code>uses</code> lists.</p>
+<p><code>GET /system/permissions/pages</code> and <code>POST /system/permissions/pages/evaluate</code> expose declared <code>PageIntention</code> definitions (<code>PageIntentionContributor</code> SPI or <code>META-INF/quantum/page-intentions.json</code>) and evaluate page entry + affordances against <code>RuleContext</code>.</p>
 </li>
 </ul>
 </div>
+</div>
+<div class="sect3">
+<h4 id="_page_intentions_mixed_datadomains_and_policy_intents">82.22.11. Page Intentions, Mixed DataDomains, and Policy Intents</h4>
 <div class="paragraph">
-<p>It writes <code>META-INF/quantum/vocabulary.json</code> (schema <code>quantum.vocabulary.v1</code>: <code>applicationId</code>,
-<code>contentHash</code>, <code>areas[].domains[].actions</code>, <code>uses</code>, <code>roles</code>, and <code>sources</code> naming where each domain
-comes from; the hash covers the vocabulary and roles, not <code>sources</code>).</p>
+<p>To bridge top-down UI development with backend Quantum policies (without hardcoded role lists):</p>
 </div>
-<div class="paragraph">
-<p>The pack&#8217;s <code>functionalArea</code> and <code>functionalDomain</code> datasets are generated from it; the application
-row and the policies stay hand-written. In <code>check</code> mode (the default) the build fails with
-<code>IDENTITY_PACK_VOCABULARY_DRIFT</code>, one line per missing or extra area, domain or action, and the
-command that regenerates the datasets.</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="xml"><span class="tag">&lt;properties&gt;</span>
-  <span class="tag">&lt;quantum.vocabulary.mode&gt;</span>check<span class="tag">&lt;/quantum.vocabulary.mode&gt;</span>
-<span class="tag">&lt;/properties&gt;</span>
-...
-<span class="tag">&lt;plugin&gt;</span>
-  <span class="tag">&lt;artifactId&gt;</span>maven-compiler-plugin<span class="tag">&lt;/artifactId&gt;</span>
-  <span class="tag">&lt;configuration&gt;</span>
-    <span class="tag">&lt;annotationProcessorPaths</span> <span class="attribute-name">combine.children</span>=<span class="string"><span class="delimiter">&quot;</span><span class="content">append</span><span class="delimiter">&quot;</span></span><span class="tag">&gt;</span>
-      <span class="tag">&lt;path&gt;</span>
-        <span class="tag">&lt;groupId&gt;</span>com.end2endlogic<span class="tag">&lt;/groupId&gt;</span>
-        <span class="tag">&lt;artifactId&gt;</span>quantum-vocabulary-processor<span class="tag">&lt;/artifactId&gt;</span>
-        <span class="tag">&lt;version&gt;</span>${quantum.version}<span class="tag">&lt;/version&gt;</span>
-      <span class="tag">&lt;/path&gt;</span>
-    <span class="tag">&lt;/annotationProcessorPaths&gt;</span>
-    <span class="tag">&lt;compilerArgs</span> <span class="attribute-name">combine.children</span>=<span class="string"><span class="delimiter">&quot;</span><span class="content">append</span><span class="delimiter">&quot;</span></span><span class="tag">&gt;</span>
-      <span class="tag">&lt;arg&gt;</span>-Aquantum.vocabulary.pack=${project.basedir}/src/main/resources/identity/acme-planner-identity<span class="tag">&lt;/arg&gt;</span>
-      <span class="tag">&lt;arg&gt;</span>-Aquantum.vocabulary.mode=${quantum.vocabulary.mode}<span class="tag">&lt;/arg&gt;</span>
-    <span class="tag">&lt;/compilerArgs&gt;</span>
-  <span class="tag">&lt;/configuration&gt;</span>
-<span class="tag">&lt;/plugin&gt;</span></code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Regenerate the datasets with <code>mvn clean compile -Dquantum.vocabulary.mode=write</code> (rows that already
-exist keep their display names and <code>dataDomain</code>). The check runs when the module compiles, so an
-edit to the pack alone is caught by the next clean build (CI), not by an up-to-date incremental one. Models that still rely on <code>bmFunctionalArea()</code> /
-<code>bmFunctionalDomain()</code> cannot be read at build time; the processor warns
-(<code>FUNCTIONAL_MAPPING_NOT_IN_CODE</code>) until they carry <code>@FunctionalMapping</code>. The processor sees the
-sources being compiled, so run it on a full module compile.</p>
-</div>
-<div class="paragraph">
-<p>When the pack is applied, <code>ApplicationDeclarationGate</code> checks it again against what other
-applications hold (see <a href="./user-guide/seed-packs.html#identity-pack-declaration-gate">Seed packs</a>).
-What an application declares besides its vocabulary (roles, owner and member roles, tenancy and
-borrowed areas) and what <code>ApplicationDeclarationValidator</code> checks are described in
-<a href="./user-guide/identity-and-membership.html#application-declarations">Application declarations</a>.</p>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Page-level entry (<code>DataDomainMode.ANY_ACCESSIBLE_DOMAIN</code> default):</strong> Answers whether the user has <code>ALLOW</code> on <strong>at least one</strong> accessible <code>DataDomain</code> (active domain, candidate domains, or any scope in <code>RuleIndexSnapshot</code>), surfacing <code>MIXED_DATA_DOMAIN</code> and <code>matchedDataDomains</code>. Use <code>ACTIVE_DATA_DOMAIN</code> for create/settings screens that require permission in the currently active <code>DataDomain</code>.</p>
+</li>
+<li>
+<p><strong>Row-level controls in mixed-DataDomain collections:</strong> Declare <code>rowAffordance(name, permission, rowAction)</code> on <code>PageIntention</code> and bind per-row buttons to <code>row.actionList</code> (populated by <code>repo.fillUIActions(collection)</code>) via <code>ACLClient.canRowAction(row, action)</code> / <code>ACLClient.enabledRowActions(row)</code> in <code>/security/acl-client.js</code>.</p>
+</li>
+<li>
+<p><strong>UI-only surfaces:</strong> Pure UX affordances without a backing CRUD API use the reserved <code>ui</code> functional area (e.g., <code>ui/diagnostics/open</code>), governed by standard <code>RuleContext</code> policies and exempted from backend endpoint vocabulary checks by <code>PolicyLinter</code>.</p>
+</li>
+<li>
+<p><strong>Intent-level policy authoring &amp; offline testing:</strong> Author policies via <code>PolicyIntent</code> (<code>PolicyTier</code>, <code>ScopePreset</code>, <code>targets</code>/<code>allow</code>/<code>deny</code>, and <code>pages</code> bundles) compiled with <code>PolicyIntentCompiler</code>, linted with <code>PolicyLinter</code>, verified offline in milliseconds via <code>PolicyTestHarness</code>, and inspected by AI agents via <code>McpSecurityTools</code> (<code>security_vocabulary</code>, <code>security_check</code>, <code>security_evaluate_page</code>, <code>security_compile_intent</code>, <code>security_lint_policy</code>).</p>
+</li>
+</ul>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_see_also_2">82.13.11. See Also</h4>
+<h4 id="_see_also_3">82.22.12. See Also</h4>
 <div class="ulist">
 <ul>
+<li>
+<p><a href="./user-guide/page-intentions.html#page-intentions">Page Intentions, Policy Intents, and UI-First Security</a></p>
+</li>
 <li>
 <p><a href="./user-guide/modeling.html#prefer-annotations-for-functional-mapping-recommended">Modeling: Functional Mapping</a></p>
 </li>
@@ -21240,12 +21933,12 @@ borrowed areas) and what <code>ApplicationDeclarationValidator</code> checks are
 </div>
 </div>
 <div class="sect2">
-<h3 id="shared-links">82.14. Shared Links</h3>
+<h3 id="shared-links">82.23. Shared Links</h3>
 <div class="paragraph">
 <p>Quantum provides a secure link-sharing mechanism for granting time-bound, usage-limited access to resources (typically cloud-stored files). Share links are tracked with full audit logging and can be revoked at any time.</p>
 </div>
 <div class="sect3">
-<h4 id="_concepts">82.14.1. Concepts</h4>
+<h4 id="_concepts">82.23.1. Concepts</h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 25%;">
@@ -21278,7 +21971,7 @@ borrowed areas) and what <code>ApplicationDeclarationValidator</code> checks are
 </table>
 </div>
 <div class="sect3">
-<h4 id="_sharelink_model">82.14.2. ShareLink Model</h4>
+<h4 id="_sharelink_model">82.23.2. ShareLink Model</h4>
 <div class="paragraph">
 <p>The <code>ShareLink</code> entity is stored in MongoDB and tracks the full lifecycle of a shared link.</p>
 </div>
@@ -21370,7 +22063,7 @@ borrowed areas) and what <code>ApplicationDeclarationValidator</code> checks are
 </table>
 </div>
 <div class="sect3">
-<h4 id="_link_lifecycle">82.14.3. Link Lifecycle</h4>
+<h4 id="_link_lifecycle">82.23.3. Link Lifecycle</h4>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="text">Create ShareLink (status=ACTIVE)
@@ -21397,7 +22090,7 @@ Revoke: ShareLinkRepo.revokeByPublicId()
 </div>
 </div>
 <div class="sect3">
-<h4 id="_repository_operations">82.14.4. Repository Operations</h4>
+<h4 id="_repository_operations">82.23.4. Repository Operations</h4>
 <div class="paragraph">
 <p>The <code>ShareLinkRepo</code> provides three key operations beyond standard CRUD:</p>
 </div>
@@ -21416,7 +22109,7 @@ Revoke: ShareLinkRepo.revokeByPublicId()
 </div>
 </div>
 <div class="sect3">
-<h4 id="_access_logging">82.14.5. Access Logging</h4>
+<h4 id="_access_logging">82.23.5. Access Logging</h4>
 <div class="paragraph">
 <p>Every access attempt (successful or not) should be recorded in <code>ShareAccessLog</code>:</p>
 </div>
@@ -21478,7 +22171,7 @@ Revoke: ShareLinkRepo.revokeByPublicId()
 </table>
 </div>
 <div class="sect3">
-<h4 id="_link_signing_with_hmac">82.14.6. Link Signing with HMAC</h4>
+<h4 id="_link_signing_with_hmac">82.23.6. Link Signing with HMAC</h4>
 <div class="paragraph">
 <p>The <code>LinkSigner</code> utility provides cryptographic signing and verification of share link tokens using HMAC-SHA256.</p>
 </div>
@@ -21537,7 +22230,7 @@ share.link.signing.secret=${SHARE_LINK_SECRET}</code></pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_security_considerations_2">82.14.7. Security Considerations</h4>
+<h4 id="_security_considerations_2">82.23.7. Security Considerations</h4>
 <div class="ulist">
 <ul>
 <li>
@@ -21559,7 +22252,7 @@ share.link.signing.secret=${SHARE_LINK_SECRET}</code></pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_see_also_3">82.14.8. See Also</h4>
+<h4 id="_see_also_4">82.23.8. See Also</h4>
 <div class="ulist">
 <ul>
 <li>
@@ -22159,7 +22852,7 @@ curl -H &quot;Authorization: Bearer $TOKEN&quot; https://your-app.example.com/ap
 </div>
 </div>
 <div class="sect3">
-<h4 id="_see_also_4">83.1.11. See Also</h4>
+<h4 id="_see_also_5">83.1.11. See Also</h4>
 <div class="ulist">
 <ul>
 <li>
@@ -24592,7 +25285,7 @@ DeliveryReceipt receipt = delivery.send(<span class="keyword">new</span> Message
 </div>
 </div>
 <div class="sect3">
-<h4 id="_see_also_5">86.1.10. See also</h4>
+<h4 id="_see_also_6">86.1.10. See also</h4>
 <div class="ulist">
 <ul>
 <li>
@@ -25195,7 +25888,7 @@ The first half is declarative data, while the second half is an operational publ
 </div>
 </div>
 <div class="sect3">
-<h4 id="_see_also_6">86.2.14. See also</h4>
+<h4 id="_see_also_7">86.2.14. See also</h4>
 <div class="ulist">
 <ul>
 <li>
@@ -27942,7 +28635,7 @@ quantum.anonymousUserId=anonymous@system.com</code></pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_see_also_7">125.1.5. See Also</h4>
+<h4 id="_see_also_8">125.1.5. See Also</h4>
 <div class="ulist">
 <ul>
 <li>
@@ -28484,7 +29177,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_see_also_8">125.2.7. See Also</h4>
+<h4 id="_see_also_9">125.2.7. See Also</h4>
 <div class="ulist">
 <ul>
 <li>
@@ -28528,7 +29221,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </dd>
 <dt class="hdlist1"><strong>Vocabulary</strong></dt>
 <dd>
-<p>The set of functional areas, functional domains and actions an application declares, written area &#8594; domain &#8594; action. Policy rules may only name triples from the vocabulary the application declares or borrows (its <code>uses</code> list). The <code>quantum-vocabulary-processor</code> annotation processor derives the vocabulary from <code>@FunctionalMapping</code> and <code>@FunctionalAction</code> in code and checks the application&#8217;s identity pack against it.</p>
+<p>The set of functional areas, functional domains and actions an application declares, written area &#8594; domain &#8594; action. Each application server discovers its vocabulary at runtime from <code>@FunctionalMapping</code> and <code>@FunctionalAction</code> annotations and publishes it via <code>/system/permissions/fd</code> and OpenAPI <code>x-quantum-permission</code> extensions.</p>
 </dd>
 <dt class="hdlist1"><strong>RuleContext</strong></dt>
 <dd>
@@ -28780,7 +29473,7 @@ a tier-2 tenant-plane app sets.</p></td>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-29 03:14:48 UTC
+Last updated 2026-12-30 13:37:28 UTC
 </div>
 </div>
 </body>

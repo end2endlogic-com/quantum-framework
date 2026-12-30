@@ -485,7 +485,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </dd>
 <dt class="hdlist1"><strong>Vocabulary</strong></dt>
 <dd>
-<p>The set of functional areas, functional domains and actions an application declares, written area &#8594; domain &#8594; action. Policy rules may only name triples from the vocabulary the application declares or borrows (its <code>uses</code> list). The <code>quantum-vocabulary-processor</code> annotation processor derives the vocabulary from <code>@FunctionalMapping</code> and <code>@FunctionalAction</code> in code and checks the application&#8217;s identity pack against it.</p>
+<p>The set of functional areas, functional domains and actions an application declares, written area &#8594; domain &#8594; action. Each application server discovers its vocabulary at runtime from <code>@FunctionalMapping</code> and <code>@FunctionalAction</code> annotations and publishes it via <code>/system/permissions/fd</code> and OpenAPI <code>x-quantum-permission</code> extensions.</p>
 </dd>
 <dt class="hdlist1"><strong>RuleContext</strong></dt>
 <dd>
@@ -735,7 +735,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-29 03:14:48 UTC
+Last updated 2026-12-30 13:37:28 UTC
 </div>
 </div>
 </body>
