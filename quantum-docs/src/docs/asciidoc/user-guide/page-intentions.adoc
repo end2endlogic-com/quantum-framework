@@ -3,10 +3,15 @@ ifndef::doc-root[]
 endif::[]
 
 [[page-intentions]]
-== Page Intentions, Policy Intents, and UI-First Security
+== UI Security, Page Intentions, and Policy Authoring
 
 Quantum's backend security model evaluates `(area, functionalDomain, action)` plus `DataDomain` through `RuleContext`.
 **Page Intentions** and **Policy Intents** bridge that backend engine to UI screens, navigation menus, mixed-`DataDomain` collections, non-Java (Python/Rust/Node) APIs, and AI-agent workflows—without introducing a parallel role-string RBAC system.
+
+[TIP]
+====
+**Single-call efficiency:** Never call `/system/permissions/check` per `<div>`, button, or menu element. Call `POST /system/permissions/pages/evaluate` **once** (with `{}` for the entire app/menu, or `{ pageIds: [...] }` / ad-hoc `pages: [...]` for a single screen) to fetch every page entry decision, named affordance, `excludedFields`, and `matchedDataDomains` in one batched round-trip. On the server, `PageIntentionEvaluator` deduplicates every `(area, domain, action)` check across all pages into one memoized pass; on the client, cache the response and evaluate every menu item, route guard, column, and `<div>` synchronously in memory.
+====
 
 === Three Authorization Levels
 
@@ -36,7 +41,7 @@ Never gate UI pages or menus with hardcoded role strings (such as `roles.include
 
 ---
 
-=== 1. Declaring Page Intentions
+=== Declaring Page Intentions
 
 A `PageIntention` binds a UI route, navigation metadata, an `entry` boolean permission expression (`allOf` / `anyOf`), page-level `affordances`, and collection `rowAffordances`.
 
@@ -146,7 +151,7 @@ item.setPageIntentionId("invoices.approval");
 
 ---
 
-=== 2. Mixed `DataDomain`s, `DataDomainPolicy`, and Per-Row `actionList`
+=== Mixed `DataDomain`s, `DataDomainPolicy`, and Per-Row `actionList`
 
 In Quantum, a `DataDomain` is a configurable vector (`orgRefName`, `accountNum`, `tenantId`, `dataSegment`, `ownerId`, plus optional location/transaction coordinates and `DataDomainPolicy` facet/fixed bindings). Because a single collection query can return rows belonging to **multiple DataDomains** where the user has different permissions per row:
 
@@ -166,7 +171,7 @@ In Quantum, a `DataDomain` is a configurable vector (`orgRefName`, `accountNum`,
 
 ---
 
-=== 3. Authoring Policies with `PolicyIntent`
+=== Authoring Policies with `PolicyIntent`
 
 Hand-authoring raw `Rule` JSON requires repeating 7 wildcard `securityURI.body` fields, remembering variable names in `andFilterString`, and managing global integer priorities (`-20`, `-10`, `0`, `10`, `50`, `100`) alongside `finalRule=true/false` polarity inversions.
 
@@ -270,7 +275,7 @@ Equivalent JSON (can be passed directly to MCP `security_compile_intent` or `sec
 
 ---
 
-=== 4. Fast Offline Testing (`PolicyTestHarness`)
+=== Fast Offline Testing (`PolicyTestHarness`)
 
 `PolicyTestHarness` (`quantum-morphia-repos`) runs Quantum's real `RuleContext` in-memory with zero MongoDB or Auth infrastructure so developers and AI agents can verify page access, mixed DataDomains, tenant filters, and field exclusions in milliseconds:
 
@@ -313,7 +318,7 @@ assertEquals("MIXED_DATA_DOMAIN", res.decisionScope());
 
 ---
 
-=== 5. Frontend Usage (`/security/acl-client.js` & REST APIs)
+=== Frontend Usage (`/security/acl-client.js` & REST APIs)
 
 Quantum ships a standalone, framework-agnostic UMD library at `GET /security/acl-client.js` with zero external UI framework dependencies.
 
@@ -396,7 +401,7 @@ curl -sS -X POST \
 
 ---
 
-=== 6. Polyglot Non-Java Backends (Python, Rust, Go, Node)
+=== Polyglot Non-Java Backends (Python, Rust, Go, Node)
 
 Because Quantum projects functional permissions onto OpenAPI operations (`x-quantum-permission`) instead of relying on a Java-only build artifact, non-Java backends participate in the exact same contract:
 
@@ -432,7 +437,7 @@ List<PolicyLinter.LintIssue> issues = PolicyLinter.lint(compiledPolicy, vocab.vo
 
 ---
 
-=== 7. AI Agent Top-Down UI-First Workflow (`McpSecurityTools`)
+=== AI Agent Top-Down UI-First Workflow (`McpSecurityTools`)
 
 `quantum-mcp-server` exposes five native MCP tools (`McpSecurityTools`) alongside the `quantum://permission-hints` resource so AI agents can design and verify UI + policy wiring deterministically instead of guessing from prose:
 
