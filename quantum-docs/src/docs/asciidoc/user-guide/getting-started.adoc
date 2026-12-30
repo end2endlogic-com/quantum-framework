@@ -90,9 +90,6 @@ All modules share the group id `com.end2endlogic` and the version of the parent 
 |`quantum-application-registration`
 |Optional SPI for an application to register with its environment at startup.
 
-|`quantum-vocabulary-processor`
-|Compile-time annotation processor that derives an application's functional vocabulary from `@FunctionalMapping` and `@FunctionalAction` and checks its identity pack against it.
-
 |`quantum-seed-core`, `quantum-seed-rest`, `quantum-seed-s3`
 |Seed packs: loader and startup runner; admin REST; optional S3 seed source.
 
