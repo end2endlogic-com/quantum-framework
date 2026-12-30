@@ -529,7 +529,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <h1>Quantum Framework Documentation</h1>
 <div class="details">
 <span id="revnumber">version 1.4.3-SNAPSHOT,</span>
-<span id="revdate">2026-12-30T13:50:22Z</span>
+<span id="revdate">2026-12-30T14:35:26Z</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -1045,229 +1045,266 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_samples">37. Samples</a></li>
 <li><a href="#_design_notes">38. Design notes</a></li>
 <li><a href="#_appendix">39. Appendix</a></li>
-<li><a href="#ontology-chapter">40. Ontology Modeling</a></li>
+<li><a href="#page-intentions">40. UI Security, Page Intentions, and Policy Authoring</a>
+<ul class="sectlevel2">
+<li><a href="#_three_authorization_levels">40.1. Three Authorization Levels</a></li>
+<li><a href="#_declaring_page_intentions">40.2. Declaring Page Intentions</a>
+<ul class="sectlevel3">
+<li><a href="#_option_a_java_cdi_contributor_pageintentioncontributor">40.2.1. Option A: Java CDI Contributor (<code>PageIntentionContributor</code>)</a></li>
+<li><a href="#_option_b_declarative_classpath_manifest_meta_infquantumpage_intentions_json">40.2.2. Option B: Declarative Classpath Manifest (<code>META-INF/quantum/page-intentions.json</code>)</a></li>
+<li><a href="#_linking_menu_items_menuitemmodel">40.2.3. Linking Menu Items (<code>MenuItemModel</code>)</a></li>
+</ul>
+</li>
+<li><a href="#_mixed_datadomains_datadomainpolicy_and_per_row_actionlist">40.3. Mixed <code>DataDomain`s, `DataDomainPolicy</code>, and Per-Row <code>actionList</code></a></li>
+<li><a href="#_authoring_policies_with_policyintent">40.4. Authoring Policies with <code>PolicyIntent</code></a>
+<ul class="sectlevel3">
+<li><a href="#_semantic_priority_tiers_policytier">40.4.1. Semantic Priority Tiers (<code>PolicyTier</code>)</a></li>
+<li><a href="#_named_scope_presets_scopepreset">40.4.2. Named Scope Presets (<code>ScopePreset</code>)</a></li>
+<li><a href="#_action_presets_page_bundle_selectors">40.4.3. Action Presets &amp; Page Bundle Selectors</a></li>
+<li><a href="#_java_json_authoring_example">40.4.4. Java &amp; JSON Authoring Example</a></li>
+<li><a href="#_static_linting_policylinter">40.4.5. Static Linting (<code>PolicyLinter</code>)</a></li>
+</ul>
+</li>
+<li><a href="#_fast_offline_testing_policytestharness">40.5. Fast Offline Testing (<code>PolicyTestHarness</code>)</a></li>
+<li><a href="#_frontend_usage_securityacl_client_js_rest_apis">40.6. Frontend Usage (<code>/security/acl-client.js</code> &amp; REST APIs)</a>
+<ul class="sectlevel3">
+<li><a href="#_authoritative_server_page_evaluation_recommended_for_db_policies_excludedfields">40.6.1. Authoritative Server Page Evaluation (Recommended for DB Policies + <code>excludedFields</code>)</a></li>
+<li><a href="#_client_side_snapshot_evaluation_check_with_index">40.6.2. Client-Side Snapshot Evaluation (<code>check-with-index</code>)</a></li>
+<li><a href="#_curl_examples">40.6.3. cURL Examples</a></li>
+</ul>
+</li>
+<li><a href="#_polyglot_non_java_backends_python_rust_go_node">40.7. Polyglot Non-Java Backends (Python, Rust, Go, Node)</a></li>
+<li><a href="#_ai_agent_top_down_ui_first_workflow_mcpsecuritytools">40.8. AI Agent Top-Down UI-First Workflow (<code>McpSecurityTools</code>)</a>
+<ul class="sectlevel3">
+<li><a href="#_recommended_top_down_agent_loop">40.8.1. Recommended Top-Down Agent Loop</a></li>
+</ul>
+</li>
+<li><a href="#_see_also_3">40.9. See Also</a></li>
+</ul>
+</li>
+<li><a href="#ontology-chapter">41. Ontology Modeling</a></li>
 </ul>
 </li>
 <li><a href="#_ontology_modeling">Ontology Modeling</a>
 <ul class="sectlevel1">
-<li><a href="#ontologies-in-quantum">41. Ontologies in Quantum: Modeling Relationships That Are Resilient and Fast</a>
+<li><a href="#ontologies-in-quantum">42. Ontologies in Quantum: Modeling Relationships That Are Resilient and Fast</a>
 <ul class="sectlevel2">
-<li><a href="#_what_is_an_ontology_2">41.1. What is an Ontology?</a></li>
-<li><a href="#_ontology_vs_object_model_2">41.2. Ontology vs. Object Model</a></li>
-<li><a href="#_why_prefer_ontology_driven_relationships_over_referenceentityreference_2">41.3. Why prefer Ontology-driven relationships over @Reference/EntityReference</a></li>
-<li><a href="#_how_quantum_supports_ontologies_2">41.4. How Quantum supports Ontologies</a></li>
-<li><a href="#_modeling_guidance_from_object_fields_to_predicates_2">41.5. Modeling guidance: from object fields to predicates</a></li>
-<li><a href="#_querying_with_ontology_edges_vs_direct_references_2">41.6. Querying with ontology edges vs direct references</a></li>
-<li><a href="#_migration_from_reference_to_ontology_edges_2">41.7. Migration: from @Reference to ontology edges</a></li>
-<li><a href="#_performance_and_operational_notes_2">41.8. Performance and operational notes</a></li>
-<li><a href="#_how_this_integrates_with_functional_areasdomains_2">41.9. How this integrates with Functional Areas/Domains</a></li>
-<li><a href="#_summary_4">41.10. Summary</a></li>
+<li><a href="#_what_is_an_ontology_2">42.1. What is an Ontology?</a></li>
+<li><a href="#_ontology_vs_object_model_2">42.2. Ontology vs. Object Model</a></li>
+<li><a href="#_why_prefer_ontology_driven_relationships_over_referenceentityreference_2">42.3. Why prefer Ontology-driven relationships over @Reference/EntityReference</a></li>
+<li><a href="#_how_quantum_supports_ontologies_2">42.4. How Quantum supports Ontologies</a></li>
+<li><a href="#_modeling_guidance_from_object_fields_to_predicates_2">42.5. Modeling guidance: from object fields to predicates</a></li>
+<li><a href="#_querying_with_ontology_edges_vs_direct_references_2">42.6. Querying with ontology edges vs direct references</a></li>
+<li><a href="#_migration_from_reference_to_ontology_edges_2">42.7. Migration: from @Reference to ontology edges</a></li>
+<li><a href="#_performance_and_operational_notes_2">42.8. Performance and operational notes</a></li>
+<li><a href="#_how_this_integrates_with_functional_areasdomains_2">42.9. How this integrates with Functional Areas/Domains</a></li>
+<li><a href="#_summary_4">42.10. Summary</a></li>
 </ul>
 </li>
-<li><a href="#_concrete_example_sales_orders_shipments_and_evolving_to_fulfillmentreturns">42. Concrete example: Sales Orders, Shipments, and evolving to Fulfillment/Returns</a></li>
-<li><a href="#ontology-visualizing-edges-and-provenance">43. Visualizing ontology edges and provenance</a>
+<li><a href="#_concrete_example_sales_orders_shipments_and_evolving_to_fulfillmentreturns">43. Concrete example: Sales Orders, Shipments, and evolving to Fulfillment/Returns</a></li>
+<li><a href="#ontology-visualizing-edges-and-provenance">44. Visualizing ontology edges and provenance</a>
 <ul class="sectlevel2">
-<li><a href="#_example_graph_orders_customers_organizations">43.1. Example graph: Orders, Customers, Organizations</a></li>
-<li><a href="#_example_graph_shipments_and_regions">43.2. Example graph: Shipments and Regions</a></li>
-<li><a href="#_what_is_provenance_and_how_to_read_it">43.3. What is provenance and how to read it</a></li>
-<li><a href="#_querying_ontologies">43.4. Querying Ontologies</a>
+<li><a href="#_example_graph_orders_customers_organizations">44.1. Example graph: Orders, Customers, Organizations</a></li>
+<li><a href="#_example_graph_shipments_and_regions">44.2. Example graph: Shipments and Regions</a></li>
+<li><a href="#_what_is_provenance_and_how_to_read_it">44.3. What is provenance and how to read it</a></li>
+<li><a href="#_querying_ontologies">44.4. Querying Ontologies</a>
 <ul class="sectlevel3">
-<li><a href="#_biapi_query_language_functions_hasedge_hasoutgoingedge_and_hasincomingedge">43.4.1. BIAPI Query Language Functions: hasEdge, hasOutgoingEdge, and hasIncomingEdge</a></li>
-<li><a href="#_programmatic_querying_with_ontologyedgerepo">43.4.2. Programmatic Querying with OntologyEdgeRepo</a></li>
+<li><a href="#_biapi_query_language_functions_hasedge_hasoutgoingedge_and_hasincomingedge">44.4.1. BIAPI Query Language Functions: hasEdge, hasOutgoingEdge, and hasIncomingEdge</a></li>
+<li><a href="#_programmatic_querying_with_ontologyedgerepo">44.4.2. Programmatic Querying with OntologyEdgeRepo</a></li>
 </ul>
 </li>
-<li><a href="#ontology-facet-segmentation">43.5. Dynamic Edge Properties, Edge Qualification, and Facet Segmentation</a>
+<li><a href="#ontology-facet-segmentation">44.5. Dynamic Edge Properties, Edge Qualification, and Facet Segmentation</a>
 <ul class="sectlevel3">
-<li><a href="#_1_dynamic_edge_properties_compound_indexes">43.5.1. 1. Dynamic Edge Properties &amp; Compound Indexes</a></li>
-<li><a href="#_2_store_free_coordinate_spi_datadomainresolver">43.5.2. 2. Store-Free Coordinate SPI (<code>DataDomainResolver</code>)</a></li>
-<li><a href="#_3_multi_tenant_policies_and_dynamic_facets">43.5.3. 3. Multi-Tenant Policies and Dynamic Facets</a></li>
-<li><a href="#_4_defaults_precedence_and_security_invariants">43.5.4. 4. Defaults, Precedence, and Security Invariants</a></li>
-<li><a href="#_5_javascript_policy_runtime_support">43.5.5. 5. JavaScript Policy Runtime Support</a></li>
+<li><a href="#_1_dynamic_edge_properties_compound_indexes">44.5.1. 1. Dynamic Edge Properties &amp; Compound Indexes</a></li>
+<li><a href="#_2_store_free_coordinate_spi_datadomainresolver">44.5.2. 2. Store-Free Coordinate SPI (<code>DataDomainResolver</code>)</a></li>
+<li><a href="#_3_multi_tenant_policies_and_dynamic_facets">44.5.3. 3. Multi-Tenant Policies and Dynamic Facets</a></li>
+<li><a href="#_4_defaults_precedence_and_security_invariants">44.5.4. 4. Defaults, Precedence, and Security Invariants</a></li>
+<li><a href="#_5_javascript_policy_runtime_support">44.5.5. 5. JavaScript Policy Runtime Support</a></li>
 </ul>
 </li>
-<li><a href="#ontology-edge-metadata-and-variable-resolution">43.6. Graph Edge Metadata, Temporal Validity, and Custom Coordinates Variable Resolution</a>
+<li><a href="#ontology-edge-metadata-and-variable-resolution">44.6. Graph Edge Metadata, Temporal Validity, and Custom Coordinates Variable Resolution</a>
 <ul class="sectlevel3">
-<li><a href="#_1_custom_coordinates_dynamic_variable_resolution_facet_coord">43.6.1. 1. Custom Coordinates &amp; Dynamic Variable Resolution (<code>${facet.<strong>}</code>, <code>${coord.</strong>}</code>)</a></li>
-<li><a href="#_2_temporal_edge_validity_validfrom_validto_the_asofts_macro">43.6.2. 2. Temporal Edge Validity (<code>validFrom</code> / <code>validTo</code>) &amp; the <code>@asOf(ts)</code> Macro</a></li>
-<li><a href="#_3_security_classification_compartments_securitylabel_compartments">43.6.3. 3. Security Classification &amp; Compartments (<code>securityLabel</code>, <code>compartments</code>)</a></li>
-<li><a href="#_4_ai_probabilistic_edge_governance_confidence_assertionmethod_minconfidenceval">43.6.4. 4. AI &amp; Probabilistic Edge Governance (<code>confidence</code>, <code>assertionMethod</code>, <code>@minConfidence(val)</code>)</a></li>
-<li><a href="#_5_purpose_based_access_control_pbac_consent_tracking_allowedpurposes_consentid">43.6.5. 5. Purpose-Based Access Control (PBAC) &amp; Consent Tracking (<code>allowedPurposes</code>, <code>consentId</code>)</a></li>
-<li><a href="#_6_cryptographic_attestation_separation_of_duties_edgeattestation_mutuallyexclusivewith">43.6.6. 6. Cryptographic Attestation &amp; Separation of Duties (<code>EdgeAttestation</code>, <code>mutuallyExclusiveWith</code>)</a></li>
-<li><a href="#_7_summary_matrix_of_edge_metadata_dimensions_defaults">43.6.7. 7. Summary Matrix of Edge Metadata Dimensions &amp; Defaults</a></li>
+<li><a href="#_1_custom_coordinates_dynamic_variable_resolution_facet_coord">44.6.1. 1. Custom Coordinates &amp; Dynamic Variable Resolution (<code>${facet.<strong>}</code>, <code>${coord.</strong>}</code>)</a></li>
+<li><a href="#_2_temporal_edge_validity_validfrom_validto_the_asofts_macro">44.6.2. 2. Temporal Edge Validity (<code>validFrom</code> / <code>validTo</code>) &amp; the <code>@asOf(ts)</code> Macro</a></li>
+<li><a href="#_3_security_classification_compartments_securitylabel_compartments">44.6.3. 3. Security Classification &amp; Compartments (<code>securityLabel</code>, <code>compartments</code>)</a></li>
+<li><a href="#_4_ai_probabilistic_edge_governance_confidence_assertionmethod_minconfidenceval">44.6.4. 4. AI &amp; Probabilistic Edge Governance (<code>confidence</code>, <code>assertionMethod</code>, <code>@minConfidence(val)</code>)</a></li>
+<li><a href="#_5_purpose_based_access_control_pbac_consent_tracking_allowedpurposes_consentid">44.6.5. 5. Purpose-Based Access Control (PBAC) &amp; Consent Tracking (<code>allowedPurposes</code>, <code>consentId</code>)</a></li>
+<li><a href="#_6_cryptographic_attestation_separation_of_duties_edgeattestation_mutuallyexclusivewith">44.6.6. 6. Cryptographic Attestation &amp; Separation of Duties (<code>EdgeAttestation</code>, <code>mutuallyExclusiveWith</code>)</a></li>
+<li><a href="#_7_summary_matrix_of_edge_metadata_dimensions_defaults">44.6.7. 7. Summary Matrix of Edge Metadata Dimensions &amp; Defaults</a></li>
 </ul>
 </li>
 </ul>
 </li>
-<li><a href="#ontology-integration-morphia-permissions-section">44. Integrating Ontology with Morphia, Permissions, and Multi-tenancy</a>
+<li><a href="#ontology-integration-morphia-permissions-section">45. Integrating Ontology with Morphia, Permissions, and Multi-tenancy</a>
 <ul class="sectlevel2">
-<li><a href="#_big_picture_where_ontology_fits_2">44.1. Big picture: where ontology fits</a></li>
-<li><a href="#_rule_language_add_hasedge_2">44.2. Rule language: add hasEdge()</a></li>
-<li><a href="#_passing_tenantid_correctly_2">44.3. Passing tenantId correctly</a></li>
-<li><a href="#_morphia_repository_integration_patterns_2">44.4. Morphia repository integration patterns</a></li>
-<li><a href="#_where_ontology_materialization_happens">44.5. Where ontology materialization happens</a>
+<li><a href="#_big_picture_where_ontology_fits_2">45.1. Big picture: where ontology fits</a></li>
+<li><a href="#_rule_language_add_hasedge_2">45.2. Rule language: add hasEdge()</a></li>
+<li><a href="#_passing_tenantid_correctly_2">45.3. Passing tenantId correctly</a></li>
+<li><a href="#_morphia_repository_integration_patterns_2">45.4. Morphia repository integration patterns</a></li>
+<li><a href="#_where_ontology_materialization_happens">45.5. Where ontology materialization happens</a>
 <ul class="sectlevel3">
-<li><a href="#chain-propagation">44.5.1. Property chains stay current when a later hop changes</a></li>
+<li><a href="#chain-propagation">45.5.1. Property chains stay current when a later hop changes</a></li>
 </ul>
 </li>
-<li><a href="#custom-edge-providers">44.6. Custom Edge Providers: OntologyEdgeProvider and HierarchyListEdgeProvider</a>
+<li><a href="#custom-edge-providers">45.6. Custom Edge Providers: OntologyEdgeProvider and HierarchyListEdgeProvider</a>
 <ul class="sectlevel3">
-<li><a href="#_ontologyedgeprovider_the_core_spi">44.6.1. OntologyEdgeProvider: The Core SPI</a></li>
-<li><a href="#_hierarchylistedgeprovider_handling_complex_hierarchies">44.6.2. HierarchyListEdgeProvider: Handling Complex Hierarchies</a></li>
-<li><a href="#property-chains-vs-computed-providers">44.6.3. When to use Property Chains vs ComputedEdgeProvider</a></li>
-<li><a href="#_extending_materialization_with_computededgeprovider_advanced">44.6.4. Extending materialization with ComputedEdgeProvider (Advanced)</a></li>
-<li><a href="#_extending_materialization_with_ontologyedgeprovider_spi">44.6.5. Extending materialization with OntologyEdgeProvider (SPI)</a></li>
-<li><a href="#_configuration_4">44.6.6. Configuration</a></li>
-<li><a href="#_example_annotate_and_save_edges_are_materialized_automatically">44.6.7. Example: annotate and save — edges are materialized automatically</a></li>
+<li><a href="#_ontologyedgeprovider_the_core_spi">45.6.1. OntologyEdgeProvider: The Core SPI</a></li>
+<li><a href="#_hierarchylistedgeprovider_handling_complex_hierarchies">45.6.2. HierarchyListEdgeProvider: Handling Complex Hierarchies</a></li>
+<li><a href="#property-chains-vs-computed-providers">45.6.3. When to use Property Chains vs ComputedEdgeProvider</a></li>
+<li><a href="#_extending_materialization_with_computededgeprovider_advanced">45.6.4. Extending materialization with ComputedEdgeProvider (Advanced)</a></li>
+<li><a href="#_extending_materialization_with_ontologyedgeprovider_spi">45.6.5. Extending materialization with OntologyEdgeProvider (SPI)</a></li>
+<li><a href="#_configuration_4">45.6.6. Configuration</a></li>
+<li><a href="#_example_annotate_and_save_edges_are_materialized_automatically">45.6.7. Example: annotate and save — edges are materialized automatically</a></li>
 </ul>
 </li>
-<li><a href="#_security_and_multi_tenant_considerations_2">44.7. Security and multi-tenant considerations</a></li>
-<li><a href="#provisional-admitted-vocabulary-tier">44.8. Provisional vs. admitted vocabulary tier</a></li>
-<li><a href="#_developer_workflow_and_dx_checklist_2">44.9. Developer workflow and DX checklist</a></li>
-<li><a href="#_cookbook_end_to_end_example_with_orders_org_2">44.10. Cookbook: end-to-end example with Orders + Org</a></li>
-<li><a href="#_migration_notes_for_teams_using_reference_2">44.11. Migration notes for teams using @Reference</a></li>
+<li><a href="#_security_and_multi_tenant_considerations_2">45.7. Security and multi-tenant considerations</a></li>
+<li><a href="#provisional-admitted-vocabulary-tier">45.8. Provisional vs. admitted vocabulary tier</a></li>
+<li><a href="#_developer_workflow_and_dx_checklist_2">45.9. Developer workflow and DX checklist</a></li>
+<li><a href="#_cookbook_end_to_end_example_with_orders_org_2">45.10. Cookbook: end-to-end example with Orders + Org</a></li>
+<li><a href="#_migration_notes_for_teams_using_reference_2">45.11. Migration notes for teams using @Reference</a></li>
 </ul>
 </li>
-<li><a href="#_primer_first_time_guide_to_core_relationship_semantics">45. Primer: First-time guide to core relationship semantics</a></li>
-<li><a href="#_new_ontology_features_in_this_release">46. New ontology features in this release</a>
+<li><a href="#_primer_first_time_guide_to_core_relationship_semantics">46. Primer: First-time guide to core relationship semantics</a></li>
+<li><a href="#_new_ontology_features_in_this_release">47. New ontology features in this release</a>
 <ul class="sectlevel2">
-<li><a href="#_feature_overview">46.1. Feature overview</a></li>
-<li><a href="#_business_problems_solved">46.2. Business problems solved</a></li>
-<li><a href="#_how_to_code_it_with_current_apis">46.3. How to code it with current APIs</a>
+<li><a href="#_feature_overview">47.1. Feature overview</a></li>
+<li><a href="#_business_problems_solved">47.2. Business problems solved</a></li>
+<li><a href="#_how_to_code_it_with_current_apis">47.3. How to code it with current APIs</a>
 <ul class="sectlevel3">
-<li><a href="#_1_define_ontology_programmatic_tbox">46.3.1. 1) Define ontology (programmatic TBox)</a></li>
-<li><a href="#_2_materialize_inferences_when_data_changes">46.3.2. 2) Materialize inferences when data changes</a></li>
-<li><a href="#_3_query_with_listqueryrewriter_quarkusmorphia">46.3.3. 3) Query with ListQueryRewriter (Quarkus/Morphia)</a></li>
-<li><a href="#_functional_properties_at_write_time">46.3.4. Functional properties at write time</a></li>
+<li><a href="#_1_define_ontology_programmatic_tbox">47.3.1. 1) Define ontology (programmatic TBox)</a></li>
+<li><a href="#_2_materialize_inferences_when_data_changes">47.3.2. 2) Materialize inferences when data changes</a></li>
+<li><a href="#_3_query_with_listqueryrewriter_quarkusmorphia">47.3.3. 3) Query with ListQueryRewriter (Quarkus/Morphia)</a></li>
+<li><a href="#_functional_properties_at_write_time">47.3.4. Functional properties at write time</a></li>
 </ul>
 </li>
-<li><a href="#_backward_compatibility_and_migration">46.4. Backward compatibility and migration</a></li>
-<li><a href="#_troubleshooting_and_tips">46.5. Troubleshooting and tips</a></li>
+<li><a href="#_backward_compatibility_and_migration">47.4. Backward compatibility and migration</a></li>
+<li><a href="#_troubleshooting_and_tips">47.5. Troubleshooting and tips</a></li>
 </ul>
 </li>
-<li><a href="#_model_first_ontology_with_annotations_and_morphiaontologyloader">47. Model-first ontology with annotations and MorphiaOntologyLoader</a>
+<li><a href="#_model_first_ontology_with_annotations_and_morphiaontologyloader">48. Model-first ontology with annotations and MorphiaOntologyLoader</a>
 <ul class="sectlevel2">
-<li><a href="#_why_model_first">47.1. Why model-first?</a></li>
-<li><a href="#_annotations_overview">47.2. Annotations overview</a>
+<li><a href="#_why_model_first">48.1. Why model-first?</a></li>
+<li><a href="#_annotations_overview">48.2. Annotations overview</a>
 <ul class="sectlevel3">
-<li><a href="#ontology-relationships">47.2.1. Relationship semantics on @OntologyProperty</a></li>
-<li><a href="#ontology-cascading">47.2.2. Cascading policies for relationships</a></li>
-<li><a href="#ontology-benefits-relationships">47.2.3. Business benefits of ontology relationships and cascade</a></li>
+<li><a href="#ontology-relationships">48.2.1. Relationship semantics on @OntologyProperty</a></li>
+<li><a href="#ontology-cascading">48.2.2. Cascading policies for relationships</a></li>
+<li><a href="#ontology-benefits-relationships">48.2.3. Business benefits of ontology relationships and cascade</a></li>
 </ul>
 </li>
-<li><a href="#_example_orders_placed_in_an_organization_e_commerce">47.3. Example: Orders placed in an Organization (e-commerce)</a></li>
-<li><a href="#_how_the_registry_is_produced_quarkus_cdi">47.4. How the registry is produced (Quarkus CDI)</a></li>
-<li><a href="#_defining_an_ontology_with_yaml_yamlontologyloader">47.5. Defining an ontology with YAML (YamlOntologyLoader)</a></li>
-<li><a href="#realm-tbox-key">47.6. Where a realm&#8217;s TBox is stored</a></li>
-<li><a href="#stable-relations">47.7. Stable relations: a contract consumers can bind to</a>
+<li><a href="#_example_orders_placed_in_an_organization_e_commerce">48.3. Example: Orders placed in an Organization (e-commerce)</a></li>
+<li><a href="#_how_the_registry_is_produced_quarkus_cdi">48.4. How the registry is produced (Quarkus CDI)</a></li>
+<li><a href="#_defining_an_ontology_with_yaml_yamlontologyloader">48.5. Defining an ontology with YAML (YamlOntologyLoader)</a></li>
+<li><a href="#realm-tbox-key">48.6. Where a realm&#8217;s TBox is stored</a></li>
+<li><a href="#stable-relations">48.7. Stable relations: a contract consumers can bind to</a>
 <ul class="sectlevel3">
-<li><a href="#_fields">47.7.1. Fields</a></li>
-<li><a href="#_example_rewriting_the_chain_beneath_hasshipment">47.7.2. Example: rewriting the chain beneath <code>hasShipment</code></a></li>
-<li><a href="#_validation_rules">47.7.3. Validation rules</a></li>
-<li><a href="#_explicit_edges_are_rejected">47.7.4. Explicit edges are rejected</a></li>
-<li><a href="#_admission_diff">47.7.5. Admission diff</a></li>
-<li><a href="#_when_the_tbox_is_built_from_sources">47.7.6. When the TBox is built from sources</a></li>
-<li><a href="#_consumer_binding_guard">47.7.7. Consumer binding guard</a></li>
+<li><a href="#_fields">48.7.1. Fields</a></li>
+<li><a href="#_example_rewriting_the_chain_beneath_hasshipment">48.7.2. Example: rewriting the chain beneath <code>hasShipment</code></a></li>
+<li><a href="#_validation_rules">48.7.3. Validation rules</a></li>
+<li><a href="#_explicit_edges_are_rejected">48.7.4. Explicit edges are rejected</a></li>
+<li><a href="#_admission_diff">48.7.5. Admission diff</a></li>
+<li><a href="#_when_the_tbox_is_built_from_sources">48.7.6. When the TBox is built from sources</a></li>
+<li><a href="#_consumer_binding_guard">48.7.7. Consumer binding guard</a></li>
 </ul>
 </li>
-<li><a href="#_materializing_inferences_from_annotated_models">47.8. Materializing inferences from annotated models</a></li>
-<li><a href="#_querying_using_listqueryrewriter_unchanged">47.9. Querying using ListQueryRewriter (unchanged)</a></li>
-<li><a href="#_business_case_recipes_with_annotations">47.10. Business case recipes with annotations</a></li>
-<li><a href="#_troubleshooting_3">47.11. Troubleshooting</a></li>
-<li><a href="#_migration_strategy">47.12. Migration strategy</a></li>
-<li><a href="#_modeling_guidance_annotate_existing_idreference_getters_keep_api_and_db_clean">47.13. Modeling guidance: annotate existing id/reference getters (keep API and DB clean)</a></li>
+<li><a href="#_materializing_inferences_from_annotated_models">48.8. Materializing inferences from annotated models</a></li>
+<li><a href="#_querying_using_listqueryrewriter_unchanged">48.9. Querying using ListQueryRewriter (unchanged)</a></li>
+<li><a href="#_business_case_recipes_with_annotations">48.10. Business case recipes with annotations</a></li>
+<li><a href="#_troubleshooting_3">48.11. Troubleshooting</a></li>
+<li><a href="#_migration_strategy">48.12. Migration strategy</a></li>
+<li><a href="#_modeling_guidance_annotate_existing_idreference_getters_keep_api_and_db_clean">48.13. Modeling guidance: annotate existing id/reference getters (keep API and DB clean)</a></li>
 </ul>
 </li>
-<li><a href="#ontology-rest-api">48. Exploring the ontology via REST and JointJS</a>
+<li><a href="#ontology-rest-api">49. Exploring the ontology via REST and JointJS</a>
 <ul class="sectlevel2">
-<li><a href="#_base_info">48.1. Base info</a></li>
-<li><a href="#_tbox_schema_endpoints">48.2. TBox (schema) endpoints</a></li>
-<li><a href="#_abox_instances_graph_endpoint">48.3. ABox (instances) graph endpoint</a></li>
-<li><a href="#_rendering_with_jointjs_quick_snippet">48.4. Rendering with JointJS (quick snippet)</a></li>
-<li><a href="#_when_to_use_these_endpoints">48.5. When to use these endpoints</a></li>
+<li><a href="#_base_info">49.1. Base info</a></li>
+<li><a href="#_tbox_schema_endpoints">49.2. TBox (schema) endpoints</a></li>
+<li><a href="#_abox_instances_graph_endpoint">49.3. ABox (instances) graph endpoint</a></li>
+<li><a href="#_rendering_with_jointjs_quick_snippet">49.4. Rendering with JointJS (quick snippet)</a></li>
+<li><a href="#_when_to_use_these_endpoints">49.5. When to use these endpoints</a></li>
 </ul>
 </li>
-<li><a href="#dev-howto-ontology-yaml-materialization-reindex-provenance">49. Developer how-to: YAML properties, chains, write-time materialization, reindex, and provenance</a>
+<li><a href="#dev-howto-ontology-yaml-materialization-reindex-provenance">50. Developer how-to: YAML properties, chains, write-time materialization, reindex, and provenance</a>
 <ul class="sectlevel2">
-<li><a href="#_declare_properties_and_chains_in_yaml">49.1. Declare properties and chains in YAML</a></li>
-<li><a href="#_write_time_materialization_what_runs_and_how_to_toggle">49.2. Write-time materialization: what runs and how to toggle</a></li>
-<li><a href="#reindex-after-yaml-changes">49.3. Reindex after YAML changes</a></li>
-<li><a href="#_edge_provenance_format_and_deletions">49.4. Edge provenance format and deletions</a></li>
+<li><a href="#_declare_properties_and_chains_in_yaml">50.1. Declare properties and chains in YAML</a></li>
+<li><a href="#_write_time_materialization_what_runs_and_how_to_toggle">50.2. Write-time materialization: what runs and how to toggle</a></li>
+<li><a href="#reindex-after-yaml-changes">50.3. Reindex after YAML changes</a></li>
+<li><a href="#_edge_provenance_format_and_deletions">50.4. Edge provenance format and deletions</a></li>
 </ul>
 </li>
-<li><a href="#_samples_2">50. Samples</a></li>
+<li><a href="#_samples_2">51. Samples</a></li>
 </ul>
 </li>
 <li><a href="#tutorial-supply-chain">Supply Chain Collaboration SaaS: A Business‑First Guide</a>
 <ul class="sectlevel1">
-<li><a href="#_what_a_supplychain_saas_needs_and_how_quantum_helps">51. What a supply‑chain SaaS needs (and how Quantum helps)</a></li>
-<li><a href="#_why_multitenancy_is_a_natural_fit_for_supply_chains">52. Why multi‑tenancy is a natural fit for supply chains</a></li>
-<li><a href="#_who_uses_the_system_organizations_and_roles">53. Who uses the system (organizations and roles)</a></li>
-<li><a href="#_identity_and_access_meet_partners_where_they_are">54. Identity and access: meet partners where they are</a></li>
-<li><a href="#_modeling_without_jargon_areas_domains_and_actions">55. Modeling without jargon: Areas, Domains, and Actions</a></li>
-<li><a href="#_policies_that_say_who_can_do_what_rule_language">56. Policies that say “who can do what” (Rule Language)</a></li>
-<li><a href="#_domain_contexts_and_domain_policies_placing_and_sharing_data">57. Domain contexts and domain policies (placing and sharing data)</a></li>
-<li><a href="#_bootstrap_tenants_with_seed_packs_zerotouch_baseline_data">58. Bootstrap tenants with Seed Packs (zero‑touch baseline data)</a></li>
-<li><a href="#_security_policies_practical_protections_and_proofs">59. Security policies: practical protections and proofs</a></li>
-<li><a href="#_a_small_powerful_api_surface_list_query">60. A small, powerful API surface: List + Query</a></li>
-<li><a href="#_delegated_administration_tenantlevel_user_management">61. Delegated Administration (tenant‑level user management)</a></li>
-<li><a href="#_integrations_and_data_management">62. Integrations and data management</a></li>
-<li><a href="#_endtoend_examples_2">63. End‑to‑end examples</a></li>
-<li><a href="#_what_you_dont_have_to_build_from_scratch">64. What you don’t have to build from scratch</a></li>
-<li><a href="#_other_helpful_capabilities_you_get_out_of_the_box">65. Other helpful capabilities you get out of the box</a></li>
-<li><a href="#_next_steps_2">66. Next steps</a></li>
-<li><a href="#_a_day_in_the_life_from_purchase_order_to_delivery">67. A day in the life: From Purchase Order to Delivery</a></li>
-<li><a href="#_appendix_2">68. Appendix</a>
+<li><a href="#_what_a_supplychain_saas_needs_and_how_quantum_helps">52. What a supply‑chain SaaS needs (and how Quantum helps)</a></li>
+<li><a href="#_why_multitenancy_is_a_natural_fit_for_supply_chains">53. Why multi‑tenancy is a natural fit for supply chains</a></li>
+<li><a href="#_who_uses_the_system_organizations_and_roles">54. Who uses the system (organizations and roles)</a></li>
+<li><a href="#_identity_and_access_meet_partners_where_they_are">55. Identity and access: meet partners where they are</a></li>
+<li><a href="#_modeling_without_jargon_areas_domains_and_actions">56. Modeling without jargon: Areas, Domains, and Actions</a></li>
+<li><a href="#_policies_that_say_who_can_do_what_rule_language">57. Policies that say “who can do what” (Rule Language)</a></li>
+<li><a href="#_domain_contexts_and_domain_policies_placing_and_sharing_data">58. Domain contexts and domain policies (placing and sharing data)</a></li>
+<li><a href="#_bootstrap_tenants_with_seed_packs_zerotouch_baseline_data">59. Bootstrap tenants with Seed Packs (zero‑touch baseline data)</a></li>
+<li><a href="#_security_policies_practical_protections_and_proofs">60. Security policies: practical protections and proofs</a></li>
+<li><a href="#_a_small_powerful_api_surface_list_query">61. A small, powerful API surface: List + Query</a></li>
+<li><a href="#_delegated_administration_tenantlevel_user_management">62. Delegated Administration (tenant‑level user management)</a></li>
+<li><a href="#_integrations_and_data_management">63. Integrations and data management</a></li>
+<li><a href="#_endtoend_examples_2">64. End‑to‑end examples</a></li>
+<li><a href="#_what_you_dont_have_to_build_from_scratch">65. What you don’t have to build from scratch</a></li>
+<li><a href="#_other_helpful_capabilities_you_get_out_of_the_box">66. Other helpful capabilities you get out of the box</a></li>
+<li><a href="#_next_steps_2">67. Next steps</a></li>
+<li><a href="#_a_day_in_the_life_from_purchase_order_to_delivery">68. A day in the life: From Purchase Order to Delivery</a></li>
+<li><a href="#_appendix_2">69. Appendix</a>
 <ul class="sectlevel2">
-<li><a href="#configuration">68.1. Configuration Reference</a>
+<li><a href="#configuration">69.1. Configuration Reference</a>
 <ul class="sectlevel3">
-<li><a href="#_configuration_basics">68.1.1. Configuration Basics</a></li>
-<li><a href="#_database_configuration">68.1.2. Database Configuration</a></li>
-<li><a href="#_authentication_configuration">68.1.3. Authentication Configuration</a></li>
-<li><a href="#_quantum_framework_configuration">68.1.4. Quantum Framework Configuration</a></li>
-<li><a href="#_see_also_3">68.1.5. See Also</a></li>
-<li><a href="#_ontology_configuration_optional">68.1.6. Ontology Configuration (optional)</a></li>
-<li><a href="#_query_gateway_configuration">68.1.7. Query Gateway Configuration</a></li>
-<li><a href="#_control_plane_split_deployment_mode">68.1.8. Control-plane split (deployment mode)</a></li>
+<li><a href="#_configuration_basics">69.1.1. Configuration Basics</a></li>
+<li><a href="#_database_configuration">69.1.2. Database Configuration</a></li>
+<li><a href="#_authentication_configuration">69.1.3. Authentication Configuration</a></li>
+<li><a href="#_quantum_framework_configuration">69.1.4. Quantum Framework Configuration</a></li>
+<li><a href="#_see_also_4">69.1.5. See Also</a></li>
+<li><a href="#_ontology_configuration_optional">69.1.6. Ontology Configuration (optional)</a></li>
+<li><a href="#_query_gateway_configuration">69.1.7. Query Gateway Configuration</a></li>
+<li><a href="#_control_plane_split_deployment_mode">69.1.8. Control-plane split (deployment mode)</a></li>
 </ul>
 </li>
-<li><a href="#quarkus-foundation">68.2. Quarkus Foundation</a>
+<li><a href="#quarkus-foundation">69.2. Quarkus Foundation</a>
 <ul class="sectlevel3">
-<li><a href="#_key_quarkus_capabilities">68.2.1. Key Quarkus Capabilities</a></li>
-<li><a href="#_arc_quarkus_cdi">68.2.2. Arc (Quarkus CDI)</a></li>
-<li><a href="#_native_compilation_with_graalvm">68.2.3. Native Compilation with GraalVM</a></li>
-<li><a href="#_extension_ecosystem">68.2.4. Extension Ecosystem</a></li>
-<li><a href="#_quantums_quarkus_integration">68.2.5. Quantum&#8217;s Quarkus Integration</a></li>
-<li><a href="#_getting_started_with_quarkus">68.2.6. Getting Started with Quarkus</a></li>
-<li><a href="#_see_also_4">68.2.7. See Also</a></li>
+<li><a href="#_key_quarkus_capabilities">69.2.1. Key Quarkus Capabilities</a></li>
+<li><a href="#_arc_quarkus_cdi">69.2.2. Arc (Quarkus CDI)</a></li>
+<li><a href="#_native_compilation_with_graalvm">69.2.3. Native Compilation with GraalVM</a></li>
+<li><a href="#_extension_ecosystem">69.2.4. Extension Ecosystem</a></li>
+<li><a href="#_quantums_quarkus_integration">69.2.5. Quantum&#8217;s Quarkus Integration</a></li>
+<li><a href="#_getting_started_with_quarkus">69.2.6. Getting Started with Quarkus</a></li>
+<li><a href="#_see_also_5">69.2.7. See Also</a></li>
 </ul>
 </li>
-<li><a href="#glossary">68.3. Glossary</a>
+<li><a href="#glossary">69.3. Glossary</a>
 <ul class="sectlevel3">
-<li><a href="#_core_concepts">68.3.1. Core Concepts</a></li>
-<li><a href="#_multi_tenancy">68.3.2. Multi-Tenancy</a></li>
-<li><a href="#_security_2">68.3.3. Security</a></li>
-<li><a href="#_data_and_persistence">68.3.4. Data and Persistence</a></li>
-<li><a href="#_rest_and_apis">68.3.5. REST and APIs</a></li>
-<li><a href="#_framework_components">68.3.6. Framework Components</a></li>
-<li><a href="#_annotations">68.3.7. Annotations</a></li>
-<li><a href="#_external_integrations">68.3.8. External Integrations</a></li>
-<li><a href="#_ontology_optional_feature">68.3.9. Ontology (optional feature)</a></li>
+<li><a href="#_core_concepts">69.3.1. Core Concepts</a></li>
+<li><a href="#_multi_tenancy">69.3.2. Multi-Tenancy</a></li>
+<li><a href="#_security_2">69.3.3. Security</a></li>
+<li><a href="#_data_and_persistence">69.3.4. Data and Persistence</a></li>
+<li><a href="#_rest_and_apis">69.3.5. REST and APIs</a></li>
+<li><a href="#_framework_components">69.3.6. Framework Components</a></li>
+<li><a href="#_annotations">69.3.7. Annotations</a></li>
+<li><a href="#_external_integrations">69.3.8. External Integrations</a></li>
+<li><a href="#_ontology_optional_feature">69.3.9. Ontology (optional feature)</a></li>
 </ul>
 </li>
 </ul>
 </li>
-<li><a href="#identity-and-membership">69. Identity, Organizations and Realm Access</a>
+<li><a href="#identity-and-membership">70. Identity, Organizations and Realm Access</a>
 <ul class="sectlevel2">
-<li><a href="#_authorization_boundaries">69.1. Authorization boundaries</a></li>
-<li><a href="#application-declarations">69.2. Application declarations</a></li>
-<li><a href="#_application_bindings_and_installs">69.3. Application bindings and installs</a></li>
-<li><a href="#_membership_writes_and_external_integrations">69.4. Membership writes and external integrations</a></li>
-<li><a href="#_revocation_and_verification">69.5. Revocation and verification</a></li>
-<li><a href="#_source_anchors">69.6. Source anchors</a></li>
-<li><a href="#_external_tenant_membership">69.7. External tenant membership</a></li>
+<li><a href="#_authorization_boundaries">70.1. Authorization boundaries</a></li>
+<li><a href="#application-declarations">70.2. Application declarations</a></li>
+<li><a href="#_application_bindings_and_installs">70.3. Application bindings and installs</a></li>
+<li><a href="#_membership_writes_and_external_integrations">70.4. Membership writes and external integrations</a></li>
+<li><a href="#_revocation_and_verification">70.5. Revocation and verification</a></li>
+<li><a href="#_source_anchors">70.6. Source anchors</a></li>
+<li><a href="#_external_tenant_membership">70.7. External tenant membership</a></li>
 </ul>
 </li>
-<li><a href="#_pre_release_correctness_and_security_fixes">70. Pre-release correctness and security fixes</a></li>
+<li><a href="#_pre_release_correctness_and_security_fixes">71. Pre-release correctness and security fixes</a></li>
 </ul>
 </li>
 </ul>
@@ -1314,7 +1351,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <p>MCP Server and Client: <a href="./user-guide/mcp-server-and-client.html#mcp-server-and-client">MCP integration with Claude, agent tools, and end-to-end examples</a></p>
 </li>
 <li>
-<p>Page Intentions &amp; Policy Intents: <a href="./user-guide/page-intentions.html#page-intentions">UI page permissions, mixed DataDomains, PolicyIntent authoring, and polyglot OpenAPI</a></p>
+<p>Page Intentions &amp; UI Security: <a href="#page-intentions">UI page permissions, mixed DataDomains, PolicyIntent authoring, and polyglot OpenAPI</a></p>
 </li>
 <li>
 <p>AI Agent Integration: <a href="./user-guide/ai-agent-integration.html#ai-agent-integration">AI Agent APIs (tools, schema, execute)</a></p>
@@ -22735,14 +22772,728 @@ Use it to jump directly to a subject and then explore details in context.</p>
 </div>
 </div>
 <div class="sect1">
-<h2 id="ontology-chapter">40. Ontology Modeling</h2>
+<h2 id="page-intentions">40. UI Security, Page Intentions, and Policy Authoring</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Quantum&#8217;s backend security model evaluates <code>(area, functionalDomain, action)</code> plus <code>DataDomain</code> through <code>RuleContext</code>.
+<strong>Page Intentions</strong> and <strong>Policy Intents</strong> bridge that backend engine to UI screens, navigation menus, mixed-<code>DataDomain</code> collections, non-Java (Python/Rust/Node) APIs, and AI-agent workflows—without introducing a parallel role-string RBAC system.</p>
+</div>
+<div class="admonitionblock tip">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-tip" title="Tip"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p><strong>Single-call efficiency:</strong> Never call <code>/system/permissions/check</code> per <code>&lt;div&gt;</code>, button, or menu element. Call <code>POST /system/permissions/pages/evaluate</code> <strong>once</strong> (with <code>{}</code> for the entire app/menu, or <code>{ pageIds: [&#8230;&#8203;] }</code> / ad-hoc <code>pages: [&#8230;&#8203;]</code> for a single screen) to fetch every page entry decision, named affordance, <code>excludedFields</code>, and <code>matchedDataDomains</code> in one batched round-trip. On the server, <code>PageIntentionEvaluator</code> deduplicates every <code>(area, domain, action)</code> check across all pages into one memoized pass; on the client, cache the response and evaluate every menu item, route guard, column, and <code>&lt;div&gt;</code> synchronously in memory.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div class="sect2">
+<h3 id="_three_authorization_levels">40.1. Three Authorization Levels</h3>
+<div class="paragraph">
+<p>Do not conflate page navigation, API authorization, and per-row collection actions. Each answers a different question:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 20%;">
+<col style="width: 40%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Level</th>
+<th class="tableblock halign-left valign-top">Question Answered</th>
+<th class="tableblock halign-left valign-top">Canonical Quantum Mechanism</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>1. Page / Route / Nav</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>"Should this screen appear in navigation and allow route entry?"</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>PageIntention</code> (<code>entry</code> <code>PermissionExpr</code> + <code>DataDomainMode</code>), evaluated by <code>POST /system/permissions/pages/evaluate</code> or <code>ACLClient.canEnterPage</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>2. Page Controls &amp; Fields</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>"Which header buttons, tabs, drawers, and form fields apply?"</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>PageIntention.affordances</code> + <code>excludedFields</code> / <code>excludedFieldsByDomain</code> (and <code>ScopedActionEnablement</code> for feature flags / readiness blockers)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>3. Mixed-<code>DataDomain</code> Rows</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>"Which actions can the user perform on THIS specific row?"</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Per-row <code>row.actionList</code> (<code>UIActionList</code>) populated by <code>repo.fillUIActions(collection)</code> and checked via <code>ACLClient.canRowAction(row, action)</code></p></td>
+</tr>
+</tbody>
+</table>
+<div class="admonitionblock important">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-important" title="Important"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p>Never gate UI pages or menus with hardcoded role strings (such as <code>roles.includes('admin')</code> or the deprecated <code>MenuItemModel.allowedIdentities</code>). Declare a <code>PageIntention</code> backed by real <code>(area, functionalDomain, action)</code> triples—or the reserved <code>ui</code> functional area for pure UX affordances that have no CRUD API.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<hr>
+</div>
+<div class="sect2">
+<h3 id="_declaring_page_intentions">40.2. Declaring Page Intentions</h3>
+<div class="paragraph">
+<p>A <code>PageIntention</code> binds a UI route, navigation metadata, an <code>entry</code> boolean permission expression (<code>allOf</code> / <code>anyOf</code>), page-level <code>affordances</code>, and collection <code>rowAffordances</code>.</p>
+</div>
+<div class="sect3">
+<h4 id="_option_a_java_cdi_contributor_pageintentioncontributor">40.2.1. Option A: Java CDI Contributor (<code>PageIntentionContributor</code>)</h4>
+<div class="paragraph">
+<p>Register a CDI bean implementing <code>PageIntentionContributor</code> (<code>quantum-rest-core</code>). <code>PageIntentionRegistry</code> discovers all contributors automatically.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="java"><span class="keyword">package</span> <span class="namespace">com.example.billing.security</span>;
+
+<span class="keyword">import</span> <span class="include">com.e2eq.framework.model.security.page.PageIntention</span>;
+<span class="keyword">import</span> <span class="include">com.e2eq.framework.model.security.page.PermissionExpr</span>;
+<span class="keyword">import</span> <span class="include">com.e2eq.framework.rest.security.PageIntentionContributor</span>;
+<span class="keyword">import</span> <span class="include">jakarta.enterprise.context.ApplicationScoped</span>;
+
+<span class="keyword">import</span> <span class="include">java.util.List</span>;
+
+<span class="annotation">@ApplicationScoped</span>
+<span class="directive">public</span> <span class="type">class</span> <span class="class">BillingPageIntentions</span> <span class="directive">implements</span> PageIntentionContributor {
+
+    <span class="annotation">@Override</span>
+    <span class="directive">public</span> <span class="predefined-type">List</span>&lt;PageIntention&gt; pageIntentions() {
+        <span class="comment">// List/queue page: reachable if the user has access on at least 1 DataDomain</span>
+        PageIntention approvalQueue = PageIntention.builder(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">/invoices/approval</span><span class="delimiter">&quot;</span></span>)
+                .displayName(<span class="string"><span class="delimiter">&quot;</span><span class="content">Invoice Approval Queue</span><span class="delimiter">&quot;</span></span>)
+                .menuGroup(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing</span><span class="delimiter">&quot;</span></span>)
+                .icon(<span class="string"><span class="delimiter">&quot;</span><span class="content">pi pi-check-square</span><span class="delimiter">&quot;</span></span>)
+                .contextScope(PageIntention.ContextScope.TENANT)
+                .dataDomainMode(PageIntention.DataDomainMode.ANY_ACCESSIBLE_DOMAIN)
+                .entry(PermissionExpr.allOf(
+                        PermissionExpr.parse(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/LIST</span><span class="delimiter">&quot;</span></span>),
+                        PermissionExpr.parse(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing/vendor/VIEW</span><span class="delimiter">&quot;</span></span>)))
+                <span class="comment">// Row-level actions in a mixed-DataDomain collection bind to row.actionList</span>
+                .rowAffordance(<span class="string"><span class="delimiter">&quot;</span><span class="content">approveInvoice</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/APPROVE</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">APPROVE</span><span class="delimiter">&quot;</span></span>)
+                .rowAffordance(<span class="string"><span class="delimiter">&quot;</span><span class="content">deleteInvoice</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/DELETE</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">DELETE</span><span class="delimiter">&quot;</span></span>)
+                <span class="comment">// Pure UI-only surface governed by standard RuleContext policies</span>
+                .affordance(<span class="string"><span class="delimiter">&quot;</span><span class="content">auditDrawer</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">ui/audit/open</span><span class="delimiter">&quot;</span></span>)
+                .build();
+
+        <span class="comment">// Composite dashboard: reachable if the user can view at least one widget</span>
+        PageIntention overview = PageIntention.builder(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing.overview</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">/billing</span><span class="delimiter">&quot;</span></span>)
+                .displayName(<span class="string"><span class="delimiter">&quot;</span><span class="content">Billing Overview</span><span class="delimiter">&quot;</span></span>)
+                .menuGroup(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing</span><span class="delimiter">&quot;</span></span>)
+                .entry(PermissionExpr.anyOf(
+                        PermissionExpr.parse(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/LIST</span><span class="delimiter">&quot;</span></span>),
+                        PermissionExpr.parse(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing/usage/VIEW</span><span class="delimiter">&quot;</span></span>)))
+                .build();
+
+        <span class="comment">// Create form: requires permission specifically in the active DataDomain</span>
+        PageIntention createInvoice = PageIntention.builder(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.create</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">/invoices/new</span><span class="delimiter">&quot;</span></span>)
+                .displayName(<span class="string"><span class="delimiter">&quot;</span><span class="content">New Invoice</span><span class="delimiter">&quot;</span></span>)
+                .menuGroup(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing</span><span class="delimiter">&quot;</span></span>)
+                .dataDomainMode(PageIntention.DataDomainMode.ACTIVE_DATA_DOMAIN)
+                .entry(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/CREATE</span><span class="delimiter">&quot;</span></span>)
+                .build();
+
+        <span class="keyword">return</span> <span class="predefined-type">List</span>.of(approvalQueue, overview, createInvoice);
+    }
+}</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_option_b_declarative_classpath_manifest_meta_infquantumpage_intentions_json">40.2.2. Option B: Declarative Classpath Manifest (<code>META-INF/quantum/page-intentions.json</code>)</h4>
+<div class="paragraph">
+<p>Applications (including UI-first teams or polyglot stacks) can declare page intentions in plain JSON at <code>src/main/resources/META-INF/quantum/page-intentions.json</code>. Both Java Jackson and <code>/security/acl-client.js</code> accept concise <code>"area/domain/action"</code> strings as well as full <code>{ "area", "functionalDomain", "action" }</code> objects:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="json">[
+  {
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">id</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval</span><span class="delimiter">&quot;</span></span>,
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">route</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">/invoices/approval</span><span class="delimiter">&quot;</span></span>,
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">displayName</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">Invoice Approval Queue</span><span class="delimiter">&quot;</span></span>,
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">menuGroup</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">billing</span><span class="delimiter">&quot;</span></span>,
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">contextScope</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">TENANT</span><span class="delimiter">&quot;</span></span>,
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">dataDomainMode</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ANY_ACCESSIBLE_DOMAIN</span><span class="delimiter">&quot;</span></span>,
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">entry</span><span class="delimiter">&quot;</span></span>: {
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">allOf</span><span class="delimiter">&quot;</span></span>: [
+        <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/LIST</span><span class="delimiter">&quot;</span></span>,
+        <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/vendor/VIEW</span><span class="delimiter">&quot;</span></span>
+      ]
+    },
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">affordances</span><span class="delimiter">&quot;</span></span>: {
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">approveInvoice</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/APPROVE</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">deleteInvoice</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/DELETE</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">auditDrawer</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">ui/audit/open</span><span class="delimiter">&quot;</span></span>
+    },
+    <span class="key"><span class="delimiter">&quot;</span><span class="content">rowAffordances</span><span class="delimiter">&quot;</span></span>: {
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">approveInvoice</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">APPROVE</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">deleteInvoice</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">DELETE</span><span class="delimiter">&quot;</span></span>
+    }
+  }
+]</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_linking_menu_items_menuitemmodel">40.2.3. Linking Menu Items (<code>MenuItemModel</code>)</h4>
+<div class="paragraph">
+<p>Link persisted <code>MenuItemModel</code> records via <code>pageIntentionId</code> (or a direct <code>requiredPermission</code> <code>PermissionExpr</code>) instead of the deprecated <code>allowedIdentities</code> list:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="java">MenuItemModel item = <span class="keyword">new</span> MenuItemModel();
+item.setRefName(<span class="string"><span class="delimiter">&quot;</span><span class="content">INVOICE_APPROVAL_MENU</span><span class="delimiter">&quot;</span></span>);
+item.setDisplayName(<span class="string"><span class="delimiter">&quot;</span><span class="content">Invoice Approval Queue</span><span class="delimiter">&quot;</span></span>);
+item.setPageIntentionId(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval</span><span class="delimiter">&quot;</span></span>);</code></pre>
+</div>
+</div>
+<hr>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_mixed_datadomains_datadomainpolicy_and_per_row_actionlist">40.3. Mixed <code>DataDomain`s, `DataDomainPolicy</code>, and Per-Row <code>actionList</code></h3>
+<div class="paragraph">
+<p>In Quantum, a <code>DataDomain</code> is a configurable vector (<code>orgRefName</code>, <code>accountNum</code>, <code>tenantId</code>, <code>dataSegment</code>, <code>ownerId</code>, plus optional location/transaction coordinates and <code>DataDomainPolicy</code> facet/fixed bindings). Because a single collection query can return rows belonging to <strong>multiple DataDomains</strong> where the user has different permissions per row:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p><strong>At the page level (<code>DataDomainMode.ANY_ACCESSIBLE_DOMAIN</code>, default):</strong>
+<code>PageIntentionEvaluator</code> checks whether the principal has <code>ALLOW</code> on <strong>at least 1</strong> accessible <code>DataDomain</code> by inspecting:</p>
+<div class="ulist">
+<ul>
+<li>
+<p>the principal&#8217;s active <code>PrincipalContext.dataDomain</code>,</p>
+</li>
+<li>
+<p>any <code>FIXED</code> <code>DataDomain</code> vectors configured on <code>PrincipalContext.getDataDomainPolicy()</code>,</p>
+</li>
+<li>
+<p>any explicit <code>candidateDataDomains</code> sent in <code>POST /system/permissions/pages/evaluate</code>, and</p>
+</li>
+<li>
+<p>every <code>DataDomain</code> scope exported in the identity&#8217;s <code>RuleIndexSnapshot</code>.
+When access is granted via an alternate DataDomain or varies across DataDomains, <code>PageEvaluationResult.decisionScope</code> reports <code>MIXED_DATA_DOMAIN</code> along with the exact <code>matchedDataDomains</code>.</p>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p><strong>At the create/settings page level (<code>DataDomainMode.ACTIVE_DATA_DOMAIN</code>):</strong>
+Use <code>ACTIVE_DATA_DOMAIN</code> when the user must hold permission specifically in their active <code>PrincipalContext.dataDomain</code>.</p>
+</li>
+<li>
+<p><strong>At the collection row level (<code>row.actionList</code>):</strong>
+Never use a single page-level boolean to enable/disable per-row Edit/Approve/Delete buttons in a mixed-<code>DataDomain</code> table. Let <code>BaseResource</code> / <code>repo.fillUIActions(collection)</code> compute each row&#8217;s <code>actionList</code> against that row&#8217;s own <code>DataDomain</code> and state, and gate row buttons with <code>ACLClient.canRowAction(row, action)</code>.</p>
+</li>
+</ol>
+</div>
+<hr>
+</div>
+<div class="sect2">
+<h3 id="_authoring_policies_with_policyintent">40.4. Authoring Policies with <code>PolicyIntent</code></h3>
+<div class="paragraph">
+<p>Hand-authoring raw <code>Rule</code> JSON requires repeating 7 wildcard <code>securityURI.body</code> fields, remembering variable names in <code>andFilterString</code>, and managing global integer priorities (<code>-20</code>, <code>-10</code>, <code>0</code>, <code>10</code>, <code>50</code>, <code>100</code>) alongside <code>finalRule=true/false</code> polarity inversions.</p>
+</div>
+<div class="paragraph">
+<p><code>PolicyIntent</code> compiles readable intent declarations directly into standard Quantum <code>Policy</code> / <code>Rule</code> records via <code>PolicyIntentCompiler</code>.</p>
+</div>
+<div class="sect3">
+<h4 id="_semantic_priority_tiers_policytier">40.4.1. Semantic Priority Tiers (<code>PolicyTier</code>)</h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 16.6666%;">
+<col style="width: 16.6666%;">
+<col style="width: 16.6666%;">
+<col style="width: 50.0002%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Tier</th>
+<th class="tableblock halign-left valign-top">Compiled <code>priority</code></th>
+<th class="tableblock halign-left valign-top">Compiled <code>finalRule</code></th>
+<th class="tableblock halign-left valign-top">When to Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>HARD_DENY</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-100</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unconditional denials that must beat every allow rule (automatically forces <code>effect = DENY</code>)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>PLATFORM_OVERRIDE</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-20</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Platform/system-admin overrides that must run before tenant-scoped rules</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>APP_SPECIFIC</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>10</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Standard application role grants (default)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>TENANT_CUSTOM</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>50</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Tenant-level customizations</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ROLE_DEFAULT</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>100</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Broad baseline role defaults</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>FALLBACK</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>500</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Catch-all fallbacks</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_named_scope_presets_scopepreset">40.4.2. Named Scope Presets (<code>ScopePreset</code>)</h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 20%;">
+<col style="width: 40%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Preset</th>
+<th class="tableblock halign-left valign-top">Compiled <code>andFilterString</code></th>
+<th class="tableblock halign-left valign-top">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>OWN_RECORDS</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>dataDomain.ownerId:${ownerId}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Records created/owned by the calling principal</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>SAME_TENANT</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>dataDomain.tenantId:${pTenantId}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Records within the calling principal&#8217;s active tenant (default)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>SAME_ORG</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>dataDomain.orgRefName:${orgRefName}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Records within the calling principal&#8217;s organization</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>SAME_REALM</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>realmRefName:${defaultRealm}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Records within the calling principal&#8217;s realm</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>GLOBAL</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>(none)</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unfiltered (platform/control-plane roles or hard denies)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>CUSTOM</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>customFilter</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Explicit BIAPI filter string escape hatch (linted for valid <code>${&#8230;&#8203;}</code> variables)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_action_presets_page_bundle_selectors">40.4.3. Action Presets &amp; Page Bundle Selectors</h4>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Action presets</strong> inside <code>targets</code> / <code>allow</code> / <code>deny</code>: <code>read</code> (<code>LIST</code>, <code>VIEW</code>), <code>write</code> (<code>CREATE</code>, <code>UPDATE</code>), <code>crud</code> (<code>LIST</code>, <code>VIEW</code>, <code>CREATE</code>, <code>UPDATE</code>, <code>DELETE</code>), <code>manage</code> (<code>*</code>), or any explicit action name (<code>APPROVE</code>, <code>EXPORT</code>, etc.).</p>
+</li>
+<li>
+<p><strong>Page bundle selectors</strong> inside <code>pages</code>:</p>
+<div class="ulist">
+<ul>
+<li>
+<p><code>"invoices.approval"</code> or <code>"invoices.approval:entry"</code> &#8594; expands to <code>entry</code> permissions</p>
+</li>
+<li>
+<p><code>"invoices.approval:*"</code> &#8594; expands to <code>entry</code> + all <code>affordances</code></p>
+</li>
+<li>
+<p><code>"invoices.approval:approveInvoice"</code> &#8594; on <code>ALLOW</code>, expands to <code>entry</code> + <code>approveInvoice</code>; on <code>DENY</code>, expands <strong>only</strong> to <code>deleteInvoice</code> / named affordance so denying a button never accidentally denies entering the page.</p>
+</li>
+</ul>
+</div>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_java_json_authoring_example">40.4.4. Java &amp; JSON Authoring Example</h4>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="java">PolicyIntent approverIntent = <span class="keyword">new</span> PolicyIntent();
+approverIntent.setPrincipalId(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoice-approver</span><span class="delimiter">&quot;</span></span>);
+
+PolicyIntent.Grant queueAccess = <span class="keyword">new</span> PolicyIntent.Grant();
+queueAccess.setName(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoice-approver-queue</span><span class="delimiter">&quot;</span></span>);
+queueAccess.setTier(PolicyIntent.PolicyTier.APP_SPECIFIC);
+queueAccess.setScope(PolicyIntent.ScopePreset.SAME_TENANT);
+queueAccess.setPages(<span class="predefined-type">List</span>.of(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval:approveInvoice</span><span class="delimiter">&quot;</span></span>));
+queueAccess.setExcludedFields(<span class="predefined-type">List</span>.of(<span class="string"><span class="delimiter">&quot;</span><span class="content">costCenterSecret</span><span class="delimiter">&quot;</span></span>));
+
+PolicyIntent.Grant denyDelete = <span class="keyword">new</span> PolicyIntent.Grant();
+denyDelete.setName(<span class="string"><span class="delimiter">&quot;</span><span class="content">deny-invoice-delete</span><span class="delimiter">&quot;</span></span>);
+denyDelete.setTier(PolicyIntent.PolicyTier.HARD_DENY);
+denyDelete.setScope(PolicyIntent.ScopePreset.GLOBAL);
+denyDelete.setPages(<span class="predefined-type">List</span>.of(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval:deleteInvoice</span><span class="delimiter">&quot;</span></span>)); <span class="comment">// denies ONLY DELETE, not entry</span>
+
+approverIntent.setGrants(<span class="predefined-type">List</span>.of(queueAccess, denyDelete));
+
+<span class="predefined-type">Policy</span> compiled = PolicyIntentCompiler.compile(approverIntent, registeredPages);
+<span class="predefined-type">List</span>&lt;PolicyLinter.LintIssue&gt; issues = PolicyLinter.lint(compiled, discoveredVocabulary);</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Equivalent JSON (can be passed directly to MCP <code>security_compile_intent</code> or <code>security_evaluate_page</code> dry-run):</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="json">{
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">principalId</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">invoice-approver</span><span class="delimiter">&quot;</span></span>,
+  <span class="key"><span class="delimiter">&quot;</span><span class="content">grants</span><span class="delimiter">&quot;</span></span>: [
+    {
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">name</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">invoice-approver-queue</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">tier</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">APP_SPECIFIC</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">scope</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">SAME_TENANT</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">pages</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval:approveInvoice</span><span class="delimiter">&quot;</span></span>],
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">excludedFields</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">costCenterSecret</span><span class="delimiter">&quot;</span></span>]
+    },
+    {
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">name</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">deny-invoice-delete</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">tier</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">HARD_DENY</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">scope</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">GLOBAL</span><span class="delimiter">&quot;</span></span>,
+      <span class="key"><span class="delimiter">&quot;</span><span class="content">deny</span><span class="delimiter">&quot;</span></span>: { <span class="key"><span class="delimiter">&quot;</span><span class="content">billing/invoice</span><span class="delimiter">&quot;</span></span>: [<span class="string"><span class="delimiter">&quot;</span><span class="content">DELETE</span><span class="delimiter">&quot;</span></span>] }
+    }
+  ]
+}</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_static_linting_policylinter">40.4.5. Static Linting (<code>PolicyLinter</code>)</h4>
+<div class="paragraph">
+<p><code>PolicyLinter.lint(policy, vocabulary)</code> catches common policy bugs before runtime:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>BODY_TEMPLATE_VARIABLE</code> (<code>ERROR</code>) — <code>${pTenantId}</code> or <code>${ownerId}</code> mistakenly placed in <code>securityURI.body</code> (which matches literally and silently fails) instead of <code>andFilterString</code>.</p>
+</li>
+<li>
+<p><code>UNKNOWN_AREA</code> / <code>UNKNOWN_DOMAIN</code> / <code>UNKNOWN_ACTION</code> (<code>ERROR</code>) — rule names a triple absent from the runtime/OpenAPI vocabulary (the <code>ui</code> area and <code>*</code> wildcards are exempted).</p>
+</li>
+<li>
+<p><code>UNKNOWN_FILTER_VARIABLE</code> (<code>WARNING</code>) — unrecognized <code>${&#8230;&#8203;}</code> token in <code>andFilterString</code>/<code>orFilterString</code>.</p>
+</li>
+<li>
+<p><code>WILDCARD_ALL_ALLOW</code> (<code>WARNING</code>) — <code><strong>/</strong>/*</code> <code>ALLOW</code> granted to a non-platform role.</p>
+</li>
+<li>
+<p><code>RULE_SHADOWED_BY_FINAL</code> / <code>NON_FINAL_PRIORITY_OVERWRITE</code> (<code>WARNING</code>) — conflicting rules on the same header.</p>
+</li>
+</ul>
+</div>
+<hr>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_fast_offline_testing_policytestharness">40.5. Fast Offline Testing (<code>PolicyTestHarness</code>)</h3>
+<div class="paragraph">
+<p><code>PolicyTestHarness</code> (<code>quantum-morphia-repos</code>) runs Quantum&#8217;s real <code>RuleContext</code> in-memory with zero MongoDB or Auth infrastructure so developers and AI agents can verify page access, mixed DataDomains, tenant filters, and field exclusions in milliseconds:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="java"><span class="annotation">@Test</span>
+<span class="type">void</span> invoiceApproverCanReviewAndApproveButNeverDelete() {
+    PolicyTestHarness harness = PolicyTestHarness.create()
+            .withPage(approvalQueue)
+            .withIntent(approverIntent)
+            .assertNoLintErrors(vocabulary);
+
+    harness.asRole(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoice-approver</span><span class="delimiter">&quot;</span></span>).inTenant(<span class="string"><span class="delimiter">&quot;</span><span class="content">acme</span><span class="delimiter">&quot;</span></span>)
+            .assertCanEnterPage(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval</span><span class="delimiter">&quot;</span></span>)
+            .assertCanAfford(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">approveInvoice</span><span class="delimiter">&quot;</span></span>)
+            .assertCannotAfford(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">deleteInvoice</span><span class="delimiter">&quot;</span></span>)
+            .assertCannotAfford(<span class="string"><span class="delimiter">&quot;</span><span class="content">invoices.approval</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">auditDrawer</span><span class="delimiter">&quot;</span></span>)
+            .assertDenied(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">invoice</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">DELETE</span><span class="delimiter">&quot;</span></span>)
+            .assertAllowed(<span class="string"><span class="delimiter">&quot;</span><span class="content">billing</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">invoice</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">APPROVE</span><span class="delimiter">&quot;</span></span>)
+                .withFilterContaining(<span class="string"><span class="delimiter">&quot;</span><span class="content">dataDomain.tenantId:${pTenantId}</span><span class="delimiter">&quot;</span></span>)
+                .withExcludedField(<span class="string"><span class="delimiter">&quot;</span><span class="content">costCenterSecret</span><span class="delimiter">&quot;</span></span>);
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Testing mixed-<code>DataDomain</code> access (user denied in own org, allowed in shared partner org):</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="java">DataDomain sharedPartner = <span class="keyword">new</span> DataDomain(<span class="string"><span class="delimiter">&quot;</span><span class="content">partner-shared</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">acct-shared</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">shared-tenant</span><span class="delimiter">&quot;</span></span>, <span class="integer">0</span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">system@shared.com</span><span class="delimiter">&quot;</span></span>);
+
+PolicyTestHarness.Scenario user = harness.asRole(<span class="string"><span class="delimiter">&quot;</span><span class="content">partner-viewer</span><span class="delimiter">&quot;</span></span>)
+        .inOrg(<span class="string"><span class="delimiter">&quot;</span><span class="content">acme</span><span class="delimiter">&quot;</span></span>)
+        .inTenant(<span class="string"><span class="delimiter">&quot;</span><span class="content">acme-tenant</span><span class="delimiter">&quot;</span></span>)
+        .withCandidateDataDomains(sharedPartner);
+
+PageIntentionEvaluator.PageEvaluationResult res = user.evaluatePage(<span class="string"><span class="delimiter">&quot;</span><span class="content">catalog.shared</span><span class="delimiter">&quot;</span></span>);
+assertTrue(res.accessible());
+assertEquals(<span class="string"><span class="delimiter">&quot;</span><span class="content">MIXED_DATA_DOMAIN</span><span class="delimiter">&quot;</span></span>, res.decisionScope());</code></pre>
+</div>
+</div>
+<hr>
+</div>
+<div class="sect2">
+<h3 id="_frontend_usage_securityacl_client_js_rest_apis">40.6. Frontend Usage (<code>/security/acl-client.js</code> &amp; REST APIs)</h3>
+<div class="paragraph">
+<p>Quantum ships a standalone, framework-agnostic UMD library at <code>GET /security/acl-client.js</code> with zero external UI framework dependencies.</p>
+</div>
+<div class="sect3">
+<h4 id="_authoritative_server_page_evaluation_recommended_for_db_policies_excludedfields">40.6.1. Authoritative Server Page Evaluation (Recommended for DB Policies + <code>excludedFields</code>)</h4>
+<div class="paragraph">
+<p>Fetch <code>POST /system/permissions/pages/evaluate</code> once on session load or tenant switch, then wrap the response with <code>ACLClient.interpretPageEvaluateResponse(&#8230;&#8203;)</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="javascript">const pageResults = await fetch(<span class="string"><span class="delimiter">'</span><span class="content">/system/permissions/pages/evaluate</span><span class="delimiter">'</span></span>, {
+  <span class="key">method</span>: <span class="string"><span class="delimiter">'</span><span class="content">POST</span><span class="delimiter">'</span></span>,
+  <span class="key">headers</span>: {
+    <span class="key"><span class="delimiter">'</span><span class="content">Authorization</span><span class="delimiter">'</span></span>: <span class="error">`</span>Bearer <span class="predefined">$</span>{token}<span class="error">`</span>,
+    <span class="key"><span class="delimiter">'</span><span class="content">Content-Type</span><span class="delimiter">'</span></span>: <span class="string"><span class="delimiter">'</span><span class="content">application/json</span><span class="delimiter">'</span></span>
+  },
+  <span class="key">body</span>: JSON.stringify({ <span class="key">includeDiagnostics</span>: <span class="predefined-constant">false</span> })
+}).then(r =&gt; r.json());
+
+const pages = window.ACLClient.interpretPageEvaluateResponse(pageResults);
+
+<span class="comment">// 1) Sidebar navigation filtering (fail-closed by pageIntentionId)</span>
+const visibleNav = pages.filterNavItems([
+  { <span class="key">label</span>: <span class="string"><span class="delimiter">'</span><span class="content">Home</span><span class="delimiter">'</span></span>, <span class="key">to</span>: <span class="string"><span class="delimiter">'</span><span class="content">/</span><span class="delimiter">'</span></span> },
+  { <span class="key">label</span>: <span class="string"><span class="delimiter">'</span><span class="content">Invoice Approval</span><span class="delimiter">'</span></span>, <span class="key">to</span>: <span class="string"><span class="delimiter">'</span><span class="content">/invoices/approval</span><span class="delimiter">'</span></span>, <span class="key">pageIntentionId</span>: <span class="string"><span class="delimiter">'</span><span class="content">invoices.approval</span><span class="delimiter">'</span></span> }
+]);
+
+<span class="comment">// 2) Route guard</span>
+<span class="keyword">if</span> (!pages.canEnterPage(<span class="string"><span class="delimiter">'</span><span class="content">invoices.approval</span><span class="delimiter">'</span></span>)) {
+  router.replace(<span class="string"><span class="delimiter">'</span><span class="content">/forbidden</span><span class="delimiter">'</span></span>);
+}
+
+<span class="comment">// 3) Page-level controls and domain-scoped field hiding</span>
+const showAuditDrawer = pages.canAfford(<span class="string"><span class="delimiter">'</span><span class="content">invoices.approval</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">auditDrawer</span><span class="delimiter">'</span></span>);
+const hideCostSecret = pages.isFieldExcluded(<span class="string"><span class="delimiter">'</span><span class="content">invoices.approval</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">costCenterSecret</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">billing/invoice</span><span class="delimiter">'</span></span>);
+
+<span class="comment">// 4) Per-row controls inside a mixed-DataDomain collection (from repo.fillUIActions)</span>
+const canApproveRow = window.ACLClient.canRowAction(invoiceRow, <span class="string"><span class="delimiter">'</span><span class="content">APPROVE</span><span class="delimiter">'</span></span>);
+const canDeleteRow = window.ACLClient.canRowAction(invoiceRow, <span class="string"><span class="delimiter">'</span><span class="content">DELETE</span><span class="delimiter">'</span></span>);
+const rowActions = window.ACLClient.enabledRowActions(invoiceRow);</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_client_side_snapshot_evaluation_check_with_index">40.6.2. Client-Side Snapshot Evaluation (<code>check-with-index</code>)</h4>
+<div class="paragraph">
+<p>When using a cached <code>RuleIndexSnapshot</code> from <code>POST /system/permissions/check-with-index</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="javascript"><span class="comment">// Mixed-DataDomain check: true if allowed on at least 1 DataDomain scope in the snapshot</span>
+const hasAnyCatalogAccess = ACLClient.canInAnyDataDomain(snapshot, <span class="string"><span class="delimiter">'</span><span class="content">catalog</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">item</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">LIST</span><span class="delimiter">'</span></span>);
+const matchedScopes = ACLClient.matchingDataDomainScopes(snapshot, <span class="string"><span class="delimiter">'</span><span class="content">catalog</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">item</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">LIST</span><span class="delimiter">'</span></span>);
+
+<span class="comment">// Page entry, affordances, nav filtering, and diagnostics</span>
+const canEnter = ACLClient.canEnterPage(snapshot, invoiceApprovalPage);
+const canApprove = ACLClient.canAfford(snapshot, invoiceApprovalPage, <span class="string"><span class="delimiter">'</span><span class="content">approveInvoice</span><span class="delimiter">'</span></span>);
+const visible = ACLClient.filterNavItems(snapshot, navItems, <span class="predefined-constant">null</span>, { <span class="key">pagesById</span>: registeredPages });
+const debugInfo = ACLClient.explainPageAccess(snapshot, invoiceApprovalPage);</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_curl_examples">40.6.3. cURL Examples</h4>
+<div class="listingblock">
+<div class="title">Export all registered PageIntentions (read-only catalog for UIs, SDK generators, and external simulators)</div>
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="bash">curl -sS -H &quot;Authorization: Bearer $JWT&quot; \
+  http://localhost:8080/system/permissions/pages</code></pre>
+</div>
+</div>
+<div class="listingblock">
+<div class="title">Evaluate PageIntentions for the signed-in caller with diagnostics</div>
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="bash">curl -sS -X POST \
+  -H &quot;Authorization: Bearer $JWT&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  http://localhost:8080/system/permissions/pages/evaluate \
+  -d '{
+    &quot;pageIds&quot;: [&quot;invoices.approval&quot;],
+    &quot;includeDiagnostics&quot;: true
+  }'</code></pre>
+</div>
+</div>
+<hr>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_polyglot_non_java_backends_python_rust_go_node">40.7. Polyglot Non-Java Backends (Python, Rust, Go, Node)</h3>
+<div class="paragraph">
+<p>Because Quantum projects functional permissions onto OpenAPI operations (<code>x-quantum-permission</code>) instead of relying on a Java-only build artifact, non-Java backends participate in the exact same contract:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p><strong>Java (Quarkus):</strong> <code>FunctionalPermissionOpenApiFilter</code> (<code>quantum-rest-core</code>) automatically emits <code>x-quantum-permission</code> on every OpenAPI operation and <code>x-quantum-vocabulary</code> at the document root from runtime <code>@FunctionalMapping</code> / <code>@FunctionalAction</code> annotations.</p>
+</li>
+<li>
+<p><strong>Python (FastAPI) / Rust (<code>utoipa</code>/<code>aide</code>):</strong> Emit the same <code>x-quantum-permission</code> extension on route definitions and enforce at runtime via <code>GET /v1/authz/filter</code> (or a co-located Quantum policy sidecar):</p>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="python"><span class="keyword">from</span> <span class="include">fastapi</span> <span class="keyword">import</span> <span class="include">FastAPI</span>
+
+app = FastAPI()
+
+<span class="decorator">@app.get</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">/invoices</span><span class="delimiter">&quot;</span></span>, openapi_extra={<span class="string"><span class="delimiter">&quot;</span><span class="content">x-quantum-permission</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/LIST</span><span class="delimiter">&quot;</span></span>})
+<span class="keyword">def</span> <span class="function">list_invoices</span>():
+    ...
+
+<span class="decorator">@app.get</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">/vendors/{vendor_id}</span><span class="delimiter">&quot;</span></span>, openapi_extra={<span class="string"><span class="delimiter">&quot;</span><span class="content">x-quantum-permission</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/vendor/VIEW</span><span class="delimiter">&quot;</span></span>})
+<span class="keyword">def</span> <span class="function">get_vendor</span>(vendor_id: <span class="predefined">str</span>):
+    ...
+
+<span class="decorator">@app.post</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">/invoices/{invoice_id}/approve</span><span class="delimiter">&quot;</span></span>, openapi_extra={<span class="string"><span class="delimiter">&quot;</span><span class="content">x-quantum-permission</span><span class="delimiter">&quot;</span></span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">billing/invoice/APPROVE</span><span class="delimiter">&quot;</span></span>})
+<span class="keyword">def</span> <span class="function">approve_invoice</span>(invoice_id: <span class="predefined">str</span>):
+    ...</code></pre>
+</div>
+</div>
+</li>
+<li>
+<p><strong>Ingest into Quantum tooling (<code>OpenApiVocabularyReader</code>):</strong></p>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="java">OpenApiVocabularyReader.OpenApiVocabulary vocab = OpenApiVocabularyReader.readJson(fastApiOpenApiJson);
+<span class="predefined-type">List</span>&lt;PolicyLinter.LintIssue&gt; issues = PolicyLinter.lint(compiledPolicy, vocab.vocabulary());</code></pre>
+</div>
+</div>
+</li>
+</ol>
+</div>
+<hr>
+</div>
+<div class="sect2">
+<h3 id="_ai_agent_top_down_ui_first_workflow_mcpsecuritytools">40.8. AI Agent Top-Down UI-First Workflow (<code>McpSecurityTools</code>)</h3>
+<div class="paragraph">
+<p><code>quantum-mcp-server</code> exposes five native MCP tools (<code>McpSecurityTools</code>) alongside the <code>quantum://permission-hints</code> resource so AI agents can design and verify UI + policy wiring deterministically instead of guessing from prose:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">MCP Tool</th>
+<th class="tableblock halign-left valign-top">Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>security_vocabulary(area?, domain?, openApiJson?)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Returns live runtime-discovered <code>(area, functionalDomain, actions)</code>, REST endpoint bindings, and registered <code>PageIntention`s—or parses any Python/Rust/Node `openApiJson</code> carrying <code>x-quantum-permission</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>security_evaluate_page(pageId?, pageIntentionJson?, includeDiagnostics?, simulateIntentJson?)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Evaluates a registered or ad-hoc <code>PageIntention</code>, reporting <code>accessible</code>, <code>decisionScope</code> (<code>EXACT</code>, <code>SCOPED</code>, <code>MIXED_DATA_DOMAIN</code>, <code>DENY</code>), <code>matchedDataDomains</code>, <code>excludedFieldsByDomain</code>, <code>missingEntryPermissions</code>, and a <code>suggestedMinimalGrant</code>. Pass <code>simulateIntentJson</code> to dry-run an unsaved <code>PolicyIntent</code> in an isolated in-memory <code>RuleContext</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>security_compile_intent(intentJson, pagesJson?, openApiJson?)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Compiles a <code>PolicyIntent</code> into standard Quantum <code>Policy</code>/<code>Rule</code> JSON and automatically lints it against the live or OpenAPI vocabulary.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>security_lint_policy(policyJson, openApiJson?)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Validates any raw Quantum <code>Policy</code> JSON for <code>securityURI.body</code> variable traps, unknown filter variables, undeclared vocabulary, and priority/finalRule shadowing.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>security_check(area, functionalDomain, action, tenantId?, ownerId?)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Explains a single <code>(area, domain, action)</code> decision with <code>winningRuleName</code>, priority, <code>finalRule</code>, <code>filterConstraints</code>, and <code>excludedFields</code>.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="sect3">
+<h4 id="_recommended_top_down_agent_loop">40.8.1. Recommended Top-Down Agent Loop</h4>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p>Call <code>security_vocabulary</code> (passing <code>openApiJson</code> if targeting a Python/Rust service) to get exact <code>(area, domain, action)</code> triples.</p>
+</li>
+<li>
+<p>Draft a <code>PageIntention</code> JSON for the new screen (entry <code>allOf</code>/<code>anyOf</code>, <code>affordances</code>, <code>rowAffordances</code>, <code>dataDomainMode</code>).</p>
+</li>
+<li>
+<p>Call <code>security_evaluate_page(pageIntentionJson=&#8230;&#8203;, includeDiagnostics=true)</code> to inspect gaps and get <code>suggestedMinimalGrant</code>.</p>
+</li>
+<li>
+<p>Author a <code>PolicyIntent</code> JSON (using <code>PolicyTier</code>, <code>ScopePreset</code>, and <code>pages</code> bundles) and dry-run it with <code>security_evaluate_page(&#8230;&#8203;, simulateIntentJson=&#8230;&#8203;)</code>.</p>
+</li>
+<li>
+<p>Compile and lint via <code>security_compile_intent</code>, then add a 10-line <code>PolicyTestHarness</code> JUnit test to lock in the behavior.</p>
+</li>
+</ol>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_see_also_3">40.9. See Also</h3>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="./user-guide/permissions.html">Permissions and Policy Authoring</a></p>
+</li>
+<li>
+<p><a href="./user-guide/permission-resource.html">Permission Resource: Check APIs and Client Usage</a></p>
+</li>
+<li>
+<p><a href="./user-guide/security-annotations.html">Security Annotations &amp; Runtime Vocabulary Discovery</a></p>
+</li>
+<li>
+<p><a href="./user-guide/action-enablement.html#action-enablement">Scoped Action Enablement</a></p>
+</li>
+<li>
+<p><a href="./user-guide/mcp-server-and-client.html#mcp-server-and-client">MCP Server and Client</a></p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="ontology-chapter">41. Ontology Modeling</h2>
 <div class="sectionbody">
 
 </div>
 </div>
 <h1 id="_ontology_modeling" class="sect0">Ontology Modeling</h1>
 <div class="sect1">
-<h2 id="ontologies-in-quantum">41. Ontologies in Quantum: Modeling Relationships That Are Resilient and Fast</h2>
+<h2 id="ontologies-in-quantum">42. Ontologies in Quantum: Modeling Relationships That Are Resilient and Fast</h2>
 <div class="sectionbody">
 <div class="admonitionblock note">
 <table>
@@ -22760,7 +23511,7 @@ Looking for the short implementation plan? See PROPOSAL.md at the repository roo
 <p>This section explains what an ontology is, how it differs from a traditional object model, and how the Quantum Ontology modules make it practical to apply ontology ideas to your domain models and queries. It also contrasts ontology-driven relationships with direct object references (for example, using @Reference or EntityReference).</p>
 </div>
 <div class="sect2">
-<h3 id="_what_is_an_ontology_2">41.1. What is an Ontology?</h3>
+<h3 id="_what_is_an_ontology_2">42.1. What is an Ontology?</h3>
 <div class="paragraph">
 <p>In software terms, an ontology is a formal, explicit specification of concepts and their relationships.</p>
 </div>
@@ -22785,7 +23536,7 @@ Looking for the short implementation plan? See PROPOSAL.md at the repository roo
 </div>
 </div>
 <div class="sect2">
-<h3 id="_ontology_vs_object_model_2">41.2. Ontology vs. Object Model</h3>
+<h3 id="_ontology_vs_object_model_2">42.2. Ontology vs. Object Model</h3>
 <div class="paragraph">
 <p>A conventional object model focuses on concrete classes, fields, and direct references between objects at implementation time. An ontology focuses on semantic types and relationships, with explicit rules that can derive new knowledge independent of how objects are instantiated.</p>
 </div>
@@ -22846,7 +23597,7 @@ Looking for the short implementation plan? See PROPOSAL.md at the repository roo
 </div>
 </div>
 <div class="sect2">
-<h3 id="_why_prefer_ontology_driven_relationships_over_referenceentityreference_2">41.3. Why prefer Ontology-driven relationships over @Reference/EntityReference</h3>
+<h3 id="_why_prefer_ontology_driven_relationships_over_referenceentityreference_2">42.3. Why prefer Ontology-driven relationships over @Reference/EntityReference</h3>
 <div class="paragraph">
 <p>Direct references (@Reference or custom EntityReference) are simple to start but become restrictive as domains grow:</p>
 </div>
@@ -22890,7 +23641,7 @@ Looking for the short implementation plan? See PROPOSAL.md at the repository roo
 </div>
 </div>
 <div class="sect2">
-<h3 id="_how_quantum_supports_ontologies_2">41.4. How Quantum supports Ontologies</h3>
+<h3 id="_how_quantum_supports_ontologies_2">42.4. How Quantum supports Ontologies</h3>
 <div class="paragraph">
 <p>Quantum provides three cooperating modules that make ontology modeling practical and fast:</p>
 </div>
@@ -22966,7 +23717,7 @@ In Quarkus, all ontology components are CDI-managed. Inject <code>OntologyEdgeRe
 </div>
 </div>
 <div class="sect2">
-<h3 id="_modeling_guidance_from_object_fields_to_predicates_2">41.5. Modeling guidance: from object fields to predicates</h3>
+<h3 id="_modeling_guidance_from_object_fields_to_predicates_2">42.5. Modeling guidance: from object fields to predicates</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -23009,7 +23760,7 @@ In Quarkus, all ontology components are CDI-managed. Inject <code>OntologyEdgeRe
 </div>
 </div>
 <div class="sect2">
-<h3 id="_querying_with_ontology_edges_vs_direct_references_2">41.6. Querying with ontology edges vs direct references</h3>
+<h3 id="_querying_with_ontology_edges_vs_direct_references_2">42.6. Querying with ontology edges vs direct references</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -23040,7 +23791,7 @@ In Quarkus, all ontology components are CDI-managed. Inject <code>OntologyEdgeRe
 </div>
 </div>
 <div class="sect2">
-<h3 id="_migration_from_reference_to_ontology_edges_2">41.7. Migration: from @Reference to ontology edges</h3>
+<h3 id="_migration_from_reference_to_ontology_edges_2">42.7. Migration: from @Reference to ontology edges</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -23059,7 +23810,7 @@ In Quarkus, all ontology components are CDI-managed. Inject <code>OntologyEdgeRe
 </div>
 </div>
 <div class="sect2">
-<h3 id="_performance_and_operational_notes_2">41.8. Performance and operational notes</h3>
+<h3 id="_performance_and_operational_notes_2">42.8. Performance and operational notes</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -23078,7 +23829,7 @@ In Quarkus, all ontology components are CDI-managed. Inject <code>OntologyEdgeRe
 </div>
 </div>
 <div class="sect2">
-<h3 id="_how_this_integrates_with_functional_areasdomains_2">41.9. How this integrates with Functional Areas/Domains</h3>
+<h3 id="_how_this_integrates_with_functional_areasdomains_2">42.9. How this integrates with Functional Areas/Domains</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -23091,7 +23842,7 @@ In Quarkus, all ontology components are CDI-managed. Inject <code>OntologyEdgeRe
 </div>
 </div>
 <div class="sect2">
-<h3 id="_summary_4">41.10. Summary</h3>
+<h3 id="_summary_4">42.10. Summary</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -23109,7 +23860,7 @@ In Quarkus, all ontology components are CDI-managed. Inject <code>OntologyEdgeRe
 </div>
 </div>
 <div class="sect1">
-<h2 id="_concrete_example_sales_orders_shipments_and_evolving_to_fulfillmentreturns">42. Concrete example: Sales Orders, Shipments, and evolving to Fulfillment/Returns</h2>
+<h2 id="_concrete_example_sales_orders_shipments_and_evolving_to_fulfillmentreturns">43. Concrete example: Sales Orders, Shipments, and evolving to Fulfillment/Returns</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>This example shows how to use an ontology to model relationships around Orders, Customers, and Shipments, and how the model can evolve to include Fulfillment and Returns without breaking existing queries. We will:</p>
@@ -23533,13 +24284,13 @@ Bson rewritten = rewriter.rewriteForHasEdge(base, tenantId, <span class="string"
 </div>
 </div>
 <div class="sect1">
-<h2 id="ontology-visualizing-edges-and-provenance">43. Visualizing ontology edges and provenance</h2>
+<h2 id="ontology-visualizing-edges-and-provenance">44. Visualizing ontology edges and provenance</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>This section uses simple diagrams to illustrate how explicit facts (edges) combine with ontology rules (property chains, inverses, transitivity) to produce inferred edges, and how provenance explains each inference.</p>
 </div>
 <div class="sect2">
-<h3 id="_example_graph_orders_customers_organizations">43.1. Example graph: Orders, Customers, Organizations</h3>
+<h3 id="_example_graph_orders_customers_organizations">44.1. Example graph: Orders, Customers, Organizations</h3>
 <div class="paragraph">
 <p>We start from the running example introduced above. The following diagram shows explicit edges in solid lines and inferred edges as dotted lines.</p>
 </div>
@@ -23571,7 +24322,7 @@ digraph G {
 </div>
 </div>
 <div class="sect2">
-<h3 id="_example_graph_shipments_and_regions">43.2. Example graph: Shipments and Regions</h3>
+<h3 id="_example_graph_shipments_and_regions">44.2. Example graph: Shipments and Regions</h3>
 <div class="listingblock">
 <div class="content">
 <pre>Failed to generate image: Could not find the 'dot' executable in PATH; add it to the PATH or specify its location using the 'graphvizdot' document attribute
@@ -23597,7 +24348,7 @@ digraph G {
 </div>
 </div>
 <div class="sect2">
-<h3 id="_what_is_provenance_and_how_to_read_it">43.3. What is provenance and how to read it</h3>
+<h3 id="_what_is_provenance_and_how_to_read_it">44.3. What is provenance and how to read it</h3>
 <div class="paragraph">
 <p>Every inferred edge includes a provenance payload prov that answers “why does this edge exist?”. It captures the rule used and the contributing input edges. With recent enrichments, inputs also include type information when available.</p>
 </div>
@@ -23664,12 +24415,12 @@ Provenance is for explanation and maintenance. The runtime edges you query on re
 </div>
 </div>
 <div class="sect2">
-<h3 id="_querying_ontologies">43.4. Querying Ontologies</h3>
+<h3 id="_querying_ontologies">44.4. Querying Ontologies</h3>
 <div class="paragraph">
 <p>Quantum provides several ways to leverage ontology relationships in your queries and business logic.</p>
 </div>
 <div class="sect3">
-<h4 id="_biapi_query_language_functions_hasedge_hasoutgoingedge_and_hasincomingedge">43.4.1. BIAPI Query Language Functions: hasEdge, hasOutgoingEdge, and hasIncomingEdge</h4>
+<h4 id="_biapi_query_language_functions_hasedge_hasoutgoingedge_and_hasincomingedge">44.4.1. BIAPI Query Language Functions: hasEdge, hasOutgoingEdge, and hasIncomingEdge</h4>
 <div class="paragraph">
 <p>The query language (BIAPIQuery) includes built-in functions to filter entities based on their ontology relationships. These functions support both standard relationship existence checks and qualified property filtering:</p>
 </div>
@@ -23719,7 +24470,7 @@ and every write keep the record&#8217;s own DataDomain.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_programmatic_querying_with_ontologyedgerepo">43.4.2. Programmatic Querying with OntologyEdgeRepo</h4>
+<h4 id="_programmatic_querying_with_ontologyedgerepo">44.4.2. Programmatic Querying with OntologyEdgeRepo</h4>
 <div class="paragraph">
 <p>For programmatic access in Java services, use <code>OntologyEdgeRepo</code> directly:</p>
 </div>
@@ -23752,12 +24503,12 @@ edgeRepo.upsert(tenantId, <span class="string"><span class="delimiter">&quot;</s
 </div>
 </div>
 <div class="sect2">
-<h3 id="ontology-facet-segmentation">43.5. Dynamic Edge Properties, Edge Qualification, and Facet Segmentation</h3>
+<h3 id="ontology-facet-segmentation">44.5. Dynamic Edge Properties, Edge Qualification, and Facet Segmentation</h3>
 <div class="paragraph">
 <p>As multi-tenant domains evolve, access boundaries often depend on multidimensional runtime facets (such as organization units, geographic regions, partner tiers, and classification levels) rather than static relational foreign keys. Quantum decouples multi-tenant data segmentation semantics from MongoDB physical persistence mechanics using <strong>Dynamic Edge Properties</strong>, <strong>Qualified Edge Traversal</strong>, and the <strong>Store-Free Coordinate SPI</strong>.</p>
 </div>
 <div class="sect3">
-<h4 id="_1_dynamic_edge_properties_compound_indexes">43.5.1. 1. Dynamic Edge Properties &amp; Compound Indexes</h4>
+<h4 id="_1_dynamic_edge_properties_compound_indexes">44.5.1. 1. Dynamic Edge Properties &amp; Compound Indexes</h4>
 <div class="paragraph">
 <p>Every <code>OntologyEdge</code> and transport-neutral <code>EdgeRecord</code> includes a flexible <code>props: Map&lt;String, Object&gt;</code> payload:</p>
 </div>
@@ -23786,7 +24537,7 @@ edgeRepo.upsert(tenantId, <span class="string"><span class="delimiter">&quot;</s
 </div>
 </div>
 <div class="sect3">
-<h4 id="_2_store_free_coordinate_spi_datadomainresolver">43.5.2. 2. Store-Free Coordinate SPI (<code>DataDomainResolver</code>)</h4>
+<h4 id="_2_store_free_coordinate_spi_datadomainresolver">44.5.2. 2. Store-Free Coordinate SPI (<code>DataDomainResolver</code>)</h4>
 <div class="paragraph">
 <p>In multi-tenant SaaS environments, different tenants may require different coordinate resolution schemes (e.g. resolving tenant, account, department, or geographic facet coordinates). Quantum defines a storage-agnostic SPI in <code>quantum-models</code>:</p>
 </div>
@@ -23818,7 +24569,7 @@ edgeRepo.upsert(tenantId, <span class="string"><span class="delimiter">&quot;</s
 </div>
 </div>
 <div class="sect3">
-<h4 id="_3_multi_tenant_policies_and_dynamic_facets">43.5.3. 3. Multi-Tenant Policies and Dynamic Facets</h4>
+<h4 id="_3_multi_tenant_policies_and_dynamic_facets">44.5.3. 3. Multi-Tenant Policies and Dynamic Facets</h4>
 <div class="paragraph">
 <p>A single Quantum server instance supports heterogeneous policies across different tenants:</p>
 </div>
@@ -23860,7 +24611,7 @@ edgeRepo.upsert(tenantId, <span class="string"><span class="delimiter">&quot;</s
 </div>
 </div>
 <div class="sect3">
-<h4 id="_4_defaults_precedence_and_security_invariants">43.5.4. 4. Defaults, Precedence, and Security Invariants</h4>
+<h4 id="_4_defaults_precedence_and_security_invariants">44.5.4. 4. Defaults, Precedence, and Security Invariants</h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 16.6666%;">
@@ -23901,7 +24652,7 @@ edgeRepo.upsert(tenantId, <span class="string"><span class="delimiter">&quot;</s
 </table>
 </div>
 <div class="sect3">
-<h4 id="_5_javascript_policy_runtime_support">43.5.5. 5. JavaScript Policy Runtime Support</h4>
+<h4 id="_5_javascript_policy_runtime_support">44.5.5. 5. JavaScript Policy Runtime Support</h4>
 <div class="paragraph">
 <p>Policy scripts executed by <code>RuleScriptExecutor</code> can test qualified edges directly in JavaScript pre- and post-conditions:</p>
 </div>
@@ -23922,7 +24673,7 @@ edgeRepo.upsert(tenantId, <span class="string"><span class="delimiter">&quot;</s
 </div>
 </div>
 <div class="sect2">
-<h3 id="ontology-edge-metadata-and-variable-resolution">43.6. Graph Edge Metadata, Temporal Validity, and Custom Coordinates Variable Resolution</h3>
+<h3 id="ontology-edge-metadata-and-variable-resolution">44.6. Graph Edge Metadata, Temporal Validity, and Custom Coordinates Variable Resolution</h3>
 <div class="paragraph">
 <p>While open property maps (<code>props</code>) allow storing unstructured key-value attributes on graph relationships, complex enterprise deployments require <strong>first-class governance metadata</strong> directly on ontology edges (<code>OntologyEdge</code> and <code>EdgeRecord</code>).</p>
 </div>
@@ -23930,7 +24681,7 @@ edgeRepo.upsert(tenantId, <span class="string"><span class="delimiter">&quot;</s
 <p>To address regulatory compliance, zero-trust security, AI trust boundaries, and dynamic multi-tenant segmentation, Quantum provides structured edge metadata, query language macros (<code>@asOf</code>, <code>@minConfidence</code>), and dotted custom coordinate resolution (<code>${facet.<strong>}</code>, <code>${coord.</strong>}</code>).</p>
 </div>
 <div class="sect3">
-<h4 id="_1_custom_coordinates_dynamic_variable_resolution_facet_coord">43.6.1. 1. Custom Coordinates &amp; Dynamic Variable Resolution (<code>${facet.<strong>}</code>, <code>${coord.</strong>}</code>)</h4>
+<h4 id="_1_custom_coordinates_dynamic_variable_resolution_facet_coord">44.6.1. 1. Custom Coordinates &amp; Dynamic Variable Resolution (<code>${facet.<strong>}</code>, <code>${coord.</strong>}</code>)</h4>
 <div class="sect4">
 <h5 id="_business_scenario_multi_tenant_retail_franchise_partner_distribution_network">Business Scenario: Multi-Tenant Retail Franchise &amp; Partner Distribution Network</h5>
 <div class="paragraph">
@@ -23990,7 +24741,7 @@ edgeRepo.upsert(tenantId, <span class="string"><span class="delimiter">&quot;</s
 </div>
 </div>
 <div class="sect3">
-<h4 id="_2_temporal_edge_validity_validfrom_validto_the_asofts_macro">43.6.2. 2. Temporal Edge Validity (<code>validFrom</code> / <code>validTo</code>) &amp; the <code>@asOf(ts)</code> Macro</h4>
+<h4 id="_2_temporal_edge_validity_validfrom_validto_the_asofts_macro">44.6.2. 2. Temporal Edge Validity (<code>validFrom</code> / <code>validTo</code>) &amp; the <code>@asOf(ts)</code> Macro</h4>
 <div class="sect4">
 <h5 id="_business_scenario_hospital_emergency_staffing_rotations_point_in_time_audits">Business Scenario: Hospital Emergency Staffing Rotations &amp; Point-in-Time Audits</h5>
 <div class="paragraph">
@@ -24044,7 +24795,7 @@ edgeRepo.bulkUpsertEdgeRecords(realmId, <span class="predefined-type">List</span
 </div>
 </div>
 <div class="sect3">
-<h4 id="_3_security_classification_compartments_securitylabel_compartments">43.6.3. 3. Security Classification &amp; Compartments (<code>securityLabel</code>, <code>compartments</code>)</h4>
+<h4 id="_3_security_classification_compartments_securitylabel_compartments">44.6.3. 3. Security Classification &amp; Compartments (<code>securityLabel</code>, <code>compartments</code>)</h4>
 <div class="sect4">
 <h5 id="_business_scenario_aerospace_defense_contracting_sensitive_mergers_acquisitions">Business Scenario: Aerospace Defense Contracting &amp; Sensitive Mergers &amp; Acquisitions</h5>
 <div class="paragraph">
@@ -24083,7 +24834,7 @@ edgeRepo.bulkUpsertEdgeRecords(realmId, <span class="predefined-type">List</span
 </div>
 </div>
 <div class="sect3">
-<h4 id="_4_ai_probabilistic_edge_governance_confidence_assertionmethod_minconfidenceval">43.6.4. 4. AI &amp; Probabilistic Edge Governance (<code>confidence</code>, <code>assertionMethod</code>, <code>@minConfidence(val)</code>)</h4>
+<h4 id="_4_ai_probabilistic_edge_governance_confidence_assertionmethod_minconfidenceval">44.6.4. 4. AI &amp; Probabilistic Edge Governance (<code>confidence</code>, <code>assertionMethod</code>, <code>@minConfidence(val)</code>)</h4>
 <div class="sect4">
 <h5 id="_business_scenario_automated_anti_money_laundering_aml_ai_entity_deduplication">Business Scenario: Automated Anti-Money Laundering (AML) &amp; AI Entity Deduplication</h5>
 <div class="paragraph">
@@ -24123,7 +24874,7 @@ hasEdge(&quot;beneficialOwnerOf&quot;, &quot;ACC-9921&quot;, {
 </div>
 </div>
 <div class="sect3">
-<h4 id="_5_purpose_based_access_control_pbac_consent_tracking_allowedpurposes_consentid">43.6.5. 5. Purpose-Based Access Control (PBAC) &amp; Consent Tracking (<code>allowedPurposes</code>, <code>consentId</code>)</h4>
+<h4 id="_5_purpose_based_access_control_pbac_consent_tracking_allowedpurposes_consentid">44.6.5. 5. Purpose-Based Access Control (PBAC) &amp; Consent Tracking (<code>allowedPurposes</code>, <code>consentId</code>)</h4>
 <div class="sect4">
 <h5 id="_business_scenario_healthcare_clinical_trials_gdpr_data_privacy_compliance">Business Scenario: Healthcare Clinical Trials &amp; GDPR Data Privacy Compliance</h5>
 <div class="paragraph">
@@ -24162,7 +24913,7 @@ hasEdge(&quot;beneficialOwnerOf&quot;, &quot;ACC-9921&quot;, {
 </div>
 </div>
 <div class="sect3">
-<h4 id="_6_cryptographic_attestation_separation_of_duties_edgeattestation_mutuallyexclusivewith">43.6.6. 6. Cryptographic Attestation &amp; Separation of Duties (<code>EdgeAttestation</code>, <code>mutuallyExclusiveWith</code>)</h4>
+<h4 id="_6_cryptographic_attestation_separation_of_duties_edgeattestation_mutuallyexclusivewith">44.6.6. 6. Cryptographic Attestation &amp; Separation of Duties (<code>EdgeAttestation</code>, <code>mutuallyExclusiveWith</code>)</h4>
 <div class="sect4">
 <h5 id="_business_scenario_b2b_cross_tenant_supply_chain_trust_sox_financial_controls">Business Scenario: B2B Cross-Tenant Supply-Chain Trust &amp; SOX Financial Controls</h5>
 <div class="paragraph">
@@ -24208,7 +24959,7 @@ edgeRepo.bulkUpsertEdgeRecords(<span class="string"><span class="delimiter">&quo
 </div>
 </div>
 <div class="sect3">
-<h4 id="_7_summary_matrix_of_edge_metadata_dimensions_defaults">43.6.7. 7. Summary Matrix of Edge Metadata Dimensions &amp; Defaults</h4>
+<h4 id="_7_summary_matrix_of_edge_metadata_dimensions_defaults">44.6.7. 7. Summary Matrix of Edge Metadata Dimensions &amp; Defaults</h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 14.2857%;">
@@ -24276,13 +25027,13 @@ edgeRepo.bulkUpsertEdgeRecords(<span class="string"><span class="delimiter">&quo
 </div>
 </div>
 <div class="sect1">
-<h2 id="ontology-integration-morphia-permissions-section">44. Integrating Ontology with Morphia, Permissions, and Multi-tenancy</h2>
+<h2 id="ontology-integration-morphia-permissions-section">45. Integrating Ontology with Morphia, Permissions, and Multi-tenancy</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>This section focuses on integration and developer experience: how ontology edges flow into Morphia-based repositories and the permission rule language, while remaining fully multi-tenant and secure.</p>
 </div>
 <div class="sect2">
-<h3 id="_big_picture_where_ontology_fits_2">44.1. Big picture: where ontology fits</h3>
+<h3 id="_big_picture_where_ontology_fits_2">45.1. Big picture: where ontology fits</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -24313,7 +25064,7 @@ edgeRepo.bulkUpsertEdgeRecords(<span class="string"><span class="delimiter">&quo
 </div>
 </div>
 <div class="sect2">
-<h3 id="_rule_language_add_hasedge_2">44.2. Rule language: add hasEdge()</h3>
+<h3 id="_rule_language_add_hasedge_2">45.2. Rule language: add hasEdge()</h3>
 <div class="paragraph">
 <p>We introduce a policy function/operator to reference ontology edges directly from rules:</p>
 </div>
@@ -24360,7 +25111,7 @@ edgeRepo.bulkUpsertEdgeRecords(<span class="string"><span class="delimiter">&quo
 </div>
 </div>
 <div class="sect2">
-<h3 id="_passing_tenantid_correctly_2">44.3. Passing tenantId correctly</h3>
+<h3 id="_passing_tenantid_correctly_2">45.3. Passing tenantId correctly</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -24382,7 +25133,7 @@ edgeRepo.bulkUpsertEdgeRecords(<span class="string"><span class="delimiter">&quo
 </div>
 </div>
 <div class="sect2">
-<h3 id="_morphia_repository_integration_patterns_2">44.4. Morphia repository integration patterns</h3>
+<h3 id="_morphia_repository_integration_patterns_2">45.4. Morphia repository integration patterns</h3>
 <div class="paragraph">
 <p>The goal is zero-friction usage in existing repos without invasive changes.</p>
 </div>
@@ -24448,7 +25199,7 @@ query.filter(Filters.in(&quot;_id&quot;, ids));</code></pre>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_where_ontology_materialization_happens">44.5. Where ontology materialization happens</h3>
+<h3 id="_where_ontology_materialization_happens">45.5. Where ontology materialization happens</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -24469,7 +25220,7 @@ query.filter(Filters.in(&quot;_id&quot;, ids));</code></pre>
 </ul>
 </div>
 <div class="sect3">
-<h4 id="chain-propagation">44.5.1. Property chains stay current when a later hop changes</h4>
+<h4 id="chain-propagation">45.5.1. Property chains stay current when a later hop changes</h4>
 <div class="paragraph">
 <p>A property chain such as <code>[hasPO, hasLine, lineShipment] &#8658; hasShipment</code> is stored on the entity at
 the head of the path: the Customer holds <code>Customer hasShipment Shipment</code>. Saving a Customer
@@ -24558,12 +25309,12 @@ DataDomain. A direct <code>OntologyEdge</code> write by a caller is still checke
 </div>
 </div>
 <div class="sect2">
-<h3 id="custom-edge-providers">44.6. Custom Edge Providers: OntologyEdgeProvider and HierarchyListEdgeProvider</h3>
+<h3 id="custom-edge-providers">45.6. Custom Edge Providers: OntologyEdgeProvider and HierarchyListEdgeProvider</h3>
 <div class="paragraph">
 <p>While annotations (<code>@OntologyProperty</code>) and property chains cover many use cases, some relationships require custom logic to determine edges. Quantum provides an SPI for implementing custom edge providers that are automatically discovered and integrated into the materialization process.</p>
 </div>
 <div class="sect3">
-<h4 id="_ontologyedgeprovider_the_core_spi">44.6.1. OntologyEdgeProvider: The Core SPI</h4>
+<h4 id="_ontologyedgeprovider_the_core_spi">45.6.1. OntologyEdgeProvider: The Core SPI</h4>
 <div class="paragraph">
 <p>The <code>OntologyEdgeProvider</code> interface allows you to contribute explicit edges for any entity instance. These edges are merged with annotation-derived edges before being passed to the reasoner.</p>
 </div>
@@ -24583,7 +25334,7 @@ DataDomain. A direct <code>OntologyEdge</code> write by a caller is still checke
 </div>
 </div>
 <div class="sect3">
-<h4 id="_hierarchylistedgeprovider_handling_complex_hierarchies">44.6.2. HierarchyListEdgeProvider: Handling Complex Hierarchies</h4>
+<h4 id="_hierarchylistedgeprovider_handling_complex_hierarchies">45.6.2. HierarchyListEdgeProvider: Handling Complex Hierarchies</h4>
 <div class="paragraph">
 <p>A common pattern in SaaS applications is assigning users/entities to nodes in a hierarchy (e.g., Territories, Organizations) where they should also "inherit" relationships from descendant nodes. <code>HierarchyListEdgeProvider</code> is a specialized base class designed for this purpose.</p>
 </div>
@@ -24653,7 +25404,7 @@ DataDomain. A direct <code>OntologyEdge</code> write by a caller is still checke
 </div>
 </div>
 <div class="sect3">
-<h4 id="property-chains-vs-computed-providers">44.6.3. When to use Property Chains vs ComputedEdgeProvider</h4>
+<h4 id="property-chains-vs-computed-providers">45.6.3. When to use Property Chains vs ComputedEdgeProvider</h4>
 <div class="paragraph">
 <p>Understanding when to use property chains versus <code>ComputedEdgeProvider</code> is critical for modeling your ontology effectively. This section provides clear guidance on which approach to use.</p>
 </div>
@@ -25050,7 +25801,7 @@ make that a checked contract (see <a href="#stable-relations">Stable relations: 
 </div>
 </div>
 <div class="sect3">
-<h4 id="_extending_materialization_with_computededgeprovider_advanced">44.6.4. Extending materialization with ComputedEdgeProvider (Advanced)</h4>
+<h4 id="_extending_materialization_with_computededgeprovider_advanced">45.6.4. Extending materialization with ComputedEdgeProvider (Advanced)</h4>
 <div class="paragraph">
 <p>While <code>OntologyEdgeProvider</code> is sufficient for simple, direct edges, many real-world use cases require edges computed from complex logic, such as hierarchy traversal or dynamic list resolution. <code>ComputedEdgeProvider</code> is a more robust base class that provides:</p>
 </div>
@@ -25134,7 +25885,7 @@ make that a checked contract (see <a href="#stable-relations">Stable relations: 
 </div>
 </div>
 <div class="sect3">
-<h4 id="_extending_materialization_with_ontologyedgeprovider_spi">44.6.5. Extending materialization with OntologyEdgeProvider (SPI)</h4>
+<h4 id="_extending_materialization_with_ontologyedgeprovider_spi">45.6.5. Extending materialization with OntologyEdgeProvider (SPI)</h4>
 <div class="paragraph">
 <p>The write hook is annotation-first and SPI-second:</p>
 </div>
@@ -25285,7 +26036,7 @@ make that a checked contract (see <a href="#stable-relations">Stable relations: 
 </div>
 </div>
 <div class="sect3">
-<h4 id="_configuration_4">44.6.6. Configuration</h4>
+<h4 id="_configuration_4">45.6.6. Configuration</h4>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="properties"># default is true
@@ -25294,7 +26045,7 @@ ontology.auto-materialize=true</code></pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_example_annotate_and_save_edges_are_materialized_automatically">44.6.7. Example: annotate and save — edges are materialized automatically</h4>
+<h4 id="_example_annotate_and_save_edges_are_materialized_automatically">45.6.7. Example: annotate and save — edges are materialized automatically</h4>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="java"><span class="annotation">@OntologyClass</span>(id = <span class="string"><span class="delimiter">&quot;</span><span class="content">Order</span><span class="delimiter">&quot;</span></span>)
@@ -25324,7 +26075,7 @@ ontology.auto-materialize=true</code></pre>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_security_and_multi_tenant_considerations_2">44.7. Security and multi-tenant considerations</h3>
+<h3 id="_security_and_multi_tenant_considerations_2">45.7. Security and multi-tenant considerations</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -25340,7 +26091,7 @@ ontology.auto-materialize=true</code></pre>
 </div>
 </div>
 <div class="sect2">
-<h3 id="provisional-admitted-vocabulary-tier">44.8. Provisional vs. admitted vocabulary tier</h3>
+<h3 id="provisional-admitted-vocabulary-tier">45.8. Provisional vs. admitted vocabulary tier</h3>
 <div class="paragraph">
 <p>Declaring a predicate in the ontology (the TBox) does not by itself authorize it for use
 in security rules. There are two tiers:</p>
@@ -25423,7 +26174,7 @@ data-plane split.
 </div>
 </div>
 <div class="sect2">
-<h3 id="_developer_workflow_and_dx_checklist_2">44.9. Developer workflow and DX checklist</h3>
+<h3 id="_developer_workflow_and_dx_checklist_2">45.9. Developer workflow and DX checklist</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -25442,7 +26193,7 @@ data-plane split.
 </div>
 </div>
 <div class="sect2">
-<h3 id="_cookbook_end_to_end_example_with_orders_org_2">44.10. Cookbook: end-to-end example with Orders + Org</h3>
+<h3 id="_cookbook_end_to_end_example_with_orders_org_2">45.10. Cookbook: end-to-end example with Orders + Org</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -25460,7 +26211,7 @@ data-plane split.
 </div>
 </div>
 <div class="sect2">
-<h3 id="_migration_notes_for_teams_using_reference_2">44.11. Migration notes for teams using @Reference</h3>
+<h3 id="_migration_notes_for_teams_using_reference_2">45.11. Migration notes for teams using @Reference</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -25481,7 +26232,7 @@ data-plane split.
 </div>
 </div>
 <div class="sect1">
-<h2 id="_primer_first_time_guide_to_core_relationship_semantics">45. Primer: First-time guide to core relationship semantics</h2>
+<h2 id="_primer_first_time_guide_to_core_relationship_semantics">46. Primer: First-time guide to core relationship semantics</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>If you are new to ontology terms, the following quick explanations will help you build intuition. Each concept explains what it means, a tiny example, and how it affects queries using hasEdge.</p>
@@ -25558,13 +26309,13 @@ data-plane split.
 </div>
 </div>
 <div class="sect1">
-<h2 id="_new_ontology_features_in_this_release">46. New ontology features in this release</h2>
+<h2 id="_new_ontology_features_in_this_release">47. New ontology features in this release</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>This release expands the ontology engine and query integration to support a richer, OWL‑RL–inspired subset while keeping the developer experience simple and backward compatible. The following capabilities are now available and used transparently by the materializer and query rewriter:</p>
 </div>
 <div class="sect2">
-<h3 id="_feature_overview">46.1. Feature overview</h3>
+<h3 id="_feature_overview">47.1. Feature overview</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -25610,7 +26361,7 @@ data-plane split.
 </div>
 </div>
 <div class="sect2">
-<h3 id="_business_problems_solved">46.2. Business problems solved</h3>
+<h3 id="_business_problems_solved">47.2. Business problems solved</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -25653,12 +26404,12 @@ data-plane split.
 </div>
 </div>
 <div class="sect2">
-<h3 id="_how_to_code_it_with_current_apis">46.3. How to code it with current APIs</h3>
+<h3 id="_how_to_code_it_with_current_apis">47.3. How to code it with current APIs</h3>
 <div class="paragraph">
 <p>Below are concise examples showing how to define the ontology, materialize inferences, and query with existing components. These mirror the types already present in this repository and require no grammar changes.</p>
 </div>
 <div class="sect3">
-<h4 id="_1_define_ontology_programmatic_tbox">46.3.1. 1) Define ontology (programmatic TBox)</h4>
+<h4 id="_1_define_ontology_programmatic_tbox">47.3.1. 1) Define ontology (programmatic TBox)</h4>
 <div class="paragraph">
 <p>A small TBox-level view of the classes and predicates we define:</p>
 </div>
@@ -25766,7 +26517,7 @@ digraph TBox {
 </div>
 </div>
 <div class="sect3">
-<h4 id="_2_materialize_inferences_when_data_changes">46.3.2. 2) Materialize inferences when data changes</h4>
+<h4 id="_2_materialize_inferences_when_data_changes">47.3.2. 2) Materialize inferences when data changes</h4>
 <div class="paragraph">
 <p>Use OntologyMaterializer or call the Reasoner directly and upsert edges via OntologyEdgeRepo.</p>
 </div>
@@ -25798,7 +26549,7 @@ digraph TBox {
 </div>
 </div>
 <div class="sect3">
-<h4 id="_3_query_with_listqueryrewriter_quarkusmorphia">46.3.3. 3) Query with ListQueryRewriter (Quarkus/Morphia)</h4>
+<h4 id="_3_query_with_listqueryrewriter_quarkusmorphia">47.3.3. 3) Query with ListQueryRewriter (Quarkus/Morphia)</h4>
 <div class="paragraph">
 <p>Use hasEdge/hasEdgeAny/notHasEdge to turn ontology constraints into Morphia filters over your entity collection. The rewriter internally fetches the set of source ids from the edge store and builds an in("refName", …) filter that composes with your attribute predicates.</p>
 </div>
@@ -25833,7 +26584,7 @@ digraph TBox {
 </div>
 </div>
 <div class="sect3">
-<h4 id="_functional_properties_at_write_time">46.3.4. Functional properties at write time</h4>
+<h4 id="_functional_properties_at_write_time">47.3.4. Functional properties at write time</h4>
 <div class="paragraph">
 <p>For single‑valued relationships declared functional, configure a unique index over (tenantId, src, p) in your edge store (or rely on repo semantics) and treat upserts as replacements.</p>
 </div>
@@ -25845,7 +26596,7 @@ digraph TBox {
 </div>
 </div>
 <div class="sect2">
-<h3 id="_backward_compatibility_and_migration">46.4. Backward compatibility and migration</h3>
+<h3 id="_backward_compatibility_and_migration">47.4. Backward compatibility and migration</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -25861,7 +26612,7 @@ digraph TBox {
 </div>
 </div>
 <div class="sect2">
-<h3 id="_troubleshooting_and_tips">46.5. Troubleshooting and tips</h3>
+<h3 id="_troubleshooting_and_tips">47.5. Troubleshooting and tips</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -25882,13 +26633,13 @@ digraph TBox {
 </div>
 </div>
 <div class="sect1">
-<h2 id="_model_first_ontology_with_annotations_and_morphiaontologyloader">47. Model-first ontology with annotations and MorphiaOntologyLoader</h2>
+<h2 id="_model_first_ontology_with_annotations_and_morphiaontologyloader">48. Model-first ontology with annotations and MorphiaOntologyLoader</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>This section shows how to use your Morphia model classes as the source of truth for the ontology. You annotate model classes/fields to declare ontology concepts and property traits; at startup, MorphiaOntologyLoader scans MorphiaDatastore.getMapper() to build the OntologyRegistry automatically.</p>
 </div>
 <div class="sect2">
-<h3 id="_why_model_first">47.1. Why model-first?</h3>
+<h3 id="_why_model_first">48.1. Why model-first?</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -25904,7 +26655,7 @@ digraph TBox {
 </div>
 </div>
 <div class="sect2">
-<h3 id="_annotations_overview">47.2. Annotations overview</h3>
+<h3 id="_annotations_overview">48.2. Annotations overview</h3>
 <div class="paragraph">
 <p>Two lightweight annotations are used on model classes and fields. They are provided by quantum-ontology-core and can be added to any Morphia-mapped entity (deriving from UnversionedBaseModel).</p>
 </div>
@@ -25982,7 +26733,7 @@ functional is inferred true for single-valued fields and false for collections/m
 </table>
 </div>
 <div class="sect3">
-<h4 id="ontology-relationships">47.2.1. Relationship semantics on @OntologyProperty</h4>
+<h4 id="ontology-relationships">48.2.1. Relationship semantics on @OntologyProperty</h4>
 <div class="paragraph">
 <p>When a field is annotated with @OntologyProperty and declares any of ref, relation, or edgeType, the framework treats it as a relationship and will materialize an ontology edge for it on persist/update.</p>
 </div>
@@ -26044,7 +26795,7 @@ If ref is provided but edgeType is omitted, the system uses the property id (or 
 </div>
 </div>
 <div class="sect3">
-<h4 id="ontology-cascading">47.2.2. Cascading policies for relationships</h4>
+<h4 id="ontology-cascading">48.2.2. Cascading policies for relationships</h4>
 <div class="paragraph">
 <p>Cascading is opt-in and conservative. It controls what happens to related targets and edges when a relationship is modified or a source is deleted.</p>
 </div>
@@ -26117,7 +26868,7 @@ If ref is provided but edgeType is omitted, the system uses the property id (or 
 </div>
 </div>
 <div class="sect3">
-<h4 id="ontology-benefits-relationships">47.2.3. Business benefits of ontology relationships and cascade</h4>
+<h4 id="ontology-benefits-relationships">48.2.3. Business benefits of ontology relationships and cascade</h4>
 <div class="ulist">
 <ul>
 <li>
@@ -26140,7 +26891,7 @@ If ref is provided but edgeType is omitted, the system uses the property id (or 
 </div>
 </div>
 <div class="sect2">
-<h3 id="_example_orders_placed_in_an_organization_e_commerce">47.3. Example: Orders placed in an Organization (e-commerce)</h3>
+<h3 id="_example_orders_placed_in_an_organization_e_commerce">48.3. Example: Orders placed in an Organization (e-commerce)</h3>
 <div class="paragraph">
 <p>Below we implement the same business example covered earlier using model annotations.</p>
 </div>
@@ -26201,7 +26952,7 @@ If ref is provided but edgeType is omitted, the system uses the property id (or 
 </div>
 </div>
 <div class="sect2">
-<h3 id="_how_the_registry_is_produced_quarkus_cdi">47.4. How the registry is produced (Quarkus CDI)</h3>
+<h3 id="_how_the_registry_is_produced_quarkus_cdi">48.4. How the registry is produced (Quarkus CDI)</h3>
 <div class="paragraph">
 <p>OntologyCoreProducers wires MorphiaOntologyLoader by default. On startup it scans your models and produces a singleton OntologyRegistry.</p>
 </div>
@@ -26247,7 +26998,7 @@ Keep annotations minimal. Only add traits that aren’t obvious from the Java ty
 </div>
 </div>
 <div class="sect2">
-<h3 id="_defining_an_ontology_with_yaml_yamlontologyloader">47.5. Defining an ontology with YAML (YamlOntologyLoader)</h3>
+<h3 id="_defining_an_ontology_with_yaml_yamlontologyloader">48.5. Defining an ontology with YAML (YamlOntologyLoader)</h3>
 <div class="paragraph">
 <p>You can also author your ontology in a simple YAML file and load it at runtime using YamlOntologyLoader. This is useful when:
 - You want product or ops teams to evolve predicates and chains without changing Java models.
@@ -26442,7 +27193,7 @@ built without it. Check the startup log after changing annotations or <code>onto
 </div>
 </div>
 <div class="sect2">
-<h3 id="realm-tbox-key">47.6. Where a realm&#8217;s TBox is stored</h3>
+<h3 id="realm-tbox-key">48.6. Where a realm&#8217;s TBox is stored</h3>
 <div class="paragraph">
 <p>A realm&#8217;s TBox is stored and looked up under one DataDomain, the same for every caller. It is the
 realm&#8217;s registered domain: the <code>domainContext</code> of the realm record (tenant, organisation, account
@@ -26471,7 +27222,7 @@ or <code>MIGRATION_FAILED</code>) and is retried on the realm&#8217;s next looku
 </div>
 </div>
 <div class="sect2">
-<h3 id="stable-relations">47.7. Stable relations: a contract consumers can bind to</h3>
+<h3 id="stable-relations">48.7. Stable relations: a contract consumers can bind to</h3>
 <div class="paragraph">
 <p>A view, rule or integration that queries <code>Customer hasShipment Shipment</code> should keep working when the
 modelling underneath changes, for example when purchase orders gain lines and the path becomes
@@ -26485,7 +27236,7 @@ version, and it may not remove or narrow it without first publishing a stable su
 <code>internal</code> and behaves exactly as before, and existing pack hashes are unchanged.</p>
 </div>
 <div class="sect3">
-<h4 id="_fields">47.7.1. Fields</h4>
+<h4 id="_fields">48.7.1. Fields</h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 20%;">
@@ -26537,7 +27288,7 @@ Property 'hasShipment' declares derivation 'derived' but inferred is false</pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_example_rewriting_the_chain_beneath_hasshipment">47.7.2. Example: rewriting the chain beneath <code>hasShipment</code></h4>
+<h4 id="_example_rewriting_the_chain_beneath_hasshipment">48.7.2. Example: rewriting the chain beneath <code>hasShipment</code></h4>
 <div class="paragraph">
 <p>Version 1 of the pack derives <code>hasShipment</code> from <code>[hasPO, poShipment]</code>. Version 2 introduces
 purchase-order lines and derives it from <code>[hasPO, hasLine, lineShipment]</code> instead. The relation
@@ -26575,7 +27326,7 @@ a version bump:</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_validation_rules">47.7.3. Validation rules</h4>
+<h4 id="_validation_rules">48.7.3. Validation rules</h4>
 <div class="paragraph">
 <p><code>OntologyValidator</code> applies two rules to every stable property, in name order:</p>
 </div>
@@ -26606,7 +27357,7 @@ sub-property (another property listing it in <code>subPropertyOf</code>):</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_explicit_edges_are_rejected">47.7.4. Explicit edges are rejected</h4>
+<h4 id="_explicit_edges_are_rejected">48.7.4. Explicit edges are rejected</h4>
 <div class="paragraph">
 <p>A stable derived relation gets its edges only from its derivation. Every edge passed as explicit
 input naming it is refused, whatever its <code>inferred</code> flag; only edges from a <code>ComputedEdgeProvider</code>
@@ -26631,7 +27382,7 @@ materializes the rest of the batch; the reindexer lists them in <code>failures()
 </div>
 </div>
 <div class="sect3">
-<h4 id="_admission_diff">47.7.5. Admission diff</h4>
+<h4 id="_admission_diff">48.7.5. Admission diff</h4>
 <div class="paragraph">
 <p><code>StableRelationDiff</code> compares the active TBox with a candidate for every relation that is stable in
 the active TBox. It is a pure function; refusing a non-admissible candidate is done by Quantum
@@ -26784,7 +27535,7 @@ separately.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_when_the_tbox_is_built_from_sources">47.7.6. When the TBox is built from sources</h4>
+<h4 id="_when_the_tbox_is_built_from_sources">48.7.6. When the TBox is built from sources</h4>
 <div class="paragraph">
 <p>A realm with no admitted TBox builds its registry from its sources: <code>@OntologyProperty</code>
 annotations, the Morphia entities and the YAML pack. Each build is checked with the same rules
@@ -26863,7 +27614,7 @@ declare or promote stable relations in the pack, where the contract is versioned
 </table>
 </div>
 <div class="sect3">
-<h4 id="_consumer_binding_guard">47.7.7. Consumer binding guard</h4>
+<h4 id="_consumer_binding_guard">48.7.7. Consumer binding guard</h4>
 <div class="paragraph">
 <p><code>StableRelationGuard.bindingViolations(tbox, predicates, consumer)</code> returns one violation per bound
 predicate that is not stable, de-duplicated and in first-occurrence order, with code
@@ -26887,7 +27638,7 @@ not call the guard yet.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_materializing_inferences_from_annotated_models">47.8. Materializing inferences from annotated models</h3>
+<h3 id="_materializing_inferences_from_annotated_models">48.8. Materializing inferences from annotated models</h3>
 <div class="paragraph">
 <p>Materialization is automatic on save/update through the repository hook; you do not need to assemble explicit edge lists or call OntologyMaterializer manually.</p>
 </div>
@@ -26932,7 +27683,7 @@ not call the guard yet.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_querying_using_listqueryrewriter_unchanged">47.9. Querying using ListQueryRewriter (unchanged)</h3>
+<h3 id="_querying_using_listqueryrewriter_unchanged">48.9. Querying using ListQueryRewriter (unchanged)</h3>
 <div class="paragraph">
 <p>Your query code does not change. It benefits from materialized edges that now carry richer semantics from annotations.</p>
 </div>
@@ -26954,7 +27705,7 @@ not call the guard yet.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_business_case_recipes_with_annotations">47.10. Business case recipes with annotations</h3>
+<h3 id="_business_case_recipes_with_annotations">48.10. Business case recipes with annotations</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -26979,7 +27730,7 @@ not call the guard yet.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_troubleshooting_3">47.11. Troubleshooting</h3>
+<h3 id="_troubleshooting_3">48.11. Troubleshooting</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -27004,7 +27755,7 @@ not call the guard yet.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_migration_strategy">47.12. Migration strategy</h3>
+<h3 id="_migration_strategy">48.12. Migration strategy</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -27020,7 +27771,7 @@ not call the guard yet.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_modeling_guidance_annotate_existing_idreference_getters_keep_api_and_db_clean">47.13. Modeling guidance: annotate existing id/reference getters (keep API and DB clean)</h3>
+<h3 id="_modeling_guidance_annotate_existing_idreference_getters_keep_api_and_db_clean">48.13. Modeling guidance: annotate existing id/reference getters (keep API and DB clean)</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -27104,7 +27855,7 @@ not call the guard yet.</p>
 </div>
 </div>
 <div class="sect1">
-<h2 id="ontology-rest-api">48. Exploring the ontology via REST and JointJS</h2>
+<h2 id="ontology-rest-api">49. Exploring the ontology via REST and JointJS</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>This section shows how to inspect your ontology (TBox) and your instance relationships (ABox) through a small, read‑only REST API and how to render the results in a browser using JointJS. These endpoints are implemented in the server-only quantum-ontology-rest module and are intended for diagnostics, admin tooling, and lightweight visualization. The quantum-ontology-mongo module contains the persistence and runtime services without exposing endpoints.</p>
@@ -27122,7 +27873,7 @@ For a complete, copy‑paste friendly reference of every parameter and more exam
 </table>
 </div>
 <div class="sect2">
-<h3 id="_base_info">48.1. Base info</h3>
+<h3 id="_base_info">49.1. Base info</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -27150,7 +27901,7 @@ For a complete, copy‑paste friendly reference of every parameter and more exam
 </div>
 </div>
 <div class="sect2">
-<h3 id="_tbox_schema_endpoints">48.2. TBox (schema) endpoints</h3>
+<h3 id="_tbox_schema_endpoints">49.2. TBox (schema) endpoints</h3>
 <div class="paragraph">
 <p>These expose ontology registry metadata and a JointJS‑ready schema graph.</p>
 </div>
@@ -27193,7 +27944,7 @@ For a complete, copy‑paste friendly reference of every parameter and more exam
 </div>
 </div>
 <div class="sect2">
-<h3 id="_abox_instances_graph_endpoint">48.3. ABox (instances) graph endpoint</h3>
+<h3 id="_abox_instances_graph_endpoint">49.3. ABox (instances) graph endpoint</h3>
 <div class="paragraph">
 <p>Builds a neighborhood graph around a specific instance (src id + type). Useful for investigating relationships and verifying inferences.</p>
 </div>
@@ -27257,7 +28008,7 @@ For a complete, copy‑paste friendly reference of every parameter and more exam
 </div>
 </div>
 <div class="sect2">
-<h3 id="_rendering_with_jointjs_quick_snippet">48.4. Rendering with JointJS (quick snippet)</h3>
+<h3 id="_rendering_with_jointjs_quick_snippet">49.4. Rendering with JointJS (quick snippet)</h3>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="javascript">async <span class="keyword">function</span> <span class="function">renderJointJs</span>(divId, url) {
@@ -27288,7 +28039,7 @@ JointJS will honor the attrs/labels we return. You can add a legend in your UI t
 </div>
 </div>
 <div class="sect2">
-<h3 id="_when_to_use_these_endpoints">48.5. When to use these endpoints</h3>
+<h3 id="_when_to_use_these_endpoints">49.5. When to use these endpoints</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -27309,13 +28060,13 @@ JointJS will honor the attrs/labels we return. You can add a legend in your UI t
 </div>
 </div>
 <div class="sect1">
-<h2 id="dev-howto-ontology-yaml-materialization-reindex-provenance">49. Developer how-to: YAML properties, chains, write-time materialization, reindex, and provenance</h2>
+<h2 id="dev-howto-ontology-yaml-materialization-reindex-provenance">50. Developer how-to: YAML properties, chains, write-time materialization, reindex, and provenance</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>This section is a concise, task-focused guide for developers. It shows how to declare properties and chains in YAML, how write-time materialization works and how to toggle it, how to reindex after YAML changes, and how edge provenance is stored and how deletions are handled. Examples use the Order/Shipment/Address/Org model.</p>
 </div>
 <div class="sect2">
-<h3 id="_declare_properties_and_chains_in_yaml">49.1. Declare properties and chains in YAML</h3>
+<h3 id="_declare_properties_and_chains_in_yaml">50.1. Declare properties and chains in YAML</h3>
 <div class="paragraph">
 <p>Place an ontology.yaml in your classpath (src/main/resources) or supply a path via environment variable ONTOLOGY_YAML or system property ontology.yaml.path. The loader supports classes, properties, and property chains.</p>
 </div>
@@ -27387,7 +28138,7 @@ JointJS will honor the attrs/labels we return. You can add a legend in your UI t
 </div>
 </div>
 <div class="sect2">
-<h3 id="_write_time_materialization_what_runs_and_how_to_toggle">49.2. Write-time materialization: what runs and how to toggle</h3>
+<h3 id="_write_time_materialization_what_runs_and_how_to_toggle">50.2. Write-time materialization: what runs and how to toggle</h3>
 <div class="paragraph">
 <p>When an entity annotated with @OntologyClass is persisted, the framework:
 - Extracts explicit edges from fields/getters annotated with @OntologyProperty on that entity.
@@ -27438,7 +28189,7 @@ ontology.auto-materialize=true</code></pre>
 </div>
 </div>
 <div class="sect2">
-<h3 id="reindex-after-yaml-changes">49.3. Reindex after YAML changes</h3>
+<h3 id="reindex-after-yaml-changes">50.3. Reindex after YAML changes</h3>
 <div class="paragraph">
 <p>If you change ontology.yaml (add properties, mark a property transitive, add chains), you should trigger a tenant-wide re-materialization so derived edges reflect the new rules.</p>
 </div>
@@ -27513,7 +28264,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect2">
-<h3 id="_edge_provenance_format_and_deletions">49.4. Edge provenance format and deletions</h3>
+<h3 id="_edge_provenance_format_and_deletions">50.4. Edge provenance format and deletions</h3>
 <div class="paragraph">
 <p>Storage model (Mongo edges collection):
 - Each edge document stores: tenantId, src, srcType, p (predicate), dst, dstType, inferred, derived, prov (map), support (list), ts.
@@ -27631,7 +28382,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_samples_2">50. Samples</h2>
+<h2 id="_samples_2">51. Samples</h2>
 <div class="sectionbody">
 
 </div>
@@ -27645,7 +28396,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_what_a_supplychain_saas_needs_and_how_quantum_helps">51. What a supply‑chain SaaS needs (and how Quantum helps)</h2>
+<h2 id="_what_a_supplychain_saas_needs_and_how_quantum_helps">52. What a supply‑chain SaaS needs (and how Quantum helps)</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Common needs when launching a collaboration platform:</p>
@@ -27697,7 +28448,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_why_multitenancy_is_a_natural_fit_for_supply_chains">52. Why multi‑tenancy is a natural fit for supply chains</h2>
+<h2 id="_why_multitenancy_is_a_natural_fit_for_supply_chains">53. Why multi‑tenancy is a natural fit for supply chains</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Supply chains are networks. Everyone shares a process, but not a database. Quantum isolates each tenant’s data by default and lets you selectively share records with partners:</p>
@@ -27721,7 +28472,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_who_uses_the_system_organizations_and_roles">53. Who uses the system (organizations and roles)</h2>
+<h2 id="_who_uses_the_system_organizations_and_roles">54. Who uses the system (organizations and roles)</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Organizations (tenants)
@@ -27744,7 +28495,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_identity_and_access_meet_partners_where_they_are">54. Identity and access: meet partners where they are</h2>
+<h2 id="_identity_and_access_meet_partners_where_they_are">55. Identity and access: meet partners where they are</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Every organization may authenticate differently:
@@ -27758,7 +28509,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_modeling_without_jargon_areas_domains_and_actions">55. Modeling without jargon: Areas, Domains, and Actions</h2>
+<h2 id="_modeling_without_jargon_areas_domains_and_actions">56. Modeling without jargon: Areas, Domains, and Actions</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>To keep your platform organized, Quantum groups things into:
@@ -27774,7 +28525,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_policies_that_say_who_can_do_what_rule_language">56. Policies that say “who can do what” (Rule Language)</h2>
+<h2 id="_policies_that_say_who_can_do_what_rule_language">57. Policies that say “who can do what” (Rule Language)</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Policies are simple, readable rules that match:
@@ -27793,7 +28544,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_domain_contexts_and_domain_policies_placing_and_sharing_data">57. Domain contexts and domain policies (placing and sharing data)</h2>
+<h2 id="_domain_contexts_and_domain_policies_placing_and_sharing_data">58. Domain contexts and domain policies (placing and sharing data)</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>In supply chains, the same entity often lives in different business contexts (e.g., a Shipment inside a Supplier’s operations vs. the Buyer’s view). Domain contexts let you keep data where it naturally belongs while still collaborating safely:</p>
@@ -27823,7 +28574,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_bootstrap_tenants_with_seed_packs_zerotouch_baseline_data">58. Bootstrap tenants with Seed Packs (zero‑touch baseline data)</h2>
+<h2 id="_bootstrap_tenants_with_seed_packs_zerotouch_baseline_data">59. Bootstrap tenants with Seed Packs (zero‑touch baseline data)</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Onboarding partners is a bottleneck in many SaaS rollouts. Seed packs provide a fast, repeatable way to initialize each tenant with the right starting data and settings.</p>
@@ -27847,7 +28598,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_security_policies_practical_protections_and_proofs">59. Security policies: practical protections and proofs</h2>
+<h2 id="_security_policies_practical_protections_and_proofs">60. Security policies: practical protections and proofs</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Security isn’t just login. The framework’s policy layer turns business rules into enforceable, auditable protections across UI, APIs, and imports/exports.</p>
@@ -27868,7 +28619,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_a_small_powerful_api_surface_list_query">60. A small, powerful API surface: List + Query</h2>
+<h2 id="_a_small_powerful_api_surface_list_query">61. A small, powerful API surface: List + Query</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Instead of building a unique search endpoint for every screen, Quantum gives you:
@@ -27885,7 +28636,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_delegated_administration_tenantlevel_user_management">61. Delegated Administration (tenant‑level user management)</h2>
+<h2 id="_delegated_administration_tenantlevel_user_management">62. Delegated Administration (tenant‑level user management)</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Empower each organization to run their own house while you keep platform‑wide safety:
@@ -27896,7 +28647,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_integrations_and_data_management">62. Integrations and data management</h2>
+<h2 id="_integrations_and_data_management">63. Integrations and data management</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Supply chains depend on clean, timely data. Quantum provides:
@@ -27913,7 +28664,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_endtoend_examples_2">63. End‑to‑end examples</h2>
+<h2 id="_endtoend_examples_2">64. End‑to‑end examples</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>1) Buyer–supplier collaboration on a Purchase Order
@@ -27932,7 +28683,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_what_you_dont_have_to_build_from_scratch">64. What you don’t have to build from scratch</h2>
+<h2 id="_what_you_dont_have_to_build_from_scratch">65. What you don’t have to build from scratch</h2>
 <div class="sectionbody">
 <div class="ulist">
 <ul>
@@ -27959,7 +28710,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_other_helpful_capabilities_you_get_out_of_the_box">65. Other helpful capabilities you get out of the box</h2>
+<h2 id="_other_helpful_capabilities_you_get_out_of_the_box">66. Other helpful capabilities you get out of the box</h2>
 <div class="sectionbody">
 <div class="ulist">
 <ul>
@@ -27986,7 +28737,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_next_steps_2">66. Next steps</h2>
+<h2 id="_next_steps_2">67. Next steps</h2>
 <div class="sectionbody">
 <div class="ulist">
 <ul>
@@ -28010,7 +28761,7 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_a_day_in_the_life_from_purchase_order_to_delivery">67. A day in the life: From Purchase Order to Delivery</h2>
+<h2 id="_a_day_in_the_life_from_purchase_order_to_delivery">68. A day in the life: From Purchase Order to Delivery</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>This story ties the pieces together in a realistic sequence. We follow a Purchase Order (PO) from creation to delivery, with shared visibility for suppliers and carriers, a clear state graph, and checklist-like Completion Tasks guiding the work.</p>
@@ -28081,15 +28832,15 @@ curl -X POST &quot;http://localhost:8080/ontology/admin/drift-repair?realm=defau
 </div>
 </div>
 <div class="sect1">
-<h2 id="_appendix_2">68. Appendix</h2>
+<h2 id="_appendix_2">69. Appendix</h2>
 <div class="sectionbody">
 <div class="sect2">
-<h3 id="configuration">68.1. Configuration Reference</h3>
+<h3 id="configuration">69.1. Configuration Reference</h3>
 <div class="paragraph">
 <p>This appendix explains key configuration properties used in Quantum applications, organized by functional area.</p>
 </div>
 <div class="sect3">
-<h4 id="_configuration_basics">68.1.1. Configuration Basics</h4>
+<h4 id="_configuration_basics">69.1.1. Configuration Basics</h4>
 <div class="sect4">
 <h5 id="_file_locations">File Locations</h5>
 <div class="ulist">
@@ -28129,7 +28880,7 @@ postmark.api-key=${POSTMARK_API_KEY}</code></pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_database_configuration">68.1.2. Database Configuration</h4>
+<h4 id="_database_configuration">69.1.2. Database Configuration</h4>
 <div class="sect4">
 <h5 id="_mongodb_connection">MongoDB Connection</h5>
 <div class="listingblock">
@@ -28175,7 +28926,7 @@ quarkus.morphia.create-validators=true</code></pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_authentication_configuration">68.1.3. Authentication Configuration</h4>
+<h4 id="_authentication_configuration">69.1.3. Authentication Configuration</h4>
 <div class="sect4">
 <h5 id="_jwt_provider_3">JWT Provider</h5>
 <div class="listingblock">
@@ -28546,7 +29297,7 @@ share.link.signing.secret=${SHARE_LINK_SECRET}</code></pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_quantum_framework_configuration">68.1.4. Quantum Framework Configuration</h4>
+<h4 id="_quantum_framework_configuration">69.1.4. Quantum Framework Configuration</h4>
 <div class="sect4">
 <h5 id="_database_migration">Database Migration</h5>
 <div class="listingblock">
@@ -29018,7 +29769,7 @@ quantum.anonymousUserId=anonymous@system.com</code></pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_see_also_3">68.1.5. See Also</h4>
+<h4 id="_see_also_4">69.1.5. See Also</h4>
 <div class="ulist">
 <ul>
 <li>
@@ -29031,7 +29782,7 @@ quantum.anonymousUserId=anonymous@system.com</code></pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_ontology_configuration_optional">68.1.6. Ontology Configuration (optional)</h4>
+<h4 id="_ontology_configuration_optional">69.1.6. Ontology Configuration (optional)</h4>
 <div class="paragraph">
 <p>Enablement</p>
 </div>
@@ -29187,7 +29938,7 @@ quantum.ontology.scan.packages=com.example.model,com.example.entities</code></pr
 </div>
 </div>
 <div class="sect3">
-<h4 id="_query_gateway_configuration">68.1.7. Query Gateway Configuration</h4>
+<h4 id="_query_gateway_configuration">69.1.7. Query Gateway Configuration</h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 33.3333%;">
@@ -29240,7 +29991,7 @@ quantum.ontology.scan.packages=com.example.model,com.example.entities</code></pr
 </div>
 </div>
 <div class="sect3">
-<h4 id="_control_plane_split_deployment_mode">68.1.8. Control-plane split (deployment mode)</h4>
+<h4 id="_control_plane_split_deployment_mode">69.1.8. Control-plane split (deployment mode)</h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 33.3333%;">
@@ -29324,12 +30075,12 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect2">
-<h3 id="quarkus-foundation">68.2. Quarkus Foundation</h3>
+<h3 id="quarkus-foundation">69.2. Quarkus Foundation</h3>
 <div class="paragraph">
 <p>Quantum builds on Quarkus, a Kubernetes-native Java stack optimized for fast startup, low memory footprint, and developer productivity.</p>
 </div>
 <div class="sect3">
-<h4 id="_key_quarkus_capabilities">68.2.1. Key Quarkus Capabilities</h4>
+<h4 id="_key_quarkus_capabilities">69.2.1. Key Quarkus Capabilities</h4>
 <div class="sect4">
 <h5 id="_developer_experience">Developer Experience</h5>
 <div class="ulist">
@@ -29386,7 +30137,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_arc_quarkus_cdi">68.2.2. Arc (Quarkus CDI)</h4>
+<h4 id="_arc_quarkus_cdi">69.2.2. Arc (Quarkus CDI)</h4>
 <div class="paragraph">
 <p>Arc is Quarkus' CDI implementation, focused on build-time analysis and small runtime overhead.</p>
 </div>
@@ -29456,7 +30207,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_native_compilation_with_graalvm">68.2.3. Native Compilation with GraalVM</h4>
+<h4 id="_native_compilation_with_graalvm">69.2.3. Native Compilation with GraalVM</h4>
 <div class="sect4">
 <h5 id="_benefits_2">Benefits</h5>
 <div class="ulist">
@@ -29506,7 +30257,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_extension_ecosystem">68.2.4. Extension Ecosystem</h4>
+<h4 id="_extension_ecosystem">69.2.4. Extension Ecosystem</h4>
 <div class="paragraph">
 <p>Quarkus provides extensions for:
 - <strong>Data</strong>: MongoDB, PostgreSQL, Redis, Elasticsearch
@@ -29517,7 +30268,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_quantums_quarkus_integration">68.2.5. Quantum&#8217;s Quarkus Integration</h4>
+<h4 id="_quantums_quarkus_integration">69.2.5. Quantum&#8217;s Quarkus Integration</h4>
 <div class="paragraph">
 <p>Quantum leverages Quarkus for:
 - <strong>CDI</strong>: Dependency injection for repositories and services
@@ -29529,7 +30280,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_getting_started_with_quarkus">68.2.6. Getting Started with Quarkus</h4>
+<h4 id="_getting_started_with_quarkus">69.2.6. Getting Started with Quarkus</h4>
 <div class="sect4">
 <h5 id="_create_project">Create Project</h5>
 <div class="listingblock">
@@ -29560,7 +30311,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_see_also_4">68.2.7. See Also</h4>
+<h4 id="_see_also_5">69.2.7. See Also</h4>
 <div class="ulist">
 <ul>
 <li>
@@ -29577,9 +30328,9 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect2">
-<h3 id="glossary">68.3. Glossary</h3>
+<h3 id="glossary">69.3. Glossary</h3>
 <div class="sect3">
-<h4 id="_core_concepts">68.3.1. Core Concepts</h4>
+<h4 id="_core_concepts">69.3.1. Core Concepts</h4>
 <div class="dlist">
 <dl>
 <dt class="hdlist1"><strong>BaseModel</strong></dt>
@@ -29614,7 +30365,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_multi_tenancy">68.3.2. Multi-Tenancy</h4>
+<h4 id="_multi_tenancy">69.3.2. Multi-Tenancy</h4>
 <div class="dlist">
 <dl>
 <dt class="hdlist1"><strong>Tenant</strong></dt>
@@ -29653,7 +30404,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_security_2">68.3.3. Security</h4>
+<h4 id="_security_2">69.3.3. Security</h4>
 <div class="dlist">
 <dl>
 <dt class="hdlist1"><strong>Principal</strong></dt>
@@ -29684,7 +30435,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_data_and_persistence">68.3.4. Data and Persistence</h4>
+<h4 id="_data_and_persistence">69.3.4. Data and Persistence</h4>
 <div class="dlist">
 <dl>
 <dt class="hdlist1"><strong>MorphiaRepo</strong></dt>
@@ -29707,7 +30458,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_rest_and_apis">68.3.5. REST and APIs</h4>
+<h4 id="_rest_and_apis">69.3.5. REST and APIs</h4>
 <div class="dlist">
 <dl>
 <dt class="hdlist1"><strong>BaseResource</strong></dt>
@@ -29730,7 +30481,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_framework_components">68.3.6. Framework Components</h4>
+<h4 id="_framework_components">69.3.6. Framework Components</h4>
 <div class="dlist">
 <dl>
 <dt class="hdlist1"><strong>ValidationInterceptor</strong></dt>
@@ -29757,7 +30508,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_annotations">68.3.7. Annotations</h4>
+<h4 id="_annotations">69.3.7. Annotations</h4>
 <div class="dlist">
 <dl>
 <dt class="hdlist1"><strong>@FunctionalMapping</strong></dt>
@@ -29780,7 +30531,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_external_integrations">68.3.8. External Integrations</h4>
+<h4 id="_external_integrations">69.3.8. External Integrations</h4>
 <div class="dlist">
 <dl>
 <dt class="hdlist1"><strong>JWT Provider</strong></dt>
@@ -29803,7 +30554,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_ontology_optional_feature">68.3.9. Ontology (optional feature)</h4>
+<h4 id="_ontology_optional_feature">69.3.9. Ontology (optional feature)</h4>
 <div class="dlist">
 <dl>
 <dt class="hdlist1"><strong>Ontology</strong></dt>
@@ -29853,7 +30604,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect1">
-<h2 id="identity-and-membership">69. Identity, Organizations and Realm Access</h2>
+<h2 id="identity-and-membership">70. Identity, Organizations and Realm Access</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>This reference describes the <code>1.4.3-SNAPSHOT</code> source. Deployment state must be checked separately. A directory organization, participation in a realm, and a user&#8217;s authorization are distinct concepts.</p>
@@ -29912,7 +30663,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </tbody>
 </table>
 <div class="sect2">
-<h3 id="_authorization_boundaries">69.1. Authorization boundaries</h3>
+<h3 id="_authorization_boundaries">70.1. Authorization boundaries</h3>
 <div class="paragraph">
 <p>A realm selects placement and lifecycle; DataDomain and policy control visibility within it. A user-role assignment cannot authorize a realm excluded by the credential&#8217;s realm contract.</p>
 </div>
@@ -29946,7 +30697,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect2">
-<h3 id="application-declarations">69.2. Application declarations</h3>
+<h3 id="application-declarations">70.2. Application declarations</h3>
 <div class="paragraph">
 <p>An <code>Application</code> record (system realm, usually delivered in the application&#8217;s identity pack) declares what the application needs from the authorization model. All of these fields are optional; an application that declares no roles is resolved on the older realm-assignment path.</p>
 </div>
@@ -30012,13 +30763,13 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_application_bindings_and_installs">69.3. Application bindings and installs</h3>
+<h3 id="_application_bindings_and_installs">70.3. Application bindings and installs</h3>
 <div class="paragraph">
 <p><code>ApplicationInstall</code> and <code>UserAppRole</code> say who may use an application where. Identity-only principal resolution reads them before the realm assignment&#8217;s <code>authorizedApplications</code> grant, and a binding never grants one of the platform&#8217;s reserved roles. The records, who may write them, the public application catalog and the resolution rules are described in <a href="./user-guide/tenant-models.html#application-bindings">Application Bindings, Installs and the Public Catalog</a>.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_membership_writes_and_external_integrations">69.4. Membership writes and external integrations</h3>
+<h3 id="_membership_writes_and_external_integrations">70.4. Membership writes and external integrations</h3>
 <div class="paragraph">
 <p><code>RealmMembershipService.upsertUserRealmRole</code> loads the existing assignment and preserves its stored DataDomain, but replaces supplied role, application and tenant grant lists. It is not an additive merge or a per-provider grant store. Its remote-mode write path uses the generated control-plane PUT operation and preserves the authoritative record returned by the service. Remote <code>membershipsForOrg</code> remains unsupported and fails explicitly.</p>
 </div>
@@ -30033,7 +30784,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_revocation_and_verification">69.5. Revocation and verification</h3>
+<h3 id="_revocation_and_verification">70.5. Revocation and verification</h3>
 <div class="paragraph">
 <p>Test grant removal through login, realm/application selection and refresh, not just a membership listing. For ordinary memberships, changing a stored grant does not itself revoke an already-issued stateless JWT; document and test the supported token-expiry or revocation bound. What the framework re-checks without a new token: every refresh re-reads the credential&#8217;s status, realm authorization and application grant; a password change ends earlier sessions at their next refresh; and identity-only resolution (Auth&#8217;s resolve endpoint, and so every service using the remote principal source) re-reads the credential, realm assignment and application grant on every request. A service that verifies its own signed tokens re-derives roles from the credential and assignment on each request, but for a token of its own application it also keeps the token&#8217;s roles in the realm the token was issued for. It re-checks the application grant only when a realm is selected (an <code>X-Realm</code> header or a configured <code>quantum.security.session.realm</code>) or the token was minted for another application; otherwise a removed grant ends at token expiry or refresh. An incomplete external snapshot or provider outage is not authoritative evidence that all members left.</p>
 </div>
@@ -30042,7 +30793,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_source_anchors">69.6. Source anchors</h3>
+<h3 id="_source_anchors">70.6. Source anchors</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -30076,7 +30827,7 @@ a tier-2 tenant-plane app sets.</p></td>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_external_tenant_membership">69.7. External tenant membership</h3>
+<h3 id="_external_tenant_membership">70.7. External tenant membership</h3>
 <div class="paragraph">
 <p>In <code>1.4.3-SNAPSHOT</code>, <code>UserRealmRole.externalTenantIds</code> marks tenants in which the
 identity is external. Absent or empty preserves ordinary membership. Receivers
@@ -30105,7 +30856,7 @@ coarse-gate exclusions and rollout verification requirements.</p>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_pre_release_correctness_and_security_fixes">70. Pre-release correctness and security fixes</h2>
+<h2 id="_pre_release_correctness_and_security_fixes">71. Pre-release correctness and security fixes</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>These notes describe the fixes of Framework PR 97, written against <code>1.4.2-SNAPSHOT</code> and reviewed on 2026-10-02. The change is part of the <code>1.4.2</code> release and of the <code>1.4.3-SNAPSHOT</code> line. They do not establish what is deployed in any environment. See <a href="./user-guide/identity-and-membership.html">Identity and membership</a> for the current authorization contract.</p>
@@ -30128,7 +30879,7 @@ coarse-gate exclusions and rollout verification requirements.</p>
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-30 13:50:15 UTC
+Last updated 2026-12-30 14:35:19 UTC
 </div>
 </div>
 </body>

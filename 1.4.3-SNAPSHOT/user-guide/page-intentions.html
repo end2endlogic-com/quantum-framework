@@ -5,7 +5,7 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="generator" content="Asciidoctor 2.0.23">
-<title>Page Intentions, Policy Intents, and UI-First Security</title>
+<title>UI Security, Page Intentions, and Policy Authoring</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Open+Sans:300,300italic,400,400italic,600,600italic%7CNoto+Serif:400,400italic,700,700italic%7CDroid+Sans+Mono:400,700">
 <style>
 /*! Asciidoctor default stylesheet | MIT License | https://asciidoctor.org */
@@ -529,18 +529,18 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
 <ul class="sectlevel1">
-<li><a href="#page-intentions">1. Page Intentions, Policy Intents, and UI-First Security</a>
+<li><a href="#page-intentions">1. UI Security, Page Intentions, and Policy Authoring</a>
 <ul class="sectlevel2">
 <li><a href="#_three_authorization_levels">1.1. Three Authorization Levels</a></li>
-<li><a href="#_1_declaring_page_intentions">1.2. 1. Declaring Page Intentions</a>
+<li><a href="#_declaring_page_intentions">1.2. Declaring Page Intentions</a>
 <ul class="sectlevel3">
 <li><a href="#_option_a_java_cdi_contributor_pageintentioncontributor">1.2.1. Option A: Java CDI Contributor (<code>PageIntentionContributor</code>)</a></li>
 <li><a href="#_option_b_declarative_classpath_manifest_meta_infquantumpage_intentions_json">1.2.2. Option B: Declarative Classpath Manifest (<code>META-INF/quantum/page-intentions.json</code>)</a></li>
 <li><a href="#_linking_menu_items_menuitemmodel">1.2.3. Linking Menu Items (<code>MenuItemModel</code>)</a></li>
 </ul>
 </li>
-<li><a href="#_2_mixed_datadomains_datadomainpolicy_and_per_row_actionlist">1.3. 2. Mixed <code>DataDomain`s, `DataDomainPolicy</code>, and Per-Row <code>actionList</code></a></li>
-<li><a href="#_3_authoring_policies_with_policyintent">1.4. 3. Authoring Policies with <code>PolicyIntent</code></a>
+<li><a href="#_mixed_datadomains_datadomainpolicy_and_per_row_actionlist">1.3. Mixed <code>DataDomain`s, `DataDomainPolicy</code>, and Per-Row <code>actionList</code></a></li>
+<li><a href="#_authoring_policies_with_policyintent">1.4. Authoring Policies with <code>PolicyIntent</code></a>
 <ul class="sectlevel3">
 <li><a href="#_semantic_priority_tiers_policytier">1.4.1. Semantic Priority Tiers (<code>PolicyTier</code>)</a></li>
 <li><a href="#_named_scope_presets_scopepreset">1.4.2. Named Scope Presets (<code>ScopePreset</code>)</a></li>
@@ -549,16 +549,16 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_static_linting_policylinter">1.4.5. Static Linting (<code>PolicyLinter</code>)</a></li>
 </ul>
 </li>
-<li><a href="#_4_fast_offline_testing_policytestharness">1.5. 4. Fast Offline Testing (<code>PolicyTestHarness</code>)</a></li>
-<li><a href="#_5_frontend_usage_securityacl_client_js_rest_apis">1.6. 5. Frontend Usage (<code>/security/acl-client.js</code> &amp; REST APIs)</a>
+<li><a href="#_fast_offline_testing_policytestharness">1.5. Fast Offline Testing (<code>PolicyTestHarness</code>)</a></li>
+<li><a href="#_frontend_usage_securityacl_client_js_rest_apis">1.6. Frontend Usage (<code>/security/acl-client.js</code> &amp; REST APIs)</a>
 <ul class="sectlevel3">
 <li><a href="#_authoritative_server_page_evaluation_recommended_for_db_policies_excludedfields">1.6.1. Authoritative Server Page Evaluation (Recommended for DB Policies + <code>excludedFields</code>)</a></li>
 <li><a href="#_client_side_snapshot_evaluation_check_with_index">1.6.2. Client-Side Snapshot Evaluation (<code>check-with-index</code>)</a></li>
 <li><a href="#_curl_examples">1.6.3. cURL Examples</a></li>
 </ul>
 </li>
-<li><a href="#_6_polyglot_non_java_backends_python_rust_go_node">1.7. 6. Polyglot Non-Java Backends (Python, Rust, Go, Node)</a></li>
-<li><a href="#_7_ai_agent_top_down_ui_first_workflow_mcpsecuritytools">1.8. 7. AI Agent Top-Down UI-First Workflow (<code>McpSecurityTools</code>)</a>
+<li><a href="#_polyglot_non_java_backends_python_rust_go_node">1.7. Polyglot Non-Java Backends (Python, Rust, Go, Node)</a></li>
+<li><a href="#_ai_agent_top_down_ui_first_workflow_mcpsecuritytools">1.8. AI Agent Top-Down UI-First Workflow (<code>McpSecurityTools</code>)</a>
 <ul class="sectlevel3">
 <li><a href="#_recommended_top_down_agent_loop">1.8.1. Recommended Top-Down Agent Loop</a></li>
 </ul>
@@ -571,11 +571,25 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </div>
 <div id="content">
 <div class="sect1">
-<h2 id="page-intentions">1. Page Intentions, Policy Intents, and UI-First Security</h2>
+<h2 id="page-intentions">1. UI Security, Page Intentions, and Policy Authoring</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Quantum&#8217;s backend security model evaluates <code>(area, functionalDomain, action)</code> plus <code>DataDomain</code> through <code>RuleContext</code>.
 <strong>Page Intentions</strong> and <strong>Policy Intents</strong> bridge that backend engine to UI screens, navigation menus, mixed-<code>DataDomain</code> collections, non-Java (Python/Rust/Node) APIs, and AI-agent workflows—without introducing a parallel role-string RBAC system.</p>
+</div>
+<div class="admonitionblock tip">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-tip" title="Tip"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p><strong>Single-call efficiency:</strong> Never call <code>/system/permissions/check</code> per <code>&lt;div&gt;</code>, button, or menu element. Call <code>POST /system/permissions/pages/evaluate</code> <strong>once</strong> (with <code>{}</code> for the entire app/menu, or <code>{ pageIds: [&#8230;&#8203;] }</code> / ad-hoc <code>pages: [&#8230;&#8203;]</code> for a single screen) to fetch every page entry decision, named affordance, <code>excludedFields</code>, and <code>matchedDataDomains</code> in one batched round-trip. On the server, <code>PageIntentionEvaluator</code> deduplicates every <code>(area, domain, action)</code> check across all pages into one memoized pass; on the client, cache the response and evaluate every menu item, route guard, column, and <code>&lt;div&gt;</code> synchronously in memory.</p>
+</div>
+</td>
+</tr>
+</table>
 </div>
 <div class="sect2">
 <h3 id="_three_authorization_levels">1.1. Three Authorization Levels</h3>
@@ -630,7 +644,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <hr>
 </div>
 <div class="sect2">
-<h3 id="_1_declaring_page_intentions">1.2. 1. Declaring Page Intentions</h3>
+<h3 id="_declaring_page_intentions">1.2. Declaring Page Intentions</h3>
 <div class="paragraph">
 <p>A <code>PageIntention</code> binds a UI route, navigation metadata, an <code>entry</code> boolean permission expression (<code>allOf</code> / <code>anyOf</code>), page-level <code>affordances</code>, and collection <code>rowAffordances</code>.</p>
 </div>
@@ -747,7 +761,7 @@ item.setPageIntentionId(<span class="string"><span class="delimiter">&quot;</spa
 </div>
 </div>
 <div class="sect2">
-<h3 id="_2_mixed_datadomains_datadomainpolicy_and_per_row_actionlist">1.3. 2. Mixed <code>DataDomain`s, `DataDomainPolicy</code>, and Per-Row <code>actionList</code></h3>
+<h3 id="_mixed_datadomains_datadomainpolicy_and_per_row_actionlist">1.3. Mixed <code>DataDomain`s, `DataDomainPolicy</code>, and Per-Row <code>actionList</code></h3>
 <div class="paragraph">
 <p>In Quantum, a <code>DataDomain</code> is a configurable vector (<code>orgRefName</code>, <code>accountNum</code>, <code>tenantId</code>, <code>dataSegment</code>, <code>ownerId</code>, plus optional location/transaction coordinates and <code>DataDomainPolicy</code> facet/fixed bindings). Because a single collection query can return rows belonging to <strong>multiple DataDomains</strong> where the user has different permissions per row:</p>
 </div>
@@ -787,7 +801,7 @@ Never use a single page-level boolean to enable/disable per-row Edit/Approve/Del
 <hr>
 </div>
 <div class="sect2">
-<h3 id="_3_authoring_policies_with_policyintent">1.4. 3. Authoring Policies with <code>PolicyIntent</code></h3>
+<h3 id="_authoring_policies_with_policyintent">1.4. Authoring Policies with <code>PolicyIntent</code></h3>
 <div class="paragraph">
 <p>Hand-authoring raw <code>Rule</code> JSON requires repeating 7 wildcard <code>securityURI.body</code> fields, remembering variable names in <code>andFilterString</code>, and managing global integer priorities (<code>-20</code>, <code>-10</code>, <code>0</code>, <code>10</code>, <code>50</code>, <code>100</code>) alongside <code>finalRule=true/false</code> polarity inversions.</p>
 </div>
@@ -1006,7 +1020,7 @@ approverIntent.setGrants(<span class="predefined-type">List</span>.of(queueAcces
 </div>
 </div>
 <div class="sect2">
-<h3 id="_4_fast_offline_testing_policytestharness">1.5. 4. Fast Offline Testing (<code>PolicyTestHarness</code>)</h3>
+<h3 id="_fast_offline_testing_policytestharness">1.5. Fast Offline Testing (<code>PolicyTestHarness</code>)</h3>
 <div class="paragraph">
 <p><code>PolicyTestHarness</code> (<code>quantum-morphia-repos</code>) runs Quantum&#8217;s real <code>RuleContext</code> in-memory with zero MongoDB or Auth infrastructure so developers and AI agents can verify page access, mixed DataDomains, tenant filters, and field exclusions in milliseconds:</p>
 </div>
@@ -1051,7 +1065,7 @@ assertEquals(<span class="string"><span class="delimiter">&quot;</span><span cla
 <hr>
 </div>
 <div class="sect2">
-<h3 id="_5_frontend_usage_securityacl_client_js_rest_apis">1.6. 5. Frontend Usage (<code>/security/acl-client.js</code> &amp; REST APIs)</h3>
+<h3 id="_frontend_usage_securityacl_client_js_rest_apis">1.6. Frontend Usage (<code>/security/acl-client.js</code> &amp; REST APIs)</h3>
 <div class="paragraph">
 <p>Quantum ships a standalone, framework-agnostic UMD library at <code>GET /security/acl-client.js</code> with zero external UI framework dependencies.</p>
 </div>
@@ -1140,7 +1154,7 @@ const debugInfo = ACLClient.explainPageAccess(snapshot, invoiceApprovalPage);</c
 </div>
 </div>
 <div class="sect2">
-<h3 id="_6_polyglot_non_java_backends_python_rust_go_node">1.7. 6. Polyglot Non-Java Backends (Python, Rust, Go, Node)</h3>
+<h3 id="_polyglot_non_java_backends_python_rust_go_node">1.7. Polyglot Non-Java Backends (Python, Rust, Go, Node)</h3>
 <div class="paragraph">
 <p>Because Quantum projects functional permissions onto OpenAPI operations (<code>x-quantum-permission</code>) instead of relying on a Java-only build artifact, non-Java backends participate in the exact same contract:</p>
 </div>
@@ -1185,7 +1199,7 @@ app = FastAPI()
 <hr>
 </div>
 <div class="sect2">
-<h3 id="_7_ai_agent_top_down_ui_first_workflow_mcpsecuritytools">1.8. 7. AI Agent Top-Down UI-First Workflow (<code>McpSecurityTools</code>)</h3>
+<h3 id="_ai_agent_top_down_ui_first_workflow_mcpsecuritytools">1.8. AI Agent Top-Down UI-First Workflow (<code>McpSecurityTools</code>)</h3>
 <div class="paragraph">
 <p><code>quantum-mcp-server</code> exposes five native MCP tools (<code>McpSecurityTools</code>) alongside the <code>quantum://permission-hints</code> resource so AI agents can design and verify UI + policy wiring deterministically instead of guessing from prose:</p>
 </div>
@@ -1274,7 +1288,7 @@ app = FastAPI()
 <div id="footer">
 <div id="footer-text">
 Version 1.4.3-SNAPSHOT<br>
-Last updated 2026-12-30 13:50:15 UTC
+Last updated 2026-12-30 14:35:19 UTC
 </div>
 </div>
 </body>
