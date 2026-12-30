@@ -606,6 +606,16 @@ curl -sS -X POST \
   }'
 ----
 
+== Page Intention APIs & Mixed-DataDomain UI Helpers
+
+`PermissionResource` also exposes page-level contracts that map UI pages, navigation items, and controls onto Quantum's `(area, functionalDomain, action)` and `DataDomain` model:
+
+* `GET /system/permissions/pages` — exports all registered `PageIntention` contracts (`PageIntentionContributor` SPI and `META-INF/quantum/page-intentions.json`).
+* `POST /system/permissions/pages/evaluate` — evaluates registered or ad-hoc `PageIntention`s against `RuleContext` (respecting `DataDomainMode.ANY_ACCESSIBLE_DOMAIN`, `PrincipalContext.dataDomainPolicy`, and optional `candidateDataDomains`), returning `accessible`, `decisionScope` (`EXACT`, `SCOPED`, `MIXED_DATA_DOMAIN`, `DENY`), `matchedDataDomains`, per-affordance status, `excludedFieldsByDomain`, and diagnostics (`missingEntryPermissions`, `suggestedMinimalGrant`).
+* `/security/acl-client.js` includes `canInAnyDataDomain`, `matchingDataDomainScopes`, `canEnterPage`, `canAfford`, `filterNavItems`, `explainPageAccess`, `canRowAction` / `enabledRowActions` (for mixed-`DataDomain` `row.actionList` collections), and `interpretPageEvaluateResponse`.
+
+See xref:page-intentions.adoc#page-intentions[Page Intentions, Policy Intents, and UI-First Security] for complete Java, JSON, JavaScript, Python FastAPI, and MCP tool examples.
+
 == Caching Guidance
 
 - Clients should cache the `/check-with-index` response keyed by `(identity, realm, applicationId, data domain)`

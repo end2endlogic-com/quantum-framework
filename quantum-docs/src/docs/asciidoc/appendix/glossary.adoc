@@ -17,7 +17,7 @@ endif::[]
 
 **Functional Domain**:: Specific entity type within a functional area (e.g., Product within Catalog, Shipment within Collaboration) used for fine-grained permissions. A stored `FunctionalDomain` lists the actions that can be performed in it.
 
-**Vocabulary**:: The set of functional areas, functional domains and actions an application declares, written area -> domain -> action. Policy rules may only name triples from the vocabulary the application declares or borrows (its `uses` list). The `quantum-vocabulary-processor` annotation processor derives the vocabulary from `@FunctionalMapping` and `@FunctionalAction` in code and checks the application's identity pack against it.
+**Vocabulary**:: The set of functional areas, functional domains and actions an application declares, written area -> domain -> action. Each application server discovers its vocabulary at runtime from `@FunctionalMapping` and `@FunctionalAction` annotations and publishes it via `/system/permissions/fd` and OpenAPI `x-quantum-permission` extensions.
 
 **RuleContext**:: Policy evaluation engine that determines allowed actions and contributes data filters based on identity, functional area/domain, and business rules.
 

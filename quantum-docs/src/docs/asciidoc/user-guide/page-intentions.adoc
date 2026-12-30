@@ -1,0 +1,473 @@
+ifndef::doc-root[]
+:doc-root: ..
+endif::[]
+
+[[page-intentions]]
+== Page Intentions, Policy Intents, and UI-First Security
+
+Quantum's backend security model evaluates `(area, functionalDomain, action)` plus `DataDomain` through `RuleContext`.
+**Page Intentions** and **Policy Intents** bridge that backend engine to UI screens, navigation menus, mixed-`DataDomain` collections, non-Java (Python/Rust/Node) APIs, and AI-agent workflows—without introducing a parallel role-string RBAC system.
+
+=== Three Authorization Levels
+
+Do not conflate page navigation, API authorization, and per-row collection actions. Each answers a different question:
+
+[cols="1,2,2",options="header"]
+|===
+| Level | Question Answered | Canonical Quantum Mechanism
+
+| **1. Page / Route / Nav**
+| *"Should this screen appear in navigation and allow route entry?"*
+| `PageIntention` (`entry` `PermissionExpr` + `DataDomainMode`), evaluated by `POST /system/permissions/pages/evaluate` or `ACLClient.canEnterPage`
+
+| **2. Page Controls & Fields**
+| *"Which header buttons, tabs, drawers, and form fields apply?"*
+| `PageIntention.affordances` + `excludedFields` / `excludedFieldsByDomain` (and `ScopedActionEnablement` for feature flags / readiness blockers)
+
+| **3. Mixed-`DataDomain` Rows**
+| *"Which actions can the user perform on THIS specific row?"*
+| Per-row `row.actionList` (`UIActionList`) populated by `repo.fillUIActions(collection)` and checked via `ACLClient.canRowAction(row, action)`
+|===
+
+[IMPORTANT]
+====
+Never gate UI pages or menus with hardcoded role strings (such as `roles.includes('admin')` or the deprecated `MenuItemModel.allowedIdentities`). Declare a `PageIntention` backed by real `(area, functionalDomain, action)` triples—or the reserved `ui` functional area for pure UX affordances that have no CRUD API.
+====
+
+---
+
+=== 1. Declaring Page Intentions
+
+A `PageIntention` binds a UI route, navigation metadata, an `entry` boolean permission expression (`allOf` / `anyOf`), page-level `affordances`, and collection `rowAffordances`.
+
+==== Option A: Java CDI Contributor (`PageIntentionContributor`)
+
+Register a CDI bean implementing `PageIntentionContributor` (`quantum-rest-core`). `PageIntentionRegistry` discovers all contributors automatically.
+
+[source,java]
+----
+package com.example.billing.security;
+
+import com.e2eq.framework.model.security.page.PageIntention;
+import com.e2eq.framework.model.security.page.PermissionExpr;
+import com.e2eq.framework.rest.security.PageIntentionContributor;
+import jakarta.enterprise.context.ApplicationScoped;
+
+import java.util.List;
+
+@ApplicationScoped
+public class BillingPageIntentions implements PageIntentionContributor {
+
+    @Override
+    public List<PageIntention> pageIntentions() {
+        // List/queue page: reachable if the user has access on at least 1 DataDomain
+        PageIntention approvalQueue = PageIntention.builder("invoices.approval", "/invoices/approval")
+                .displayName("Invoice Approval Queue")
+                .menuGroup("billing")
+                .icon("pi pi-check-square")
+                .contextScope(PageIntention.ContextScope.TENANT)
+                .dataDomainMode(PageIntention.DataDomainMode.ANY_ACCESSIBLE_DOMAIN)
+                .entry(PermissionExpr.allOf(
+                        PermissionExpr.parse("billing/invoice/LIST"),
+                        PermissionExpr.parse("billing/vendor/VIEW")))
+                // Row-level actions in a mixed-DataDomain collection bind to row.actionList
+                .rowAffordance("approveInvoice", "billing/invoice/APPROVE", "APPROVE")
+                .rowAffordance("deleteInvoice", "billing/invoice/DELETE", "DELETE")
+                // Pure UI-only surface governed by standard RuleContext policies
+                .affordance("auditDrawer", "ui/audit/open")
+                .build();
+
+        // Composite dashboard: reachable if the user can view at least one widget
+        PageIntention overview = PageIntention.builder("billing.overview", "/billing")
+                .displayName("Billing Overview")
+                .menuGroup("billing")
+                .entry(PermissionExpr.anyOf(
+                        PermissionExpr.parse("billing/invoice/LIST"),
+                        PermissionExpr.parse("billing/usage/VIEW")))
+                .build();
+
+        // Create form: requires permission specifically in the active DataDomain
+        PageIntention createInvoice = PageIntention.builder("invoices.create", "/invoices/new")
+                .displayName("New Invoice")
+                .menuGroup("billing")
+                .dataDomainMode(PageIntention.DataDomainMode.ACTIVE_DATA_DOMAIN)
+                .entry("billing/invoice/CREATE")
+                .build();
+
+        return List.of(approvalQueue, overview, createInvoice);
+    }
+}
+----
+
+==== Option B: Declarative Classpath Manifest (`META-INF/quantum/page-intentions.json`)
+
+Applications (including UI-first teams or polyglot stacks) can declare page intentions in plain JSON at `src/main/resources/META-INF/quantum/page-intentions.json`. Both Java Jackson and `/security/acl-client.js` accept concise `"area/domain/action"` strings as well as full `{ "area", "functionalDomain", "action" }` objects:
+
+[source,json]
+----
+[
+  {
+    "id": "invoices.approval",
+    "route": "/invoices/approval",
+    "displayName": "Invoice Approval Queue",
+    "menuGroup": "billing",
+    "contextScope": "TENANT",
+    "dataDomainMode": "ANY_ACCESSIBLE_DOMAIN",
+    "entry": {
+      "allOf": [
+        "billing/invoice/LIST",
+        "billing/vendor/VIEW"
+      ]
+    },
+    "affordances": {
+      "approveInvoice": "billing/invoice/APPROVE",
+      "deleteInvoice": "billing/invoice/DELETE",
+      "auditDrawer": "ui/audit/open"
+    },
+    "rowAffordances": {
+      "approveInvoice": "APPROVE",
+      "deleteInvoice": "DELETE"
+    }
+  }
+]
+----
+
+==== Linking Menu Items (`MenuItemModel`)
+
+Link persisted `MenuItemModel` records via `pageIntentionId` (or a direct `requiredPermission` `PermissionExpr`) instead of the deprecated `allowedIdentities` list:
+
+[source,java]
+----
+MenuItemModel item = new MenuItemModel();
+item.setRefName("INVOICE_APPROVAL_MENU");
+item.setDisplayName("Invoice Approval Queue");
+item.setPageIntentionId("invoices.approval");
+----
+
+---
+
+=== 2. Mixed `DataDomain`s, `DataDomainPolicy`, and Per-Row `actionList`
+
+In Quantum, a `DataDomain` is a configurable vector (`orgRefName`, `accountNum`, `tenantId`, `dataSegment`, `ownerId`, plus optional location/transaction coordinates and `DataDomainPolicy` facet/fixed bindings). Because a single collection query can return rows belonging to **multiple DataDomains** where the user has different permissions per row:
+
+1. **At the page level (`DataDomainMode.ANY_ACCESSIBLE_DOMAIN`, default):**
+   `PageIntentionEvaluator` checks whether the principal has `ALLOW` on **at least 1** accessible `DataDomain` by inspecting:
+   - the principal's active `PrincipalContext.dataDomain`,
+   - any `FIXED` `DataDomain` vectors configured on `PrincipalContext.getDataDomainPolicy()`,
+   - any explicit `candidateDataDomains` sent in `POST /system/permissions/pages/evaluate`, and
+   - every `DataDomain` scope exported in the identity's `RuleIndexSnapshot`.
+   When access is granted via an alternate DataDomain or varies across DataDomains, `PageEvaluationResult.decisionScope` reports `MIXED_DATA_DOMAIN` along with the exact `matchedDataDomains`.
+
+2. **At the create/settings page level (`DataDomainMode.ACTIVE_DATA_DOMAIN`):**
+   Use `ACTIVE_DATA_DOMAIN` when the user must hold permission specifically in their active `PrincipalContext.dataDomain`.
+
+3. **At the collection row level (`row.actionList`):**
+   Never use a single page-level boolean to enable/disable per-row Edit/Approve/Delete buttons in a mixed-`DataDomain` table. Let `BaseResource` / `repo.fillUIActions(collection)` compute each row's `actionList` against that row's own `DataDomain` and state, and gate row buttons with `ACLClient.canRowAction(row, action)`.
+
+---
+
+=== 3. Authoring Policies with `PolicyIntent`
+
+Hand-authoring raw `Rule` JSON requires repeating 7 wildcard `securityURI.body` fields, remembering variable names in `andFilterString`, and managing global integer priorities (`-20`, `-10`, `0`, `10`, `50`, `100`) alongside `finalRule=true/false` polarity inversions.
+
+`PolicyIntent` compiles readable intent declarations directly into standard Quantum `Policy` / `Rule` records via `PolicyIntentCompiler`.
+
+==== Semantic Priority Tiers (`PolicyTier`)
+
+[cols="1,1,1,3",options="header"]
+|===
+| Tier | Compiled `priority` | Compiled `finalRule` | When to Use
+
+| `HARD_DENY` | `-100` | `true` | Unconditional denials that must beat every allow rule (automatically forces `effect = DENY`)
+| `PLATFORM_OVERRIDE` | `-20` | `true` | Platform/system-admin overrides that must run before tenant-scoped rules
+| `APP_SPECIFIC` | `10` | `true` | Standard application role grants (default)
+| `TENANT_CUSTOM` | `50` | `true` | Tenant-level customizations
+| `ROLE_DEFAULT` | `100` | `false` | Broad baseline role defaults
+| `FALLBACK` | `500` | `false` | Catch-all fallbacks
+|===
+
+==== Named Scope Presets (`ScopePreset`)
+
+[cols="1,2,2",options="header"]
+|===
+| Preset | Compiled `andFilterString` | Meaning
+
+| `OWN_RECORDS` | `dataDomain.ownerId:${ownerId}` | Records created/owned by the calling principal
+| `SAME_TENANT` | `dataDomain.tenantId:${pTenantId}` | Records within the calling principal's active tenant (default)
+| `SAME_ORG` | `dataDomain.orgRefName:${orgRefName}` | Records within the calling principal's organization
+| `SAME_REALM` | `realmRefName:${defaultRealm}` | Records within the calling principal's realm
+| `GLOBAL` | *(none)* | Unfiltered (platform/control-plane roles or hard denies)
+| `CUSTOM` | `customFilter` | Explicit BIAPI filter string escape hatch (linted for valid `${...}` variables)
+|===
+
+==== Action Presets & Page Bundle Selectors
+
+* **Action presets** inside `targets` / `allow` / `deny`: `read` (`LIST`, `VIEW`), `write` (`CREATE`, `UPDATE`), `crud` (`LIST`, `VIEW`, `CREATE`, `UPDATE`, `DELETE`), `manage` (`*`), or any explicit action name (`APPROVE`, `EXPORT`, etc.).
+* **Page bundle selectors** inside `pages`:
+  - `"invoices.approval"` or `"invoices.approval:entry"` -> expands to `entry` permissions
+  - `"invoices.approval:*"` -> expands to `entry` + all `affordances`
+  - `"invoices.approval:approveInvoice"` -> on `ALLOW`, expands to `entry` + `approveInvoice`; on `DENY`, expands **only** to `deleteInvoice` / named affordance so denying a button never accidentally denies entering the page.
+
+==== Java & JSON Authoring Example
+
+[source,java]
+----
+PolicyIntent approverIntent = new PolicyIntent();
+approverIntent.setPrincipalId("invoice-approver");
+
+PolicyIntent.Grant queueAccess = new PolicyIntent.Grant();
+queueAccess.setName("invoice-approver-queue");
+queueAccess.setTier(PolicyIntent.PolicyTier.APP_SPECIFIC);
+queueAccess.setScope(PolicyIntent.ScopePreset.SAME_TENANT);
+queueAccess.setPages(List.of("invoices.approval:approveInvoice"));
+queueAccess.setExcludedFields(List.of("costCenterSecret"));
+
+PolicyIntent.Grant denyDelete = new PolicyIntent.Grant();
+denyDelete.setName("deny-invoice-delete");
+denyDelete.setTier(PolicyIntent.PolicyTier.HARD_DENY);
+denyDelete.setScope(PolicyIntent.ScopePreset.GLOBAL);
+denyDelete.setPages(List.of("invoices.approval:deleteInvoice")); // denies ONLY DELETE, not entry
+
+approverIntent.setGrants(List.of(queueAccess, denyDelete));
+
+Policy compiled = PolicyIntentCompiler.compile(approverIntent, registeredPages);
+List<PolicyLinter.LintIssue> issues = PolicyLinter.lint(compiled, discoveredVocabulary);
+----
+
+Equivalent JSON (can be passed directly to MCP `security_compile_intent` or `security_evaluate_page` dry-run):
+
+[source,json]
+----
+{
+  "principalId": "invoice-approver",
+  "grants": [
+    {
+      "name": "invoice-approver-queue",
+      "tier": "APP_SPECIFIC",
+      "scope": "SAME_TENANT",
+      "pages": ["invoices.approval:approveInvoice"],
+      "excludedFields": ["costCenterSecret"]
+    },
+    {
+      "name": "deny-invoice-delete",
+      "tier": "HARD_DENY",
+      "scope": "GLOBAL",
+      "deny": { "billing/invoice": ["DELETE"] }
+    }
+  ]
+}
+----
+
+==== Static Linting (`PolicyLinter`)
+
+`PolicyLinter.lint(policy, vocabulary)` catches common policy bugs before runtime:
+
+* `BODY_TEMPLATE_VARIABLE` (`ERROR`) — `${pTenantId}` or `${ownerId}` mistakenly placed in `securityURI.body` (which matches literally and silently fails) instead of `andFilterString`.
+* `UNKNOWN_AREA` / `UNKNOWN_DOMAIN` / `UNKNOWN_ACTION` (`ERROR`) — rule names a triple absent from the runtime/OpenAPI vocabulary (the `ui` area and `*` wildcards are exempted).
+* `UNKNOWN_FILTER_VARIABLE` (`WARNING`) — unrecognized `${...}` token in `andFilterString`/`orFilterString`.
+* `WILDCARD_ALL_ALLOW` (`WARNING`) — `*/*/*` `ALLOW` granted to a non-platform role.
+* `RULE_SHADOWED_BY_FINAL` / `NON_FINAL_PRIORITY_OVERWRITE` (`WARNING`) — conflicting rules on the same header.
+
+---
+
+=== 4. Fast Offline Testing (`PolicyTestHarness`)
+
+`PolicyTestHarness` (`quantum-morphia-repos`) runs Quantum's real `RuleContext` in-memory with zero MongoDB or Auth infrastructure so developers and AI agents can verify page access, mixed DataDomains, tenant filters, and field exclusions in milliseconds:
+
+[source,java]
+----
+@Test
+void invoiceApproverCanReviewAndApproveButNeverDelete() {
+    PolicyTestHarness harness = PolicyTestHarness.create()
+            .withPage(approvalQueue)
+            .withIntent(approverIntent)
+            .assertNoLintErrors(vocabulary);
+
+    harness.asRole("invoice-approver").inTenant("acme")
+            .assertCanEnterPage("invoices.approval")
+            .assertCanAfford("invoices.approval", "approveInvoice")
+            .assertCannotAfford("invoices.approval", "deleteInvoice")
+            .assertCannotAfford("invoices.approval", "auditDrawer")
+            .assertDenied("billing", "invoice", "DELETE")
+            .assertAllowed("billing", "invoice", "APPROVE")
+                .withFilterContaining("dataDomain.tenantId:${pTenantId}")
+                .withExcludedField("costCenterSecret");
+}
+----
+
+Testing mixed-`DataDomain` access (user denied in own org, allowed in shared partner org):
+
+[source,java]
+----
+DataDomain sharedPartner = new DataDomain("partner-shared", "acct-shared", "shared-tenant", 0, "system@shared.com");
+
+PolicyTestHarness.Scenario user = harness.asRole("partner-viewer")
+        .inOrg("acme")
+        .inTenant("acme-tenant")
+        .withCandidateDataDomains(sharedPartner);
+
+PageIntentionEvaluator.PageEvaluationResult res = user.evaluatePage("catalog.shared");
+assertTrue(res.accessible());
+assertEquals("MIXED_DATA_DOMAIN", res.decisionScope());
+----
+
+---
+
+=== 5. Frontend Usage (`/security/acl-client.js` & REST APIs)
+
+Quantum ships a standalone, framework-agnostic UMD library at `GET /security/acl-client.js` with zero external UI framework dependencies.
+
+==== Authoritative Server Page Evaluation (Recommended for DB Policies + `excludedFields`)
+
+Fetch `POST /system/permissions/pages/evaluate` once on session load or tenant switch, then wrap the response with `ACLClient.interpretPageEvaluateResponse(...)`:
+
+[source,javascript]
+----
+const pageResults = await fetch('/system/permissions/pages/evaluate', {
+  method: 'POST',
+  headers: {
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({ includeDiagnostics: false })
+}).then(r => r.json());
+
+const pages = window.ACLClient.interpretPageEvaluateResponse(pageResults);
+
+// 1) Sidebar navigation filtering (fail-closed by pageIntentionId)
+const visibleNav = pages.filterNavItems([
+  { label: 'Home', to: '/' },
+  { label: 'Invoice Approval', to: '/invoices/approval', pageIntentionId: 'invoices.approval' }
+]);
+
+// 2) Route guard
+if (!pages.canEnterPage('invoices.approval')) {
+  router.replace('/forbidden');
+}
+
+// 3) Page-level controls and domain-scoped field hiding
+const showAuditDrawer = pages.canAfford('invoices.approval', 'auditDrawer');
+const hideCostSecret = pages.isFieldExcluded('invoices.approval', 'costCenterSecret', 'billing/invoice');
+
+// 4) Per-row controls inside a mixed-DataDomain collection (from repo.fillUIActions)
+const canApproveRow = window.ACLClient.canRowAction(invoiceRow, 'APPROVE');
+const canDeleteRow = window.ACLClient.canRowAction(invoiceRow, 'DELETE');
+const rowActions = window.ACLClient.enabledRowActions(invoiceRow);
+----
+
+==== Client-Side Snapshot Evaluation (`check-with-index`)
+
+When using a cached `RuleIndexSnapshot` from `POST /system/permissions/check-with-index`:
+
+[source,javascript]
+----
+// Mixed-DataDomain check: true if allowed on at least 1 DataDomain scope in the snapshot
+const hasAnyCatalogAccess = ACLClient.canInAnyDataDomain(snapshot, 'catalog', 'item', 'LIST');
+const matchedScopes = ACLClient.matchingDataDomainScopes(snapshot, 'catalog', 'item', 'LIST');
+
+// Page entry, affordances, nav filtering, and diagnostics
+const canEnter = ACLClient.canEnterPage(snapshot, invoiceApprovalPage);
+const canApprove = ACLClient.canAfford(snapshot, invoiceApprovalPage, 'approveInvoice');
+const visible = ACLClient.filterNavItems(snapshot, navItems, null, { pagesById: registeredPages });
+const debugInfo = ACLClient.explainPageAccess(snapshot, invoiceApprovalPage);
+----
+
+==== cURL Examples
+
+.Export all registered PageIntentions (read-only catalog for UIs, SDK generators, and external simulators)
+[source,bash]
+----
+curl -sS -H "Authorization: Bearer $JWT" \
+  http://localhost:8080/system/permissions/pages
+----
+
+.Evaluate PageIntentions for the signed-in caller with diagnostics
+[source,bash]
+----
+curl -sS -X POST \
+  -H "Authorization: Bearer $JWT" \
+  -H "Content-Type: application/json" \
+  http://localhost:8080/system/permissions/pages/evaluate \
+  -d '{
+    "pageIds": ["invoices.approval"],
+    "includeDiagnostics": true
+  }'
+----
+
+---
+
+=== 6. Polyglot Non-Java Backends (Python, Rust, Go, Node)
+
+Because Quantum projects functional permissions onto OpenAPI operations (`x-quantum-permission`) instead of relying on a Java-only build artifact, non-Java backends participate in the exact same contract:
+
+1. **Java (Quarkus):** `FunctionalPermissionOpenApiFilter` (`quantum-rest-core`) automatically emits `x-quantum-permission` on every OpenAPI operation and `x-quantum-vocabulary` at the document root from runtime `@FunctionalMapping` / `@FunctionalAction` annotations.
+2. **Python (FastAPI) / Rust (`utoipa`/`aide`):** Emit the same `x-quantum-permission` extension on route definitions and enforce at runtime via `GET /v1/authz/filter` (or a co-located Quantum policy sidecar):
++
+[source,python]
+----
+from fastapi import FastAPI
+
+app = FastAPI()
+
+@app.get("/invoices", openapi_extra={"x-quantum-permission": "billing/invoice/LIST"})
+def list_invoices():
+    ...
+
+@app.get("/vendors/{vendor_id}", openapi_extra={"x-quantum-permission": "billing/vendor/VIEW"})
+def get_vendor(vendor_id: str):
+    ...
+
+@app.post("/invoices/{invoice_id}/approve", openapi_extra={"x-quantum-permission": "billing/invoice/APPROVE"})
+def approve_invoice(invoice_id: str):
+    ...
+----
+
+3. **Ingest into Quantum tooling (`OpenApiVocabularyReader`):**
++
+[source,java]
+----
+OpenApiVocabularyReader.OpenApiVocabulary vocab = OpenApiVocabularyReader.readJson(fastApiOpenApiJson);
+List<PolicyLinter.LintIssue> issues = PolicyLinter.lint(compiledPolicy, vocab.vocabulary());
+----
+
+---
+
+=== 7. AI Agent Top-Down UI-First Workflow (`McpSecurityTools`)
+
+`quantum-mcp-server` exposes five native MCP tools (`McpSecurityTools`) alongside the `quantum://permission-hints` resource so AI agents can design and verify UI + policy wiring deterministically instead of guessing from prose:
+
+[cols="1,3",options="header"]
+|===
+| MCP Tool | Purpose
+
+| `security_vocabulary(area?, domain?, openApiJson?)`
+| Returns live runtime-discovered `(area, functionalDomain, actions)`, REST endpoint bindings, and registered `PageIntention`s—or parses any Python/Rust/Node `openApiJson` carrying `x-quantum-permission`.
+
+| `security_evaluate_page(pageId?, pageIntentionJson?, includeDiagnostics?, simulateIntentJson?)`
+| Evaluates a registered or ad-hoc `PageIntention`, reporting `accessible`, `decisionScope` (`EXACT`, `SCOPED`, `MIXED_DATA_DOMAIN`, `DENY`), `matchedDataDomains`, `excludedFieldsByDomain`, `missingEntryPermissions`, and a `suggestedMinimalGrant`. Pass `simulateIntentJson` to dry-run an unsaved `PolicyIntent` in an isolated in-memory `RuleContext`.
+
+| `security_compile_intent(intentJson, pagesJson?, openApiJson?)`
+| Compiles a `PolicyIntent` into standard Quantum `Policy`/`Rule` JSON and automatically lints it against the live or OpenAPI vocabulary.
+
+| `security_lint_policy(policyJson, openApiJson?)`
+| Validates any raw Quantum `Policy` JSON for `securityURI.body` variable traps, unknown filter variables, undeclared vocabulary, and priority/finalRule shadowing.
+
+| `security_check(area, functionalDomain, action, tenantId?, ownerId?)`
+| Explains a single `(area, domain, action)` decision with `winningRuleName`, priority, `finalRule`, `filterConstraints`, and `excludedFields`.
+|===
+
+==== Recommended Top-Down Agent Loop
+
+1. Call `security_vocabulary` (passing `openApiJson` if targeting a Python/Rust service) to get exact `(area, domain, action)` triples.
+2. Draft a `PageIntention` JSON for the new screen (entry `allOf`/`anyOf`, `affordances`, `rowAffordances`, `dataDomainMode`).
+3. Call `security_evaluate_page(pageIntentionJson=..., includeDiagnostics=true)` to inspect gaps and get `suggestedMinimalGrant`.
+4. Author a `PolicyIntent` JSON (using `PolicyTier`, `ScopePreset`, and `pages` bundles) and dry-run it with `security_evaluate_page(..., simulateIntentJson=...)`.
+5. Compile and lint via `security_compile_intent`, then add a 10-line `PolicyTestHarness` JUnit test to lock in the behavior.
+
+=== See Also
+
+* xref:{doc-root}/user-guide/permissions.adoc[Permissions and Policy Authoring]
+* xref:{doc-root}/user-guide/permission-resource.adoc[Permission Resource: Check APIs and Client Usage]
+* xref:{doc-root}/user-guide/security-annotations.adoc[Security Annotations & Runtime Vocabulary Discovery]
+* xref:{doc-root}/user-guide/action-enablement.adoc#action-enablement[Scoped Action Enablement]
+* xref:{doc-root}/user-guide/mcp-server-and-client.adoc#mcp-server-and-client[MCP Server and Client]

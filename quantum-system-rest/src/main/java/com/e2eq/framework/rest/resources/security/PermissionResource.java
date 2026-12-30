@@ -91,6 +91,9 @@ public class PermissionResource {
    @Inject
    com.e2eq.framework.model.persistent.morphia.PolicyRepo policyRepo;
 
+   @Inject
+   com.e2eq.framework.rest.security.PageIntentionRegistry pageIntentionRegistry;
+
    private String inspectionRealm(String requested) {
       return requested != null && !requested.isBlank() ? requested :
               SecurityContext.getPrincipalContext().map(PrincipalContext::getDefaultRealm)
@@ -1429,5 +1432,108 @@ public class PermissionResource {
       res.decisions = decisions;
       res.evalModeUsed = (req.evalMode != null && !req.evalMode.isBlank()) ? req.evalMode.trim().toUpperCase() : com.e2eq.framework.model.securityrules.EvalMode.LEGACY.name();
       return Response.ok(res).build();
+   }
+
+   // ===== Page Intentions API (UI/Page Permissions -> API Requirements) =====
+
+   public static class PageEvaluateRequest {
+      public String identity;          // optional: defaults to authenticated caller's userId
+      public String realm;             // optional
+      public String applicationId;     // optional
+      public String[] roles;           // optional what-if extra roles (checked by requireInspection)
+      public String orgRefName;
+      public String accountNumber;
+      public String tenantId;
+      public Integer dataSegment;
+      public String ownerId;
+      public List<String> pageIds;     // optional subset of registered page ids
+      public List<com.e2eq.framework.model.security.page.PageIntention> pages; // optional ad-hoc page specs
+      public List<DataDomain> candidateDataDomains; // optional additional DataDomains for mixed-domain page entry checks
+      public boolean includeDiagnostics;
+   }
+
+   @GET
+   @Path("/pages")
+   @Produces(MediaType.APPLICATION_JSON)
+   @FunctionalAction("pages")
+   @Authenticated
+   @SecurityRequirement(name = "bearerAuth")
+   public Response listPageIntentions() {
+      List<com.e2eq.framework.model.security.page.PageIntention> pages =
+              pageIntentionRegistry == null ? List.of() : pageIntentionRegistry.all();
+      return Response.ok(pages).build();
+   }
+
+   @POST
+   @Path("/pages/evaluate")
+   @Consumes(MediaType.APPLICATION_JSON)
+   @Produces(MediaType.APPLICATION_JSON)
+   @FunctionalAction("evaluate-pages")
+   @Authenticated
+   @SecurityRequirement(name = "bearerAuth")
+   public Response evaluatePageIntentions(PageEvaluateRequest req) {
+      PageEvaluateRequest effectiveReq = req == null ? new PageEvaluateRequest() : req;
+      String identity = (effectiveReq.identity != null && !effectiveReq.identity.isBlank())
+              ? effectiveReq.identity.trim()
+              : SecurityContext.getPrincipalContext().map(PrincipalContext::getUserId).orElse(null);
+      if (identity == null || identity.isBlank()) {
+         return Response.status(Response.Status.BAD_REQUEST).entity("identity is required").build();
+      }
+
+      String realm = inspectionRealm(effectiveReq.realm);
+      requireInspection(identity, realm, effectiveReq.tenantId, effectiveReq.roles);
+
+      String applicationId = (effectiveReq.applicationId != null && !effectiveReq.applicationId.isBlank())
+              ? effectiveReq.applicationId.trim()
+              : SecurityContext.getPrincipalContext().map(PrincipalContext::getApplicationId).orElse("*");
+
+      String org = (effectiveReq.orgRefName != null && !effectiveReq.orgRefName.isBlank()) ? effectiveReq.orgRefName :
+              SecurityContext.getPrincipalContext().map(pc -> pc.getDataDomain().getOrgRefName()).orElse(securityUtils.getDefaultDataDomain().getOrgRefName());
+      String acct = (effectiveReq.accountNumber != null && !effectiveReq.accountNumber.isBlank()) ? effectiveReq.accountNumber :
+              SecurityContext.getPrincipalContext().map(pc -> pc.getDataDomain().getAccountNum()).orElse(securityUtils.getDefaultDataDomain().getAccountNum());
+      String tenant = (effectiveReq.tenantId != null && !effectiveReq.tenantId.isBlank()) ? effectiveReq.tenantId :
+              SecurityContext.getPrincipalContext().map(pc -> pc.getDataDomain().getTenantId()).orElse(securityUtils.getDefaultDataDomain().getTenantId());
+      int seg = (effectiveReq.dataSegment != null) ? effectiveReq.dataSegment :
+              SecurityContext.getPrincipalContext().map(pc -> pc.getDataDomain().getDataSegment()).orElse(securityUtils.getDefaultDataDomain().getDataSegment());
+      String ownerId = (effectiveReq.ownerId != null && !effectiveReq.ownerId.isBlank()) ? effectiveReq.ownerId : identity;
+      DataDomain dd = new DataDomain(org, acct, tenant, seg, ownerId);
+
+      Set<String> resolvedRoles = identityRoleResolver.resolveRolesForIdentity(identity, realm, applicationId, securityIdentity);
+      Set<String> roleSet = resolvedRoles == null ? new HashSet<>() : new HashSet<>(resolvedRoles);
+      roleSet.remove(identity);
+      if (effectiveReq.roles != null) {
+         roleSet.addAll(Arrays.asList(effectiveReq.roles));
+      }
+
+      PrincipalContext pc = new PrincipalContext.Builder()
+              .withDefaultRealm(realm)
+              .withApplicationId(applicationId)
+              .withDataDomain(dd)
+              .withUserId(identity)
+              .withRoles(roleSet.toArray(new String[0]))
+              .withScope("api")
+              .build();
+
+      List<com.e2eq.framework.model.security.page.PageIntention> targets = new ArrayList<>();
+      if (effectiveReq.pages != null && !effectiveReq.pages.isEmpty()) {
+         targets.addAll(effectiveReq.pages);
+      } else if (pageIntentionRegistry != null) {
+         if (effectiveReq.pageIds != null && !effectiveReq.pageIds.isEmpty()) {
+            for (String pid : effectiveReq.pageIds) {
+               pageIntentionRegistry.findById(pid).ifPresent(targets::add);
+            }
+         } else {
+            targets.addAll(pageIntentionRegistry.all());
+         }
+      }
+
+      List<com.e2eq.framework.security.runtime.PageIntentionEvaluator.PageEvaluationResult> evaluated =
+              com.e2eq.framework.security.runtime.PageIntentionEvaluator.evaluateAll(
+                      ruleContext,
+                      pc,
+                      targets,
+                      effectiveReq.candidateDataDomains == null ? List.of() : effectiveReq.candidateDataDomains,
+                      effectiveReq.includeDiagnostics);
+      return Response.ok(evaluated).build();
    }
 }

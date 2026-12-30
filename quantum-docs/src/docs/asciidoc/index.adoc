@@ -25,6 +25,7 @@ This documentation provides user guides and tutorials for mid-level Java develop
 - Ontologies in Quantum: xref:{doc-root}/user-guide/ontology.adoc#ontologies-in-quantum[Modeling relationships and cascading]
 - Multiple Auth Providers: xref:{doc-root}/user-guide/multiple-auth-providers.adoc#multiple-auth-providers[Multi-provider auth, OIDC, and per-tenant key pairs]
 - MCP Server and Client: xref:{doc-root}/user-guide/mcp-server-and-client.adoc#mcp-server-and-client[MCP integration with Claude, agent tools, and end-to-end examples]
+- Page Intentions & Policy Intents: xref:{doc-root}/user-guide/page-intentions.adoc#page-intentions[UI page permissions, mixed DataDomains, PolicyIntent authoring, and polyglot OpenAPI]
 - AI Agent Integration: xref:{doc-root}/user-guide/ai-agent-integration.adoc#ai-agent-integration[AI Agent APIs (tools, schema, execute)]
 - Control plane: xref:{doc-root}/user-guide/control-plane-architecture.adoc[Embedded and remote deployment modes]
 - Application registration: xref:{doc-root}/user-guide/application-registration.adoc[Registering an application with its environment]

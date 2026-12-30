@@ -51,7 +51,8 @@ Use it to jump directly to a subject and then explore details in context.
 
 - Authentication: xref:{doc-root}/tutorials/quantum-tutorial.adoc#sec-security[Authentication, permissions, and annotations]
 - Identity and membership: xref:{doc-root}/user-guide/identity-and-membership.adoc[Identity, organizations and realm access]
-- Security annotations: xref:{doc-root}/user-guide/security-annotations.adoc[Functional mapping, functional actions, and vocabulary from code]
+- Security annotations: xref:{doc-root}/user-guide/security-annotations.adoc[Functional mapping, functional actions, and runtime OpenAPI vocabulary projection]
+- Page intentions & policy intents: xref:{doc-root}/user-guide/page-intentions.adoc#page-intentions[UI page permissions, mixed DataDomains, row actionList, PolicyIntent compiler, offline PolicyTestHarness, and MCP security tools]
 - JWT tokens for API access: xref:{doc-root}/user-guide/auth.adoc#jwt-tokens-for-api-access[Generating JWT Tokens] (login, service tokens, key pair generation)
 - Service tokens for integrations: xref:{doc-root}/user-guide/auth.adoc#service-tokens[Service Tokens] (MCP servers, cron jobs, CI/CD, partner APIs)
 - Multiple auth providers: xref:{doc-root}/user-guide/multiple-auth-providers.adoc[Multiple Authentication Providers] (issuer resolution, per-tenant key pairs, external identity providers)

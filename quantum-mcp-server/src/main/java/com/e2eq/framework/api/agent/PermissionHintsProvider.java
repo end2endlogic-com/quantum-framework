@@ -30,7 +30,9 @@ public class PermissionHintsProvider {
     public PermissionHintsResponse getHints() {
         PermissionHintsResponse response = new PermissionHintsResponse();
         response.checkEndpoint = "POST /system/permissions/check";
-        response.evaluateEndpoint = "POST /system/permissions/evaluate";
+        response.evaluateEndpoint = "POST /system/permissions/fd/evaluate";
+        response.pagesEndpoint = "GET /system/permissions/pages";
+        response.evaluatePagesEndpoint = "POST /system/permissions/pages/evaluate";
         response.areaDomainActionMapping = buildAreaDomainActionMapping();
         response.exampleCheckRequests = buildExampleCheckRequests();
         response.didYouKnow = buildDidYouKnow();
@@ -46,10 +48,10 @@ public class PermissionHintsProvider {
             "actions", List.of("listRootTypes", "plan", "find", "save", "delete", "deleteMany")
         ));
         list.add(map(
-            "description", "Permission check and evaluate (system)",
+            "description", "Permission check, vocabulary, and page intentions (system)",
             "area", "system",
             "functionalDomain", "permission",
-            "actions", List.of("check", "check-with-index", "evaluate", "roleProvenance")
+            "actions", List.of("check", "check-with-index", "evaluate", "pages", "evaluate-pages", "roleProvenance")
         ));
         list.add(map(
             "description", "Migration indexes (example)",
@@ -112,8 +114,13 @@ public class PermissionHintsProvider {
         ));
         hints.add(map(
             "title", "Use the evaluate API to get the full allow/deny matrix for an identity",
-            "body", "Call POST /system/permissions/evaluate with identity (and optional realm, area, functionalDomain, action filters). Response includes allow/deny per (area, domain, action) and decisions[area][domain][action] with effect, rule (winning rule name), priority. Use to compare 'required APIs for scenario' vs 'what identity has' and identify gaps.",
+            "body", "Call POST /system/permissions/fd/evaluate with identity (and optional realm, area, functionalDomain, action filters). Response includes allow/deny per (area, domain, action) and decisions[area][domain][action] with effect, rule (winning rule name), priority. Use to compare 'required APIs for scenario' vs 'what identity has' and identify gaps.",
             "example", "Evaluate(identity=SUPPORT) → decisions[integration][query][find].effect=DENY, rule=default-deny → gap for find"
+        ));
+        hints.add(map(
+            "title", "Top-down UI-first workflow: declare a PageIntention, evaluate gaps, then compile a PolicyIntent",
+            "body", "1) Discover live API permissions via security_vocabulary (or GET /system/permissions/fd?includeActions=true and OpenAPI x-quantum-permission). 2) Model each UI page with PageIntention (entry PermissionExpr + named affordances). 3) Call security_evaluate_page (or POST /system/permissions/pages/evaluate) with includeDiagnostics=true to see missingPermissions and a suggestedMinimalGrant. 4) Author policies with PolicyIntent (ScopePreset + PolicyTier + page bundles) and verify via security_lint_policy / PolicyTestHarness instead of hand-writing raw SecurityURI body wildcards and magic priority integers.",
+            "example", "security_evaluate_page(pageId='orders.review') -> missingEntryPermissions=['sales/order/LIST'] -> security_compile_intent(pages=['orders.review:entry'], scope='SAME_TENANT', tier='APP_SPECIFIC')"
         ));
         hints.add(map(
             "title", "Least-privilege for a scenario: required APIs vs policies, then suggest minimal ALLOW rules",
@@ -137,6 +144,10 @@ public class PermissionHintsProvider {
         public String checkEndpoint;
         /** Evaluate API endpoint. */
         public String evaluateEndpoint;
+        /** Registered PageIntention catalog export endpoint. */
+        public String pagesEndpoint;
+        /** PageIntention evaluation endpoint. */
+        public String evaluatePagesEndpoint;
         /** How to map entity/action to area, functionalDomain, action (e.g. Query Gateway). */
         public List<Map<String, Object>> areaDomainActionMapping;
         /** Example check request bodies by intent. */

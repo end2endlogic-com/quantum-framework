@@ -326,72 +326,26 @@ repository's `docs/verification/system-api-inventory.md` for every endpoint and
 verification limits. These changes do not alter tokens, provider contracts or
 wire payloads.
 
-==== Vocabulary from code
+==== Runtime vocabulary discovery and OpenAPI projection
 
-An application's functional vocabulary (area -> domain -> action) is what its code maps. The
-`quantum-vocabulary-processor` annotation processor derives it at compile time and checks the
-application's identity pack against it, so the pack, the code and the policies cannot drift apart.
+An application's functional vocabulary (area -> domain -> action) is discovered directly at runtime from its `@FunctionalMapping` and `@FunctionalAction` annotations (as well as concrete `UnversionedBaseModel` types and `BaseResource` endpoints):
 
-What the processor reads, mirroring how `SecurityFilter` resolves a request:
+* `GET /system/permissions/fd?includeActions=true` exports the application's live `area -> domain -> [actions]` vocabulary for operators, simulators, and external tools.
+* `FunctionalPermissionOpenApiFilter` (`quantum-rest-core`) projects `x-quantum-permission` (`area`, `functionalDomain`, `action`, `permission`) directly onto each OpenAPI operation and publishes root `x-quantum-vocabulary`. Non-Java services (Python FastAPI, Rust Axum/`utoipa`, Node) emit the exact same `x-quantum-permission` extension, parsed by `OpenApiVocabularyReader`.
+* `GET /system/permissions/pages` and `POST /system/permissions/pages/evaluate` expose declared `PageIntention` definitions (`PageIntentionContributor` SPI or `META-INF/quantum/page-intentions.json`) and evaluate page entry + affordances against `RuleContext`.
 
-* a concrete model (subtype of `UnversionedBaseModel`) with `@FunctionalMapping`: its area/domain
-  with the persistence actions (`LIST, VIEW, CREATE, UPDATE, DELETE`; option
-  `quantum.vocabulary.persistenceActions`);
-* every method with `@FunctionalAction` or a JAX-RS HTTP method, own or inherited (so `BaseResource`
-  endpoints count): the mapping is the `BaseResource` model's, else the method's, else the class's;
-  the action is `@FunctionalAction`, else the `/list`, `/create`, `/delete`, `/update` path keyword,
-  else the HTTP verb (see <<Default Action Mapping>>);
-* the identity pack's application row: its `roles` and its `uses` (borrowed areas). A mapping in a
-  borrowed area must name a domain `uses` lists.
+==== Page Intentions, Mixed DataDomains, and Policy Intents
 
-It writes `META-INF/quantum/vocabulary.json` (schema `quantum.vocabulary.v1`: `applicationId`,
-`contentHash`, `areas[].domains[].actions`, `uses`, `roles`, and `sources` naming where each domain
-comes from; the hash covers the vocabulary and roles, not `sources`).
+To bridge top-down UI development with backend Quantum policies (without hardcoded role lists):
 
-The pack's `functionalArea` and `functionalDomain` datasets are generated from it; the application
-row and the policies stay hand-written. In `check` mode (the default) the build fails with
-`IDENTITY_PACK_VOCABULARY_DRIFT`, one line per missing or extra area, domain or action, and the
-command that regenerates the datasets.
-
-[source,xml]
-----
-<properties>
-  <quantum.vocabulary.mode>check</quantum.vocabulary.mode>
-</properties>
-...
-<plugin>
-  <artifactId>maven-compiler-plugin</artifactId>
-  <configuration>
-    <annotationProcessorPaths combine.children="append">
-      <path>
-        <groupId>com.end2endlogic</groupId>
-        <artifactId>quantum-vocabulary-processor</artifactId>
-        <version>${quantum.version}</version>
-      </path>
-    </annotationProcessorPaths>
-    <compilerArgs combine.children="append">
-      <arg>-Aquantum.vocabulary.pack=${project.basedir}/src/main/resources/identity/acme-planner-identity</arg>
-      <arg>-Aquantum.vocabulary.mode=${quantum.vocabulary.mode}</arg>
-    </compilerArgs>
-  </configuration>
-</plugin>
-----
-
-Regenerate the datasets with `mvn clean compile -Dquantum.vocabulary.mode=write` (rows that already
-exist keep their display names and `dataDomain`). The check runs when the module compiles, so an
-edit to the pack alone is caught by the next clean build (CI), not by an up-to-date incremental one. Models that still rely on `bmFunctionalArea()` /
-`bmFunctionalDomain()` cannot be read at build time; the processor warns
-(`FUNCTIONAL_MAPPING_NOT_IN_CODE`) until they carry `@FunctionalMapping`. The processor sees the
-sources being compiled, so run it on a full module compile.
-
-When the pack is applied, `ApplicationDeclarationGate` checks it again against what other
-applications hold (see xref:{doc-root}/user-guide/seed-packs.adoc#identity-pack-declaration-gate[Seed packs]).
-What an application declares besides its vocabulary (roles, owner and member roles, tenancy and
-borrowed areas) and what `ApplicationDeclarationValidator` checks are described in
-xref:{doc-root}/user-guide/identity-and-membership.adoc#application-declarations[Application declarations].
+* **Page-level entry (`DataDomainMode.ANY_ACCESSIBLE_DOMAIN` default):** Answers whether the user has `ALLOW` on *at least one* accessible `DataDomain` (active domain, candidate domains, or any scope in `RuleIndexSnapshot`), surfacing `MIXED_DATA_DOMAIN` and `matchedDataDomains`. Use `ACTIVE_DATA_DOMAIN` for create/settings screens that require permission in the currently active `DataDomain`.
+* **Row-level controls in mixed-DataDomain collections:** Declare `rowAffordance(name, permission, rowAction)` on `PageIntention` and bind per-row buttons to `row.actionList` (populated by `repo.fillUIActions(collection)`) via `ACLClient.canRowAction(row, action)` / `ACLClient.enabledRowActions(row)` in `/security/acl-client.js`.
+* **UI-only surfaces:** Pure UX affordances without a backing CRUD API use the reserved `ui` functional area (e.g., `ui/diagnostics/open`), governed by standard `RuleContext` policies and exempted from backend endpoint vocabulary checks by `PolicyLinter`.
+* **Intent-level policy authoring & offline testing:** Author policies via `PolicyIntent` (`PolicyTier`, `ScopePreset`, `targets`/`allow`/`deny`, and `pages` bundles) compiled with `PolicyIntentCompiler`, linted with `PolicyLinter`, verified offline in milliseconds via `PolicyTestHarness`, and inspected by AI agents via `McpSecurityTools` (`security_vocabulary`, `security_check`, `security_evaluate_page`, `security_compile_intent`, `security_lint_policy`).
 
 ==== See Also
 
+- xref:{doc-root}/user-guide/page-intentions.adoc#page-intentions[Page Intentions, Policy Intents, and UI-First Security]
 - xref:{doc-root}/user-guide/modeling.adoc#prefer-annotations-for-functional-mapping-recommended[Modeling: Functional Mapping]
 - xref:{doc-root}/user-guide/permissions.adoc[Permission Rules]
 - xref:{doc-root}/user-guide/domain-rule-context.adoc[DomainContext and RuleContext]

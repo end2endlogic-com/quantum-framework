@@ -867,6 +867,8 @@ Recommendation:: Use a grant‑based permission posture (default DENY) and let f
 
 For the dedicated guide covering the runtime API, manifest model, SPI contracts, and built-in resolver types, see xref:{doc-root}/user-guide/action-enablement.adoc[Scoped Action Enablement].
 
+For UI/page-level permissions, mixed-`DataDomain` page entry, per-row `actionList` helpers, high-level `PolicyIntent` authoring (`PolicyTier` + `ScopePreset` + page bundles), offline `PolicyTestHarness` verification, polyglot OpenAPI (`x-quantum-permission`), and `McpSecurityTools`, see xref:{doc-root}/user-guide/page-intentions.adoc#page-intentions[Page Intentions, Policy Intents, and UI-First Security].
+
 Permission checks answer one important question: "may this identity perform `area / functionalDomain / action`?" In practice, teams also need to answer a second question: "why is this action still unavailable?"
 
 Typical reasons include:
